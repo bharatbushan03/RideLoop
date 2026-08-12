@@ -1,36 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
 
 import { QUERY_KEYS } from '@/constants/app';
+import { useAuth } from '@/lib/auth-provider';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
+export { useAuth } from '@/lib/auth-provider';
+
+/** @deprecated Use useAuth from @/lib/auth-provider */
 export function useSession() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      setIsLoading(false);
-    });
-
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setIsLoading(false);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.subscription.unsubscribe();
-    };
-  }, []);
-
-  return { session, isLoading, isAuthenticated: Boolean(session) };
+  const { session, isLoading, isAuthenticated } = useAuth();
+  return { session, isLoading, isAuthenticated };
 }
 
 export function useSupabaseHealth() {

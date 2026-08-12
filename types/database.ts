@@ -5,7 +5,8 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type RoleHint = 'driver' | 'rider' | 'both';
-export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
+export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regional';
 export type AccountStatus = 'invited' | 'active' | 'suspended' | 'banned';
 export type RideStatus = 'active' | 'completed' | 'cancelled';
 export type RideRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
@@ -230,6 +231,77 @@ export type Database = {
           },
         ];
       };
+      identity_verifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          provider: VerificationProvider;
+          status: VerificationStatus;
+          provider_session_id: string | null;
+          provider_result_ref: string | null;
+          expires_at: string | null;
+          submitted_at: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          review_notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          provider?: VerificationProvider;
+          status?: VerificationStatus;
+          provider_session_id?: string | null;
+          provider_result_ref?: string | null;
+          expires_at?: string | null;
+          submitted_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          review_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          provider?: VerificationProvider;
+          status?: VerificationStatus;
+          provider_session_id?: string | null;
+          provider_result_ref?: string | null;
+          expires_at?: string | null;
+          submitted_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          review_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'identity_verifications_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      pilot_admins: {
+        Row: {
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       public_profiles: {
@@ -240,11 +312,22 @@ export type Database = {
           role_hint: RoleHint | null;
           rating_avg: number | null;
           rating_count: number | null;
+          identity_verified: boolean | null;
         };
         Relationships: [];
       };
     };
     Functions: {
+      complete_pilot_profile: {
+        Args: {
+          p_full_name: string;
+          p_phone?: string | null;
+          p_email?: string | null;
+          p_avatar_url?: string | null;
+          p_role_hint?: RoleHint;
+        };
+        Returns: Profile;
+      };
       is_ride_driver: {
         Args: { p_ride_id: string };
         Returns: boolean;
@@ -253,10 +336,51 @@ export type Database = {
         Args: { p_user_id?: string };
         Returns: boolean;
       };
+      get_own_verification_status: {
+        Args: Record<string, never>;
+        Returns: {
+          verification_id: string;
+          status: VerificationStatus;
+          provider: VerificationProvider;
+          submitted_at: string;
+          reviewed_at: string | null;
+          expires_at: string | null;
+          is_government_id_verified: boolean;
+        }[];
+      };
+      start_identity_verification: {
+        Args: { p_provider?: VerificationProvider };
+        Returns: Database['public']['Tables']['identity_verifications']['Row'];
+      };
+      admin_review_verification: {
+        Args: {
+          p_verification_id: string;
+          p_decision: VerificationStatus;
+          p_review_notes?: string | null;
+        };
+        Returns: Database['public']['Tables']['identity_verifications']['Row'];
+      };
+      admin_list_pending_verifications: {
+        Args: Record<string, never>;
+        Returns: {
+          verification_id: string;
+          user_id: string;
+          full_name: string | null;
+          email: string | null;
+          provider: VerificationProvider;
+          submitted_at: string;
+          expires_at: string | null;
+        }[];
+      };
+      is_pilot_admin: {
+        Args: { p_user_id?: string };
+        Returns: boolean;
+      };
     };
     Enums: {
       role_hint: RoleHint;
       verification_status: VerificationStatus;
+      verification_provider: VerificationProvider;
       account_status: AccountStatus;
       ride_status: RideStatus;
       ride_request_status: RideRequestStatus;
@@ -270,3 +394,5 @@ export type PublicProfile = Database['public']['Views']['public_profiles']['Row'
 export type Ride = Database['public']['Tables']['rides']['Row'];
 export type RideRequest = Database['public']['Tables']['ride_requests']['Row'];
 export type Rating = Database['public']['Tables']['ratings']['Row'];
+export type IdentityVerification = Database['public']['Tables']['identity_verifications']['Row'];
+export type PilotAdmin = Database['public']['Tables']['pilot_admins']['Row'];

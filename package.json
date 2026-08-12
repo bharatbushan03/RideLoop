@@ -11,7 +11,9 @@
     "expo": "~57.0.12",
     "expo-constants": "~57.0.10",
     "expo-device": "~57.0.1",
+    "expo-file-system": "~57.0.2",
     "expo-font": "~57.0.1",
+    "expo-image-picker": "~57.0.9",
     "expo-linking": "~57.0.5",
     "expo-notifications": "~57.0.10",
     "expo-router": "~57.0.12",
@@ -56,7 +58,10 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "expo:compat": "node scripts/debug-expo-compat.mjs",
+    "verify:verification": "node scripts/verify-verification.mjs",
+    "expo-go:android": "npx expo-go download android 57"
   },
   "private": true
 }

@@ -1,24 +1,23 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 
-import { Screen } from '@/components/layout/Screen';
-import { WelcomePanel } from '@/features/auth/WelcomePanel';
-import { useAppStore } from '@/stores/app-store';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { routes } from '@/constants/routes';
+import { useAuth } from '@/lib/auth-provider';
 
 export default function IndexScreen() {
-  const router = useRouter();
-  const hasSeenWelcome = useAppStore((state) => state.hasSeenWelcome);
+  const { isLoading, isAuthenticated, isProfileComplete } = useAuth();
 
-  if (hasSeenWelcome) {
-    return <Redirect href="/(tabs)" />;
+  if (isLoading) {
+    return <LoadingState fullScreen message="Starting RideLoop…" />;
   }
 
-  return (
-    <Screen scroll>
-      <WelcomePanel
-        onContinue={() => {
-          router.replace('/(tabs)');
-        }}
-      />
-    </Screen>
-  );
+  if (!isAuthenticated) {
+    return <Redirect href={routes.welcome} />;
+  }
+
+  if (!isProfileComplete) {
+    return <Redirect href={routes.createProfile} />;
+  }
+
+  return <Redirect href={routes.tabs} />;
 }

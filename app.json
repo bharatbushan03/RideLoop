@@ -53,6 +53,12 @@
         {
           "color": "#0C4A3E"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RideLoop uses your photo library for optional profile pictures."
+        }
       ]
     ],
     "experiments": {

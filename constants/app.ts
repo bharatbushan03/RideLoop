@@ -12,6 +12,13 @@ export const PILOT_COPY = {
 export const QUERY_KEYS = {
   session: ['session'] as const,
   profile: (userId: string) => ['profile', userId] as const,
+  rides: {
+    search: (filters: { destination?: string; departureFrom?: string }) =>
+      ['rides', 'search', filters] as const,
+    upcoming: (userId: string) => ['rides', 'upcoming', userId] as const,
+    driving: (userId: string) => ['rides', 'driving', userId] as const,
+    requested: (userId: string) => ['rides', 'requested', userId] as const,
+  },
 } as const;
 
 export const SECURE_STORAGE_KEYS = {

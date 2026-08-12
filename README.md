@@ -73,7 +73,8 @@ The app boots with placeholder Supabase values so the shell can run before crede
 
 ## Supabase setup
 
-Full schema and RLS documentation: [`docs/database.md`](docs/database.md).
+Full schema and RLS documentation: [`docs/database.md`](docs/database.md).  
+Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).
 
 ### Local (recommended for development)
 
@@ -120,6 +121,24 @@ npm run ios
 npm run web
 ```
 
+### Expo Go SDK 57 (important)
+
+This project uses **Expo SDK 57**. The Play Store / App Store Expo Go build is still on SDK 56 or earlier, so scanning the QR code with the store version shows:
+
+> Project is incompatible with this version of Expo Go
+
+**Fix options (pick one):**
+
+1. **Web (fastest)** — `npm run web`
+2. **Android device** — Install SDK 57 Expo Go (not Play Store):
+   - Open [expo.dev/go](https://expo.dev/go) → SDK 57 → Android → Install  
+   - Or run `npm run expo-go:android` and sideload the APK  
+   - Direct APK: [Expo Go 57.0.3](https://github.com/expo/expo-go-releases/releases/download/Expo-Go-57.0.3/Expo-Go-57.0.3.apk)
+3. **Android emulator** — `npm run android` (CLI installs matching Expo Go)
+4. **Development build** — for production-like native testing
+
+Check compatibility: `npm run expo:compat`
+
 ## Development commands
 
 ```bash
@@ -132,6 +151,37 @@ npm run web        # Web target
 npx supabase start # Local Postgres + Auth + API
 npx supabase db reset
 ```
+
+## Authentication (closed pilot)
+
+Phone/email OTP via Supabase Auth with Expo Router guards.
+
+| Screen | Route | Purpose |
+|---|---|---|
+| Welcome | `/(auth)/welcome` | Pilot intro + sign in entry |
+| Sign In | `/(auth)/sign-in` | Request OTP (phone or email) |
+| Enter OTP | `/(auth)/enter-otp` | Verify one-time code |
+| Create Profile | `/(auth)/create-profile` | Name, contact, role hint, optional photo |
+| Account | `/(tabs)/account` | Status, verification banners, logout |
+
+**Authentication vs identity verification**
+
+- OTP confirms contact ownership: *"Your contact information has been verified."*
+- Identity verification is separate (`verification_status` on profile): *"Your identity has been verified."*
+
+Sessions persist via Expo Secure Store. Unauthenticated users are redirected to the auth flow; authenticated users with incomplete profiles go to Create Profile.
+
+Verify locally:
+
+```bash
+node scripts/verify-auth.mjs
+```
+
+Local OTP emails appear in Mailpit: `http://127.0.0.1:54324` (on your **computer**, not the phone).
+
+**Important:** Local Supabase does not deliver email to real inboxes. Mailpit only captures messages on the machine running `supabase start`. Open that URL in a desktop browser to copy the 6-digit code into the app.
+
+Phone testing without Twilio: use `+1 555 000 9999` with OTP `123456`.
 
 ## Design system
 

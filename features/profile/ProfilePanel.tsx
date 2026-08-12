@@ -1,33 +1,125 @@
-import { StyleSheet, Text, View } from 'react-native';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { VerificationBanner } from '@/components/auth/VerificationBanner';
+import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { colors } from '@/constants/colors';
-import { env } from '@/lib/env';
+import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { useAuth } from '@/lib/auth-provider';
+import { useIsPilotAdmin, useVerificationStatus } from '@/hooks/use-verification';
+import { roleHintLabel } from '@/utils/profile';
 
 export function ProfilePanel() {
+  const router = useRouter();
+  const { profile, session, logout } = useAuth();
+  const { data: verification } = useVerificationStatus();
+  const { data: isAdmin } = useIsPilotAdmin();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  const contactVerified = Boolean(session);
+  const identityStatus = verification?.status ?? profile?.verification_status ?? 'unverified';
+  const isGovVerified = verification?.isGovernmentIdVerified ?? false;
+  const ratingLabel =
+    profile && profile.rating_count > 0
+      ? `${profile.rating_avg.toFixed(1)} average · ${profile.rating_count} rating${profile.rating_count === 1 ? '' : 's'}`
+      : 'No ratings yet';
+
+  const handleLogout = async () => {
+    setLogoutError(null);
+    setLoggingOut(true);
+    const result = await logout();
+    setLoggingOut(false);
+
+    if (!result.ok) {
+      setLogoutError(result.error.message);
+      return;
+    }
+
+    router.replace(routes.welcome);
+  };
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Profile</Text>
-      <Text style={styles.subtitle}>
-        Auth and profile editing will connect to Supabase once your project keys are configured.
+      <Text style={styles.title} accessibilityRole="header">
+        Profile
       </Text>
 
-      <Card title="Environment">
-        <Text style={styles.meta}>App env: {env.appEnv}</Text>
-        <Text style={styles.meta}>
-          Supabase: {env.isConfigured ? 'configured' : 'placeholder values — update .env'}
-        </Text>
-        <Text style={styles.meta}>
-          Google Maps: {env.googleMapsApiKey ? 'key present' : 'not set'}
-        </Text>
+      <View style={styles.header}>
+        {profile?.avatar_url ? (
+          <Image source={{ uri: profile.avatar_url }} style={styles.avatar} accessibilityLabel="Profile photo" />
+        ) : (
+          <View style={styles.avatarFallback}>
+            <Text style={styles.avatarInitial}>
+              {(profile?.full_name ?? 'R').slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+        )}
+        <View style={styles.headerText}>
+          <Text style={styles.name}>{profile?.full_name ?? 'RideLoop member'}</Text>
+          <Text style={styles.meta}>
+            {profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Pilot member'}
+          </Text>
+          <VerificationStatusBadge status={identityStatus} />
+        </View>
+      </View>
+
+      <Card title="Personal information">
+        {profile?.email ? <Text style={styles.row}>Email: {profile.email}</Text> : null}
+        {profile?.phone ? <Text style={styles.row}>Phone: {profile.phone}</Text> : null}
+        {profile?.pilot_cohort ? (
+          <Text style={styles.row}>Pilot cohort: {profile.pilot_cohort}</Text>
+        ) : null}
       </Card>
 
-      <EmptyState
-        title="No signed-in profile yet"
-        description="This closed pilot shell does not collect public sign-ups. Invite-only auth lands in a later milestone."
+      <Card title="Verification">
+        <VerificationBanner
+          contactVerified={contactVerified}
+          identityStatus={identityStatus}
+          isGovernmentIdVerified={isGovVerified}
+        />
+        <Button
+          label="Manage identity verification"
+          variant="secondary"
+          fullWidth
+          onPress={() => router.push(routes.verification)}
+          style={styles.cardAction}
+        />
+        {isAdmin ? (
+          <Button
+            label="Pilot admin review queue"
+            variant="ghost"
+            fullWidth
+            onPress={() => router.push(routes.adminReview)}
+          />
+        ) : null}
+      </Card>
+
+      <Card title="Rating">
+        <Text style={styles.row}>{ratingLabel}</Text>
+        <Text style={styles.hint}>Ratings come from completed pilot rides.</Text>
+      </Card>
+
+      <Card title="Settings">
+        <Text style={styles.row}>App version: {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+        <Text style={styles.row}>Build: closed pilot</Text>
+        <Text style={styles.hint}>Notification and corridor preferences will live here later.</Text>
+      </Card>
+
+      {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
+
+      <Button
+        label="Log out"
+        variant="danger"
+        fullWidth
+        loading={loggingOut}
+        onPress={() => void handleLogout()}
       />
     </View>
   );
@@ -42,16 +134,61 @@ const styles = StyleSheet.create({
     fontSize: typography.size['2xl'],
     color: colors.text.primary,
   },
-  subtitle: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.md,
-    color: colors.text.secondary,
-    lineHeight: typography.size.md * typography.lineHeight.normal,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+  },
+  avatarFallback: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.brand.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size.xl,
+    color: colors.brand.primary,
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  name: {
+    fontFamily: typography.fontFamily.displayMedium,
+    fontSize: typography.size.xl,
+    color: colors.text.primary,
   },
   meta: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
+  },
+  row: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
     marginTop: spacing.xs,
+  },
+  hint: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
+    marginTop: spacing.sm,
+  },
+  cardAction: {
+    marginTop: spacing.md,
+  },
+  error: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.state.error,
   },
 });

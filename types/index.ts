@@ -6,6 +6,7 @@ export type {
   Rating,
   RoleHint,
   VerificationStatus,
+  VerificationProvider,
   AccountStatus,
   RideStatus,
   RideRequestStatus,
@@ -14,6 +15,22 @@ export type {
   Database,
   Json,
 } from '@/types/database';
+
+export type {
+  IdentityVerificationState,
+  PendingVerificationReview,
+  StartVerificationResult,
+  AdminReviewDecision,
+} from '@/types/verification';
+
+export type {
+  CreateRideInput,
+  RequestedRideItem,
+  RideDriverSummary,
+  RideListItem,
+  RideSearchFilters,
+  UpcomingRide,
+} from '@/types/rides';
 
 export type UserRolePreference = 'driver' | 'rider' | 'undecided';
 

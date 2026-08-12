@@ -234,5 +234,27 @@ begin
       'Ready at the pin and easy communication.'
     )
   on conflict (ride_id, rater_id) do nothing;
+
+  -- Pilot admin: Dana Driver can manually review verifications
+  insert into public.pilot_admins (user_id)
+  values (driver_id)
+  on conflict (user_id) do nothing;
+
+  -- Sample pending verification for admin queue testing
+  insert into public.identity_verifications (
+    user_id, provider, status, provider_session_id, expires_at
+  )
+  values (
+    rider_id,
+    'manual',
+    'pending',
+    'seed-pending-rider-001',
+    timezone('utc', now()) + interval '30 days'
+  )
+  on conflict (provider, provider_session_id) do nothing;
+
+  update public.profiles
+  set verification_status = 'pending'
+  where id = rider_id;
 end
 $$;
