@@ -1,41 +1,37 @@
 import { mapsService } from '@/services/maps';
-import type { LatLng } from '@/types';
-import { isValidCoordinates } from '@/utils/rides';
+import type { SelectedLocation } from '@/types/location';
 
+export async function resolveSelectedLocation(
+  label: string,
+  placeId?: string,
+): Promise<{ ok: true; location: SelectedLocation } | { ok: false; message: string }> {
+  try {
+    const location = await mapsService.resolveLocation(label, placeId);
+    return { ok: true, location };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not resolve location.';
+    return { ok: false, message };
+  }
+}
+
+/** @deprecated Use SelectedLocation from mapsService.resolveLocation directly. */
 export async function resolvePlaceCoordinates(
   label: string,
   placeId?: string,
-): Promise<{ ok: true; location: LatLng; label: string } | { ok: false; message: string }> {
-  const trimmed = label.trim();
-  if (!trimmed) {
-    return { ok: false, message: 'Enter a location.' };
+): Promise<
+  | { ok: true; location: { latitude: number; longitude: number }; label: string }
+  | { ok: false; message: string }
+> {
+  const result = await resolveSelectedLocation(label, placeId);
+  if (!result.ok) {
+    return result;
   }
-
-  if (!mapsService.isConfigured()) {
-    return {
-      ok: false,
-      message: 'Maps is not configured. Add EXPO_PUBLIC_GOOGLE_MAPS_API_KEY to publish or search by place.',
-    };
-  }
-
-  if (placeId) {
-    const details = await mapsService.getPlaceDetails(placeId);
-    if (details && isValidCoordinates(details.location.latitude, details.location.longitude)) {
-      return {
-        ok: true,
-        location: details.location,
-        label: details.formattedAddress || details.name || trimmed,
-      };
-    }
-  }
-
-  const geocoded = await mapsService.geocode(trimmed);
-  if (geocoded && isValidCoordinates(geocoded.latitude, geocoded.longitude)) {
-    return { ok: true, location: geocoded, label: trimmed };
-  }
-
   return {
-    ok: false,
-    message: 'Could not resolve coordinates for this location. Connect live Google Places or enter a valid address.',
+    ok: true,
+    location: {
+      latitude: result.location.latitude,
+      longitude: result.location.longitude,
+    },
+    label: result.location.label,
   };
 }

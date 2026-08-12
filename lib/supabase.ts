@@ -1,21 +1,25 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { env } from '@/lib/env';
+import { resolveSupabaseUrl } from '@/lib/resolve-supabase-url';
 import { supabaseSecureStorage } from '@/lib/storage';
 import type { Database } from '@/types/database';
 
 let client: SupabaseClient<Database> | null = null;
+let activeUrl: string | null = null;
 
 /**
  * Returns a singleton Supabase client.
  * Session tokens are persisted via Expo SecureStore on native.
  */
 export function getSupabaseClient(): SupabaseClient<Database> {
-  if (client) {
+  const supabaseUrl = resolveSupabaseUrl(env.supabaseUrl);
+
+  if (client && activeUrl === supabaseUrl) {
     return client;
   }
 
-  client = createClient<Database>(env.supabaseUrl, env.supabaseAnonKey, {
+  client = createClient<Database>(supabaseUrl, env.supabaseAnonKey, {
     auth: {
       storage: supabaseSecureStorage,
       autoRefreshToken: true,
@@ -23,8 +27,16 @@ export function getSupabaseClient(): SupabaseClient<Database> {
       detectSessionInUrl: false,
     },
   });
+  activeUrl = supabaseUrl;
 
   return client;
 }
 
-export const supabase = getSupabaseClient();
+/** Lazy client — avoids pinning loopback URL before Expo exposes Metro host. */
+export const supabase: SupabaseClient<Database> = new Proxy({} as SupabaseClient<Database>, {
+  get(_target, prop) {
+    const resolved = getSupabaseClient();
+    const value = Reflect.get(resolved, prop, resolved) as unknown;
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(resolved) : value;
+  },
+});

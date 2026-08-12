@@ -5,7 +5,7 @@ Closed-pilot MVP shell for **RideLoop** — a carpool-matching app that connects
 1. **Drivers** already traveling A → B with spare seats  
 2. **Riders** looking for a seat along the same route  
 
-This repository is intentionally limited to foundations: Expo Router app shell, design system, Supabase client, secure session storage, React Query, Zustand, Maps/Places abstraction, and notifications plumbing.  
+This repository is intentionally limited to foundations: Expo Router app shell, design system, Supabase client, secure session storage, React Query, Zustand, Azure Maps abstraction, and notifications plumbing.  
 
 **Not included yet:** ride matching, payments, chat, or background checks.
 
@@ -19,7 +19,7 @@ This repository is intentionally limited to foundations: Expo Router app shell, 
 - Zustand
 - Expo Secure Store
 - Expo Notifications
-- Google Maps / Places service abstraction
+- Azure Maps service abstraction
 
 ## Project structure
 
@@ -63,7 +63,8 @@ Fill in `.env` with your keys (see below).
 |---|---|---|
 | `EXPO_PUBLIC_SUPABASE_URL` | Yes (for live API) | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key |
-| `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional | Places/Maps key for later live lookups |
+| `EXPO_PUBLIC_AZURE_MAPS_KEY` | Production | Azure Maps subscription key — restrict in Azure Portal |
+| `EXPO_PUBLIC_MAPS_USE_MOCK` | Optional | `true` to use mock provider in dev (disabled in production) |
 | `EXPO_PUBLIC_APP_ENV` | Optional | `development` \| `staging` \| `production` |
 | `EXPO_PUBLIC_PILOT_NAME` | Optional | Pilot badge label |
 
@@ -74,7 +75,8 @@ The app boots with placeholder Supabase values so the shell can run before crede
 ## Supabase setup
 
 Full schema and RLS documentation: [`docs/database.md`](docs/database.md).  
-Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).
+Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
+Maps & location selection: [`docs/maps.md`](docs/maps.md).
 
 ### Local (recommended for development)
 

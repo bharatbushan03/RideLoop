@@ -87,6 +87,20 @@ export function parseDepartureInput(value: string): string | null {
   return parsed.toISOString();
 }
 
+export function parseDepartureDateOnly(value: string): string | null {
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return null;
+  }
+
+  const parsed = new Date(`${trimmed}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return parsed.toISOString();
+}
+
 export function startOfTodayIso(): string {
   const today = new Date();
   today.setHours(0, 0, 0, 0);

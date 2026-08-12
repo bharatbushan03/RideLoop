@@ -1,59 +1,80 @@
-import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
 import { env } from '@/lib/env';
+import { AzureMapsProvider } from '@/services/maps/azure-provider';
+import { MockMapsProvider } from '@/services/maps/mock-provider';
+import type { MapsService } from '@/services/maps/types';
 
-/**
- * Google Maps / Places API abstraction.
- * Implementations can swap between Places REST, SDK, or mocks without touching UI.
- */
+class UnconfiguredMapsProvider implements MapsService {
+  readonly providerKind = 'none' as const;
+  readonly isMock = false;
 
-export type MapsService = {
-  autocomplete(query: string, sessionToken?: string): Promise<PlacePrediction[]>;
-  getPlaceDetails(placeId: string, sessionToken?: string): Promise<PlaceDetails | null>;
-  geocode(address: string): Promise<LatLng | null>;
-  isConfigured(): boolean;
-};
-
-class GoogleMapsService implements MapsService {
   isConfigured(): boolean {
-    return env.googleMapsApiKey.trim().length > 0 && !env.googleMapsApiKey.includes('your-google');
+    return false;
   }
 
-  async autocomplete(query: string, _sessionToken?: string): Promise<PlacePrediction[]> {
-    if (!this.isConfigured() || query.trim().length < 2) {
-      return [];
-    }
-
-    // Pilot stub — wire to Places Autocomplete when keys + billing are ready.
-    // Keeping the surface stable so UI can integrate early.
-    return [
-      {
-        placeId: `stub-${query.trim().toLowerCase().replace(/\s+/g, '-')}`,
-        primaryText: query.trim(),
-        secondaryText: 'Stub prediction — connect Google Places to enable live results',
-        description: `${query.trim()} (stub)`,
-      },
-    ];
+  async autocomplete(): Promise<never[]> {
+    return [];
   }
 
-  async getPlaceDetails(placeId: string, _sessionToken?: string): Promise<PlaceDetails | null> {
-    if (!this.isConfigured()) {
-      return null;
-    }
-
-    return {
-      placeId,
-      name: 'Stub place',
-      formattedAddress: 'Configure Google Places for live details',
-      location: { latitude: 0, longitude: 0 },
-    };
+  async getPlaceDetails(): Promise<null> {
+    return null;
   }
 
-  async geocode(_address: string): Promise<LatLng | null> {
-    if (!this.isConfigured()) {
-      return null;
-    }
+  async geocode(): Promise<null> {
+    return null;
+  }
+
+  async resolveLocation(): Promise<never> {
+    throw new Error(
+      'Maps is not configured. Set EXPO_PUBLIC_AZURE_MAPS_KEY or enable EXPO_PUBLIC_MAPS_USE_MOCK=true for local development.',
+    );
+  }
+
+  async estimateRouteDistance(): Promise<never> {
+    throw new Error('Maps is not configured.');
+  }
+
+  getStaticMapPreviewUrl(): null {
     return null;
   }
 }
 
-export const mapsService: MapsService = new GoogleMapsService();
+function shouldUseMockProvider(): boolean {
+  if (env.appEnv === 'production') {
+    return false;
+  }
+  if (env.mapsUseMock) {
+    return true;
+  }
+  const hasAzureKey =
+    env.azureMapsKey.trim().length > 0 && !env.azureMapsKey.includes('your-azure');
+  return env.isDev && !hasAzureKey;
+}
+
+function createMapsService(): MapsService {
+  if (shouldUseMockProvider()) {
+    return new MockMapsProvider();
+  }
+
+  const azure = new AzureMapsProvider();
+  if (azure.isConfigured()) {
+    return azure;
+  }
+
+  return new UnconfiguredMapsProvider();
+}
+
+export const mapsService: MapsService = createMapsService();
+
+export function getMapsProviderLabel(): string {
+  switch (mapsService.providerKind) {
+    case 'azure':
+      return 'Azure Maps';
+    case 'mock':
+      return 'Mock (development only)';
+    default:
+      return 'Not configured';
+  }
+}
+
+export { AzureMapsProvider, MockMapsProvider };
+export type { MapsService } from '@/services/maps/types';

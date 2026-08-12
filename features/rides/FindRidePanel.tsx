@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { LocationAutocomplete } from '@/components/location';
 import { RideCard } from '@/components/rides/RideCard';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -12,24 +13,25 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useRequestRide, useSearchRides } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
-import { startOfTodayIso } from '@/utils/rides';
+import { getMapsProviderLabel } from '@/services/maps';
+import type { SelectedLocation } from '@/types/location';
+import { parseDepartureDateOnly, startOfTodayIso } from '@/utils/rides';
 
 export function FindRidePanel() {
   const { session } = useAuth();
   const userId = session?.user.id;
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState<SelectedLocation | null>(null);
+  const [destinationText, setDestinationText] = useState('');
   const [departureDate, setDepartureDate] = useState('');
   const [searchEnabled, setSearchEnabled] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
 
   const filters = useMemo(
     () => ({
-      destination: destination.trim() || undefined,
-      departureFrom: departureDate.trim()
-        ? new Date(`${departureDate.trim()}T00:00:00`).toISOString()
-        : startOfTodayIso(),
+      destination: (destination?.label ?? destinationText.trim()) || undefined,
+      departureFrom: parseDepartureDateOnly(departureDate) ?? startOfTodayIso(),
     }),
-    [destination, departureDate],
+    [destination, destinationText, departureDate],
   );
 
   const { data: rides, isLoading, isError, error, refetch, isFetching } = useSearchRides(
@@ -39,6 +41,9 @@ export function FindRidePanel() {
   const requestRide = useRequestRide();
 
   const handleSearch = () => {
+    if (!destination && !destinationText.trim()) {
+      return;
+    }
     setSearchEnabled(true);
     void refetch();
   };
@@ -63,18 +68,33 @@ export function FindRidePanel() {
         Find Ride
       </Text>
       <Text style={styles.subtitle}>
-        Search active rides from the pilot database by route and departure date.
+        Search active A → B rides using a validated destination or corridor ({getMapsProviderLabel()}
+        ).
       </Text>
 
-      <Input
-        label="Destination or corridor"
-        placeholder="e.g. Palo Alto"
+      <LocationAutocomplete
+        label="Destination"
+        placeholder="Where are you headed?"
+        variant="destination"
         value={destination}
-        onChangeText={setDestination}
-        autoCapitalize="words"
-        returnKeyType="search"
-        onSubmitEditing={handleSearch}
+        onChange={(location) => {
+          setDestination(location);
+          setDestinationText(location?.label ?? '');
+        }}
       />
+
+      {!destination ? (
+        <Input
+          label="Or search by text"
+          placeholder="e.g. Palo Alto"
+          value={destinationText}
+          onChangeText={setDestinationText}
+          helperText="Select a place above for validated coordinates, or search by label."
+          autoCapitalize="words"
+          returnKeyType="search"
+          onSubmitEditing={handleSearch}
+        />
+      ) : null}
 
       <Input
         label="Earliest departure date"
@@ -90,6 +110,7 @@ export function FindRidePanel() {
         fullWidth
         loading={isFetching && searchEnabled}
         onPress={handleSearch}
+        disabled={!destination && !destinationText.trim()}
       />
 
       {requestError ? <Text style={styles.error}>{requestError}</Text> : null}
@@ -97,7 +118,7 @@ export function FindRidePanel() {
       {!searchEnabled ? (
         <EmptyState
           title="Search for rides"
-          description="Enter a destination or corridor and tap Search to see available pilot rides."
+          description="Pick a destination and tap Search to see available pilot rides along that corridor."
         />
       ) : isLoading ? (
         <LoadingState message="Searching available rides…" />

@@ -32,7 +32,9 @@ export const env = {
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     'your-anon-key',
   ),
-  googleMapsApiKey: optionalEnv(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY, ''),
+  azureMapsKey: optionalEnv(process.env.EXPO_PUBLIC_AZURE_MAPS_KEY, ''),
+  /** When true in non-production, use MockMapsProvider instead of Azure Maps. */
+  mapsUseMock: optionalEnv(process.env.EXPO_PUBLIC_MAPS_USE_MOCK, 'false') === 'true',
   appEnv: rawAppEnv as AppEnv,
   pilotName: optionalEnv(process.env.EXPO_PUBLIC_PILOT_NAME, 'RideLoop Closed Pilot'),
   isDev: rawAppEnv === 'development',

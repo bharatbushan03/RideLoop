@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LocationAutocomplete, MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -9,47 +10,36 @@ import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { usePlaceAutocomplete } from '@/hooks/use-place-autocomplete';
 import { useCreateRide } from '@/hooks/use-rides';
-import { resolvePlaceCoordinates } from '@/services/rides';
-import { isValidCoordinates, parseDepartureInput } from '@/utils/rides';
-
-type LocationField = 'start' | 'end';
+import { getMapsProviderLabel } from '@/services/maps';
+import type { SelectedLocation } from '@/types/location';
+import { parseDepartureInput } from '@/utils/rides';
 
 export function OfferRidePanel() {
   const router = useRouter();
   const createRide = useCreateRide();
-  const startPlaces = usePlaceAutocomplete();
-  const endPlaces = usePlaceAutocomplete();
 
-  const [startLabel, setStartLabel] = useState('');
-  const [endLabel, setEndLabel] = useState('');
-  const [startPlaceId, setStartPlaceId] = useState<string | undefined>();
-  const [endPlaceId, setEndPlaceId] = useState<string | undefined>();
+  const [start, setStart] = useState<SelectedLocation | null>(null);
+  const [destination, setDestination] = useState<SelectedLocation | null>(null);
   const [departureInput, setDepartureInput] = useState('');
   const [seatsInput, setSeatsInput] = useState('3');
   const [isFree, setIsFree] = useState(false);
   const [priceInput, setPriceInput] = useState('');
-  const [activeField, setActiveField] = useState<LocationField | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const selectPlace = (field: LocationField, primaryText: string, placeId: string) => {
-    if (field === 'start') {
-      setStartLabel(primaryText);
-      setStartPlaceId(placeId);
-      startPlaces.search(primaryText);
-    } else {
-      setEndLabel(primaryText);
-      setEndPlaceId(placeId);
-      endPlaces.search(primaryText);
-    }
-    setActiveField(null);
-  };
 
   const handleSubmit = async () => {
     setFormError(null);
     setSuccessMessage(null);
+
+    if (!start) {
+      setFormError('Select a validated start location.');
+      return;
+    }
+    if (!destination) {
+      setFormError('Select a validated destination.');
+      return;
+    }
 
     const departureTime = parseDepartureInput(departureInput);
     if (!departureTime) {
@@ -69,34 +59,14 @@ export function OfferRidePanel() {
       return;
     }
 
-    const start = await resolvePlaceCoordinates(startLabel, startPlaceId);
-    if (!start.ok) {
-      setFormError(`Start: ${start.message}`);
-      return;
-    }
-
-    const end = await resolvePlaceCoordinates(endLabel, endPlaceId);
-    if (!end.ok) {
-      setFormError(`Destination: ${end.message}`);
-      return;
-    }
-
-    if (
-      !isValidCoordinates(start.location.latitude, start.location.longitude) ||
-      !isValidCoordinates(end.location.latitude, end.location.longitude)
-    ) {
-      setFormError('Valid coordinates are required. Connect live Maps before publishing rides.');
-      return;
-    }
-
     try {
       await createRide.mutateAsync({
         startLabel: start.label,
-        startLat: start.location.latitude,
-        startLng: start.location.longitude,
-        endLabel: end.label,
-        endLat: end.location.latitude,
-        endLng: end.location.longitude,
+        startLat: start.latitude,
+        startLng: start.longitude,
+        endLabel: destination.label,
+        endLat: destination.latitude,
+        endLng: destination.longitude,
         departureTime,
         seatsAvailable: seats,
         isFree,
@@ -104,17 +74,13 @@ export function OfferRidePanel() {
       });
 
       setSuccessMessage('Ride published. It will appear in Find Ride and My Rides.');
-      setStartLabel('');
-      setEndLabel('');
+      setStart(null);
+      setDestination(null);
       setDepartureInput('');
-      setStartPlaceId(undefined);
-      setEndPlaceId(undefined);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not publish ride.');
     }
   };
-
-  const activePlaces = activeField === 'start' ? startPlaces : activeField === 'end' ? endPlaces : null;
 
   return (
     <View style={styles.container}>
@@ -122,57 +88,29 @@ export function OfferRidePanel() {
         Offer Ride
       </Text>
       <Text style={styles.subtitle}>
-        Publish a trip with spare seats. Locations must resolve to real coordinates — no stub data
-        is saved.
+        Publish an A → B trip with spare seats. Locations must be selected from autocomplete so
+        coordinates are validated by {getMapsProviderLabel()}.
       </Text>
 
-      <Card title="Route">
-        <Input
+      <Card title="Route (A → B)">
+        <LocationAutocomplete
           label="Start"
           placeholder="Where you leave from"
-          value={startLabel}
-          onChangeText={(text) => {
-            setStartLabel(text);
-            setStartPlaceId(undefined);
-            setActiveField('start');
-            void startPlaces.search(text);
-          }}
-          onFocus={() => setActiveField('start')}
+          variant="start"
+          value={start}
+          onChange={setStart}
         />
-        <Input
-          label="Destination"
-          placeholder="Where you are headed"
-          value={endLabel}
-          onChangeText={(text) => {
-            setEndLabel(text);
-            setEndPlaceId(undefined);
-            setActiveField('end');
-            void endPlaces.search(text);
-          }}
-          onFocus={() => setActiveField('end')}
-          containerStyle={styles.fieldGap}
-        />
+        <View style={styles.fieldGap}>
+          <LocationAutocomplete
+            label="Destination"
+            placeholder="Where you are headed"
+            variant="destination"
+            value={destination}
+            onChange={setDestination}
+          />
+        </View>
 
-        {activePlaces && activePlaces.results.length > 0 ? (
-          <View style={styles.suggestions}>
-            {activePlaces.results.map((item) => (
-              <Pressable
-                key={item.placeId}
-                style={styles.suggestionRow}
-                onPress={() => selectPlace(activeField!, item.primaryText, item.placeId)}
-              >
-                <Text style={styles.suggestionPrimary}>{item.primaryText}</Text>
-                <Text style={styles.suggestionSecondary}>{item.secondaryText}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        {!startPlaces.isMapsConfigured ? (
-          <Text style={styles.helper}>
-            Maps API key required to resolve locations before publishing.
-          </Text>
-        ) : null}
+        {start && destination ? <MapPreview start={start} end={destination} /> : null}
       </Card>
 
       <Card title="Trip details">
@@ -250,34 +188,6 @@ const styles = StyleSheet.create({
   },
   fieldGap: {
     marginTop: spacing.md,
-  },
-  suggestions: {
-    marginTop: spacing.sm,
-    gap: spacing.xs,
-  },
-  suggestionRow: {
-    padding: spacing.md,
-    borderRadius: 10,
-    backgroundColor: colors.surface.card,
-    borderWidth: 1,
-    borderColor: colors.surface.border,
-  },
-  suggestionPrimary: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.text.primary,
-  },
-  suggestionSecondary: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-    marginTop: 2,
-  },
-  helper: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-    marginTop: spacing.sm,
   },
   toggleRow: {
     marginTop: spacing.md,

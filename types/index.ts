@@ -23,6 +23,8 @@ export type {
   AdminReviewDecision,
 } from '@/types/verification';
 
+export type { SelectedLocation, RouteEstimate, MapPreviewOptions } from '@/types/location';
+
 export type {
   CreateRideInput,
   RequestedRideItem,
