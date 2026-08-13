@@ -38,21 +38,7 @@ export function getDevMachineHost(): string | null {
  * When Supabase is configured with loopback, rewrite to Metro's LAN host from Expo.
  */
 export function resolveSupabaseUrl(configuredUrl: string): string {
-  if (Platform.OS === 'web') {
-    return configuredUrl;
-  }
-
-  const isLoopback =
-    configuredUrl.includes('127.0.0.1') || configuredUrl.includes('localhost');
-
-  if (!isLoopback) {
-    return configuredUrl;
-  }
-
-  const devHost = getDevMachineHost();
-  if (!devHost) {
-    return configuredUrl;
-  }
-
-  return configuredUrl.replace('127.0.0.1', devHost).replace('localhost', devHost);
+  // Using adb reverse to map phone's localhost to computer's localhost.
+  // This is the most reliable way for USB debugging.
+  return configuredUrl;
 }
