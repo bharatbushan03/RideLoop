@@ -45,7 +45,10 @@ docs/                # Schema & security docs
 - Node.js 20+ (22 recommended)
 - npm 10+
 - Docker (for local Supabase)
-- Expo Go (device/simulator) or Android/iOS tooling for native runs
+- Android/iOS development tooling for CLI builds
+  - **Android**: Android Studio with SDK 34.0.0
+  - **iOS**: Xcode 15.0+ with CocoaPods (Mac only)
+- EAS CLI: `npm install -g eas-cli` (for development builds)
 - A Supabase project (local via CLI or hosted)
 
 ## Install
@@ -78,6 +81,22 @@ Full schema and RLS documentation: [`docs/database.md`](docs/database.md).
 Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
 Maps & location selection: [`docs/maps.md`](docs/maps.md).
 
+### Local Development (CLI Approach)
+
+For production-like native development:
+
+```bash
+# Start development build on connected device/emulator
+npm run dev:run-android
+# or
+npm run dev:run-ios
+
+# Run directly with React Native CLI
+npm run cli:run-android
+# or
+npm run cli:run-ios
+```
+
 ### Local (recommended for development)
 
 ```bash
@@ -105,53 +124,82 @@ Core tables: `profiles`, `rides`, `ride_requests`, `ratings`, plus `public_profi
 
 ## Run
 
+### Development Builds (Recommended)
+
+For production-like native development:
+
 ```bash
+# Start Metro bundler
 npm start
 ```
 
 Then press:
+- `a` — Start development build on Android device/emulator
+- `i` — Start development build on iOS device/simulator (requires Mac)
 
-- `a` — Android
-- `i` — iOS (macOS)
-- `w` — web
-
-Or:
+Or directly run development builds without Expo Go:
 
 ```bash
-npm run android
-npm run ios
-npm run web
+# Android development build
+npm run dev:run-android
+
+# iOS development build
+npm run dev:run-ios
+
+# Direct React Native CLI runs (bypasses Expo Go entirely)
+npm run cli:run-android
+npm run cli:run-ios
 ```
 
-### Expo Go SDK 57 (important)
+### Local Development Flags
 
-This project uses **Expo SDK 57**. The Play Store / App Store Expo Go build is still on SDK 56 or earlier, so scanning the QR code with the store version shows:
+```bash
+npm start -- --host lan  # Project for LAN debugging
+npm run android -- --variant debug
+npm run ios -- --configuration Debug
+npm run web  # Web version for quick testing
+```
 
-> Project is incompatible with this version of Expo Go
+### Production Builds
 
-**Fix options (pick one):**
+```bash
+# Preview builds (fast, for testing)
+npm run build:preview
+npm run build:preview-android
 
-1. **Web (fastest)** — `npm run web`
-2. **Android device** — Install SDK 57 Expo Go (not Play Store):
-   - Open [expo.dev/go](https://expo.dev/go) → SDK 57 → Android → Install  
-   - Or run `npm run expo-go:android` and sideload the APK  
-   - Direct APK: [Expo Go 57.0.3](https://github.com/expo/expo-go-releases/releases/download/Expo-Go-57.0.3/Expo-Go-57.0.3.apk)
-3. **Android emulator** — `npm run android` (CLI installs matching Expo Go)
-4. **Development build** — for production-like native testing
+# Production builds (release-ready)
+npm run build:ios
+npm run build:android
+```
 
-Check compatibility: `npm run expo:compat`
+**Note:** This is an Expo SDK 57 project with New Architecture enabled. Development builds provide the most accurate native performance and API support compared to Expo Go.
 
 ## Development commands
 
 ```bash
-npm start          # Expo dev server
-npm run lint       # ESLint
-npm run lint:fix   # ESLint --fix
-npm run format     # Prettier write
-npm run typecheck  # TypeScript --noEmit
-npm run web        # Web target
-npx supabase start # Local Postgres + Auth + API
-npx supabase db reset
+# Configuration and setup
+npm run dev:install        # Install missing Expo dependencies
+npm run dev:configure      # Configure EAS builds
+
+# Development lifecycle
+npm start                  # Start Metro bundler
+npm run dev:run-android    # Build and run Android dev build
+npm run dev:run-ios        # Build and run iOS dev build (Mac)
+npm run cli:run-android    # Direct React Native CLI for Android
+npm run cli:run-ios        # Direct React Native CLI for iOS (Mac)
+npm run web                # Run web version
+
+# Code quality
+npm run lint               # ESLint
+npm run lint:fix           # ESLint --fix
+npm run format             # Prettier write
+npm run format:check       # Prettier check
+npm run typecheck          # TypeScript --noEmit
+
+# Supabase local setup
+npx supabase start         # Local Postgres + Auth + API
+npx supabase db reset      # Apply migrations + seed data
+npx supabase status        # Copy API credentials
 ```
 
 ## Authentication (closed pilot)
@@ -199,6 +247,31 @@ Reusable primitives live under `components/ui/`:
 - Auth session persistence uses **Expo Secure Store** on native (`lib/storage.ts`).
 - Do not commit real `.env` values.
 - Prefer server-side Maps calls for production; the current Maps service is an abstraction with a safe stub for the pilot shell.
+
+## CLI-Based Development
+
+This project now supports native development builds rather than requiring Expo Go. To prepare for development builds:
+
+```bash
+# Login to EAS
+eas login
+
+# Configure project for native builds
+npm run dev:configure
+
+# After needed, run pod install for iOS
+cd ios && pod install && cd ..
+
+# Install Android dependencies
+cd android && ./gradlew assembleDebug && cd ..
+```
+
+**Important CLI Development Notes:**
+
+- Development builds (via `dev:run-android` / `dev:run-ios`) provide the most accurate native experience.
+- No need to install Expo Go for actual development work.
+- The CLI approach is faster for hot reload and uses new architecture features.
+- Always test on physical devices or emulators, not just web browser.
 
 ## Roadmap (out of scope here)
 

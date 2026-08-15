@@ -1,7 +1,8 @@
-import { Redirect, useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 
 import { RoleHintSelector } from '@/components/auth/RoleHintSelector';
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
@@ -9,18 +10,23 @@ import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
-import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { completeProfile } from '@/services/auth';
+import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import type { RoleHint } from '@/types/database';
 import { normalizePhoneInput } from '@/utils/phone';
 
+type CreateProfileScreenNavigationProp = NativeStackNavigationProp<
+  AuthStackParamList,
+  'CreateProfile'
+>;
+
 export default function CreateProfileScreen() {
-  const router = useRouter();
-  const { session, isAuthenticated, isProfileComplete, refreshProfile } = useAuth();
+  const navigation = useNavigation<CreateProfileScreenNavigationProp>();
+  const { session, refreshProfile } = useAuth();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
   const resetAuthFlow = useAuthStore((state) => state.reset);
@@ -44,35 +50,36 @@ export default function CreateProfileScreen() {
     [session?.user.phone, channel, contact],
   );
 
-  if (!isAuthenticated || !userId) {
-    return <Redirect href={routes.welcome} />;
-  }
-
-  if (isProfileComplete) {
-    return <Redirect href={routes.tabs} />;
-  }
-
   const pickPhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError('Photo library permission is required to add a profile photo.');
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      includeBase64: false,
+      maxHeight: 800,
+      maxWidth: 800,
       quality: 0.8,
     });
 
-    if (!result.canceled && result.assets[0]) {
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorMessage) {
+      setError(result.errorMessage);
+      return;
+    }
+
+    if (result.assets && result.assets[0]?.uri) {
       setAvatarUri(result.assets[0].uri);
       setError(null);
     }
   };
 
   const handleSubmit = async () => {
+    if (!userId) {
+      setError('User not authenticated.');
+      return;
+    }
+
     if (!fullName.trim()) {
       setError('Full name is required.');
       return;
@@ -98,7 +105,10 @@ export default function CreateProfileScreen() {
 
     resetAuthFlow();
     await refreshProfile();
-    router.replace(routes.tabs);
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Main' as any }],
+    });
   };
 
   return (
@@ -154,7 +164,12 @@ export default function CreateProfileScreen() {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button label="Continue to RideLoop" fullWidth loading={loading} onPress={() => void handleSubmit()} />
+        <Button
+          label="Continue to RideLoop"
+          fullWidth
+          loading={loading}
+          onPress={() => void handleSubmit()}
+        />
       </View>
     </Screen>
   );

@@ -13,7 +13,34 @@
       "bundleIdentifier": "com.rideloop.pilot",
       "infoPlist": {
         "UIBackgroundModes": ["remote-notification"]
-      }
+      },
+      "buildConfiguration": [
+        {
+          "name": "Debug",
+          "developmenToolchain": "Xcode",
+          "options": {
+            "codeSignStyle": "Manual",
+            "bundleIdentifier": "com.rideloop.pilot",
+            "developmentTeam": ""
+          },
+          "iosTeamProfile": "",
+          "xcconfig": "ios/Debug.xcconfig"
+        },
+        {
+          "name": "Release",
+          "developmenToolchain": "Xcode",
+          "options": {
+            "codeSignStyle": "Automatic",
+            "bundleIdentifier": "com.rideloop.pilot",
+            "developmentTeam": "[YOUR_TEAM_ID]",
+            "provisioningProfiles": {
+              "com.rideloop.pilot": "rideloop-release-provisioning"
+            }
+          },
+          "iosTeamProfile": "rideloop-release-profile",
+          "xcconfig": "ios/Release.xcconfig"
+        }
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +51,9 @@
       },
       "package": "com.rideloop.pilot",
       "predictiveBackGestureEnabled": false,
-      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE"]
+      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE"],
+      "versionCode": 1,
+      "packageVersion": "1.0.0"
     },
     "web": {
       "bundler": "metro",
@@ -68,6 +97,28 @@
       "eas": {
         "projectId": "rideloop-closed-pilot"
       }
-    }
+    },
+    "eas": {
+      "build": {
+        "development": {
+          "distribution": "internal",
+          "developmentClient": true,
+          "ios": {
+            "simulator": false
+          }
+        },
+        "preview": {
+          "distribution": "internal",
+          "developmentClient": true
+        },
+        "production": {
+          "autoIncrement": true,
+          "android": {
+            "buildType": "apk"
+          }
+        }
+      }
+    },
+    "expsdk59Port": 19000
   }
 }

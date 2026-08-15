@@ -1,4 +1,5 @@
-import { Redirect, useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -11,13 +12,14 @@ import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useAuth } from '@/lib/auth-provider';
 import { sendOtp } from '@/services/auth';
+import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 
+type SignInScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'SignIn'>;
+
 export default function SignInScreen() {
-  const router = useRouter();
-  const { isAuthenticated, isProfileComplete } = useAuth();
+  const navigation = useNavigation<SignInScreenNavigationProp>();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
   const setChannel = useAuthStore((state) => state.setChannel);
@@ -26,14 +28,6 @@ export default function SignInScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  if (isAuthenticated && isProfileComplete) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  if (isAuthenticated) {
-    return <Redirect href={routes.createProfile} />;
-  }
 
   const handleSendCode = async () => {
     setError(null);
@@ -48,7 +42,7 @@ export default function SignInScreen() {
     }
 
     markOtpSent();
-    router.push(routes.enterOtp);
+    navigation.navigate(routes.enterOtp, { phoneOrEmail: contact, method: channel });
   };
 
   return (
@@ -75,7 +69,12 @@ export default function SignInScreen() {
           errorText={error ?? undefined}
         />
 
-        <Button label="Send code" fullWidth loading={loading} onPress={() => void handleSendCode()} />
+        <Button
+          label="Send code"
+          fullWidth
+          loading={loading}
+          onPress={() => void handleSendCode()}
+        />
       </View>
     </Screen>
   );

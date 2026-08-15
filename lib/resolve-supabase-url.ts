@@ -1,5 +1,3 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
 
 function parseHostFromUri(uri: string | undefined | null): string | null {
   if (!uri) {
@@ -10,32 +8,19 @@ function parseHostFromUri(uri: string | undefined | null): string | null {
   return match?.[1] ?? null;
 }
 
-/** Dev machine LAN IP from Expo / Metro (not loopback). */
+/** Dev machine LAN IP from Metro (not loopback). */
 export function getDevMachineHost(): string | null {
-  const fromHostUri = Constants.expoConfig?.hostUri?.split(':')[0];
-  if (fromHostUri && fromHostUri !== 'localhost' && fromHostUri !== '127.0.0.1') {
-    return fromHostUri;
-  }
-
-  const manifest = Constants.manifest as { hostUri?: string } | null;
-  const fromManifest = manifest?.hostUri?.split(':')[0];
-  if (fromManifest && fromManifest !== 'localhost' && fromManifest !== '127.0.0.1') {
-    return fromManifest;
-  }
-
-  for (const uri of [Constants.linkingUri, Constants.experienceUrl]) {
-    const host = parseHostFromUri(uri);
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
-      return host;
-    }
-  }
-
+  // In React Native CLI, we can't easily get the Metro host at runtime
+  // For development, developers should use adb reverse (Android) or use their LAN IP
   return null;
 }
 
 /**
  * On a physical device, 127.0.0.1 points at the phone — not the dev machine.
- * When Supabase is configured with loopback, rewrite to Metro's LAN host from Expo.
+ * When Supabase is configured with loopback, rewrite to Metro's LAN host.
+ *
+ * For Android USB debugging, use: adb reverse tcp:54321 tcp:54321
+ * For iOS/Android over network, configure .env with your LAN IP
  */
 export function resolveSupabaseUrl(configuredUrl: string): string {
   // Using adb reverse to map phone's localhost to computer's localhost.

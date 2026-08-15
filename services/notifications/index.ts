@@ -1,47 +1,65 @@
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import PushNotification from 'react-native-push-notification';
 
 /**
- * Expo Notifications helpers for the closed pilot.
+ * Push Notifications helpers for the closed pilot using react-native-push-notification.
  * Matching alerts will plug in later — this only sets up permission + token plumbing.
  */
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+// Configure push notifications
+PushNotification.configure({
+  onRegister: function (token) {
+    console.log('TOKEN:', token);
+  },
+  onNotification: function (notification) {
+    console.log('NOTIFICATION:', notification);
+  },
+  permissions: {
+    alert: true,
+    badge: true,
+    sound: true,
+  },
+  popInitialNotification: true,
+  requestPermissions: Platform.OS === 'ios',
 });
 
-export async function registerForPushNotificationsAsync(): Promise<string | null> {
-  if (!Device.isDevice) {
-    return null;
-  }
-
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
-
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-
-  if (finalStatus !== 'granted') {
-    return null;
-  }
-
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-
-  const token = await Notifications.getExpoPushTokenAsync();
-  return token.data;
+// Create default channel for Android
+if (Platform.OS === 'android') {
+  PushNotification.createChannel(
+    {
+      channelId: 'default',
+      channelName: 'Default Channel',
+      channelDescription: 'Default notification channel',
+      playSound: false,
+      soundName: 'default',
+      importance: 4,
+      vibrate: true,
+    },
+    (created) => console.log(`Channel created: ${created}`),
+  );
 }
 
-export { Notifications };
+export async function registerForPushNotificationsAsync(): Promise<string | null> {
+  return new Promise((resolve) => {
+    PushNotification.configure({
+      onRegister: function (token) {
+        resolve(token.token);
+      },
+      onNotification: function (notification) {
+        console.log('NOTIFICATION:', notification);
+      },
+      permissions: {
+        alert: true,
+        badge: true,
+        sound: true,
+      },
+      popInitialNotification: true,
+      requestPermissions: true,
+    });
+
+    // If no token after 5 seconds, resolve with null
+    setTimeout(() => resolve(null), 5000);
+  });
+}
+
+export const Notifications = PushNotification;

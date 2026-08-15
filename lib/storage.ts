@@ -1,9 +1,9 @@
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import * as Keychain from 'react-native-keychain';
 
 /**
  * Secure storage for sensitive session data.
- * Uses Expo SecureStore on native; falls back to in-memory on web for pilot tooling.
+ * Uses react-native-keychain on native; falls back to in-memory on web for pilot tooling.
  */
 
 const memoryStore = new Map<string, string>();
@@ -13,14 +13,15 @@ async function setItem(key: string, value: string): Promise<void> {
     memoryStore.set(key, value);
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  await Keychain.setGenericPassword(key, value, { service: key });
 }
 
 async function getItem(key: string): Promise<string | null> {
   if (Platform.OS === 'web') {
     return memoryStore.get(key) ?? null;
   }
-  return SecureStore.getItemAsync(key);
+  const credentials = await Keychain.getGenericPassword({ service: key });
+  return credentials ? credentials.password : null;
 }
 
 async function removeItem(key: string): Promise<void> {
@@ -28,7 +29,7 @@ async function removeItem(key: string): Promise<void> {
     memoryStore.delete(key);
     return;
   }
-  await SecureStore.deleteItemAsync(key);
+  await Keychain.resetGenericPassword({ service: key });
 }
 
 export const secureStorage = {
@@ -37,7 +38,7 @@ export const secureStorage = {
   removeItem,
 };
 
-/** Supabase-compatible auth storage adapter backed by SecureStore. */
+/** Supabase-compatible auth storage adapter backed by Keychain. */
 export const supabaseSecureStorage = {
   getItem,
   setItem,

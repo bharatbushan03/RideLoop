@@ -1,19 +1,21 @@
-import type { Href } from 'expo-router';
-
 export const routes = {
-  root: '/' as Href,
-  welcome: '/(auth)/welcome' as Href,
-  signIn: '/(auth)/sign-in' as Href,
-  enterOtp: '/(auth)/enter-otp' as Href,
-  createProfile: '/(auth)/create-profile' as Href,
-  tabs: '/(tabs)' as Href,
-  home: '/(tabs)' as Href,
-  findRide: '/(tabs)/find' as Href,
-  offerRide: '/(tabs)/offer' as Href,
-  myRides: '/(tabs)/my-rides' as Href,
-  profile: '/(tabs)/profile' as Href,
+  // Auth routes
+  welcome: 'Welcome' as const,
+  signIn: 'SignIn' as const,
+  enterOtp: 'EnterOtp' as const,
+  createProfile: 'CreateProfile' as const,
+
+  // Tab routes
+  tabs: 'Main' as const,
+  home: 'Home' as const,
+  findRide: 'Find' as const,
+  offerRide: 'Offer' as const,
+  myRides: 'MyRides' as const,
+  profile: 'Profile' as const,
   /** @deprecated Use routes.profile */
-  account: '/(tabs)/profile' as Href,
-  verification: '/(tabs)/verification' as Href,
-  adminReview: '/(tabs)/admin-review' as Href,
+  account: 'Account' as const,
+  verification: 'Verification' as const,
+  adminReview: 'AdminReview' as const,
 } as const;
+
+export type RouteNames = (typeof routes)[keyof typeof routes];

@@ -1,22 +1,27 @@
-import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
-import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useAuth } from '@/lib/auth-provider';
 import { useIsPilotAdmin, useVerificationStatus } from '@/hooks/use-verification';
+import { useAuth } from '@/lib/auth-provider';
+import type { TabParamList } from '@/src/navigation';
 import { roleHintLabel } from '@/utils/profile';
 
+const APP_VERSION = '1.0.0'; // You can import from package.json if needed
+
+type ProfilePanelNavigationProp = NativeStackNavigationProp<TabParamList>;
+
 export function ProfilePanel() {
-  const router = useRouter();
+  const navigation = useNavigation<ProfilePanelNavigationProp>();
   const { profile, session, logout } = useAuth();
   const { data: verification } = useVerificationStatus();
   const { data: isAdmin } = useIsPilotAdmin();
@@ -42,7 +47,10 @@ export function ProfilePanel() {
       return;
     }
 
-    router.replace(routes.welcome);
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Auth' as any }],
+    });
   };
 
   return (
@@ -53,7 +61,11 @@ export function ProfilePanel() {
 
       <View style={styles.header}>
         {profile?.avatar_url ? (
-          <Image source={{ uri: profile.avatar_url }} style={styles.avatar} accessibilityLabel="Profile photo" />
+          <Image
+            source={{ uri: profile.avatar_url }}
+            style={styles.avatar}
+            accessibilityLabel="Profile photo"
+          />
         ) : (
           <View style={styles.avatarFallback}>
             <Text style={styles.avatarInitial}>
@@ -88,7 +100,7 @@ export function ProfilePanel() {
           label="Manage identity verification"
           variant="secondary"
           fullWidth
-          onPress={() => router.push(routes.verification)}
+          onPress={() => navigation.navigate(routes.verification)}
           style={styles.cardAction}
         />
         {isAdmin ? (
@@ -96,7 +108,7 @@ export function ProfilePanel() {
             label="Pilot admin review queue"
             variant="ghost"
             fullWidth
-            onPress={() => router.push(routes.adminReview)}
+            onPress={() => navigation.navigate(routes.adminReview)}
           />
         ) : null}
       </Card>
@@ -107,7 +119,7 @@ export function ProfilePanel() {
       </Card>
 
       <Card title="Settings">
-        <Text style={styles.row}>App version: {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+        <Text style={styles.row}>App version: {APP_VERSION}</Text>
         <Text style={styles.row}>Build: closed pilot</Text>
         <Text style={styles.hint}>Notification and corridor preferences will live here later.</Text>
       </Card>

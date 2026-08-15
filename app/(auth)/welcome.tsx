@@ -1,4 +1,5 @@
-import { Redirect, useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/layout/BrandHeader';
@@ -11,18 +12,13 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
+import type { AuthStackParamList } from '@/src/navigation';
+
+type WelcomeScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 
 export default function WelcomeScreen() {
-  const router = useRouter();
-  const { authError, clearAuthError, isAuthenticated, isProfileComplete } = useAuth();
-
-  if (isAuthenticated && isProfileComplete) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  if (isAuthenticated) {
-    return <Redirect href={routes.createProfile} />;
-  }
+  const navigation = useNavigation<WelcomeScreenNavigationProp>();
+  const { authError, clearAuthError } = useAuth();
 
   return (
     <Screen scroll>
@@ -47,7 +43,7 @@ export default function WelcomeScreen() {
         ) : null}
 
         <View style={styles.actions}>
-          <Button label="Sign in" fullWidth onPress={() => router.push(routes.signIn)} />
+          <Button label="Sign in" fullWidth onPress={() => navigation.navigate(routes.signIn)} />
         </View>
       </View>
     </Screen>
