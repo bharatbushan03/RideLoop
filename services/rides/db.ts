@@ -40,7 +40,9 @@ function attachDrivers(rides: Ride[], drivers: Map<string, RideDriverSummary>): 
   }));
 }
 
-export async function searchAvailableRides(filters: RideSearchFilters = {}): Promise<RideListItem[]> {
+export async function searchAvailableRides(
+  filters: RideSearchFilters = {},
+): Promise<RideListItem[]> {
   const departureFrom = filters.departureFrom ?? new Date().toISOString();
 
   let query = supabase
@@ -196,7 +198,7 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
       departure_time: input.departureTime,
       seats_available: input.seatsAvailable,
       is_free: input.isFree,
-      price_per_km: input.isFree ? null : input.pricePerKm ?? null,
+      price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
       status: 'active',
     })
     .select('*')
@@ -249,10 +251,7 @@ export async function cancelRideRequest(requestId: string): Promise<void> {
 }
 
 export async function cancelRide(rideId: string): Promise<void> {
-  const { error } = await supabase
-    .from('rides')
-    .update({ status: 'cancelled' })
-    .eq('id', rideId);
+  const { error } = await supabase.from('rides').update({ status: 'cancelled' }).eq('id', rideId);
 
   if (error) {
     throw error;

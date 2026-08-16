@@ -28,12 +28,8 @@ export const env = {
     process.env.EXPO_PUBLIC_SUPABASE_URL,
     'https://your-project-ref.supabase.co',
   ),
-  supabaseAnonKey: optionalEnv(
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
-    'your-anon-key',
-  ),
-  azureMapsKey: optionalEnv(process.env.EXPO_PUBLIC_AZURE_MAPS_KEY, ''),
-  /** When true in non-production, use MockMapsProvider instead of Azure Maps. */
+  supabaseAnonKey: optionalEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY, 'your-anon-key'),
+  /** OpenStreetMap doesn't require API keys */
   mapsUseMock: optionalEnv(process.env.EXPO_PUBLIC_MAPS_USE_MOCK, 'false') === 'true',
   appEnv: rawAppEnv as AppEnv,
   pilotName: optionalEnv(process.env.EXPO_PUBLIC_PILOT_NAME, 'RideLoop Closed Pilot'),

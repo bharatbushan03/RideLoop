@@ -1,6 +1,6 @@
 import { env } from '@/lib/env';
-import { AzureMapsProvider } from '@/services/maps/azure-provider';
 import { MockMapsProvider } from '@/services/maps/mock-provider';
+import { OpenStreetMapProvider } from '@/services/maps/openstreetmap-provider';
 import type { MapsService } from '@/services/maps/types';
 
 class UnconfiguredMapsProvider implements MapsService {
@@ -25,7 +25,7 @@ class UnconfiguredMapsProvider implements MapsService {
 
   async resolveLocation(): Promise<never> {
     throw new Error(
-      'Maps is not configured. Set EXPO_PUBLIC_AZURE_MAPS_KEY or enable EXPO_PUBLIC_MAPS_USE_MOCK=true for local development.',
+      'Maps is not configured. Enable EXPO_PUBLIC_MAPS_USE_MOCK=true for local development.',
     );
   }
 
@@ -42,12 +42,7 @@ function shouldUseMockProvider(): boolean {
   if (env.appEnv === 'production') {
     return false;
   }
-  if (env.mapsUseMock) {
-    return true;
-  }
-  const hasAzureKey =
-    env.azureMapsKey.trim().length > 0 && !env.azureMapsKey.includes('your-azure');
-  return env.isDev && !hasAzureKey;
+  return env.mapsUseMock;
 }
 
 function createMapsService(): MapsService {
@@ -55,9 +50,10 @@ function createMapsService(): MapsService {
     return new MockMapsProvider();
   }
 
-  const azure = new AzureMapsProvider();
-  if (azure.isConfigured()) {
-    return azure;
+  // OpenStreetMap doesn't require API keys, so always use it in production
+  const osm = new OpenStreetMapProvider();
+  if (osm.isConfigured()) {
+    return osm;
   }
 
   return new UnconfiguredMapsProvider();
@@ -67,8 +63,8 @@ export const mapsService: MapsService = createMapsService();
 
 export function getMapsProviderLabel(): string {
   switch (mapsService.providerKind) {
-    case 'azure':
-      return 'Azure Maps';
+    case 'openstreetmap':
+      return 'OpenStreetMap';
     case 'mock':
       return 'Mock (development only)';
     default:
@@ -76,5 +72,5 @@ export function getMapsProviderLabel(): string {
   }
 }
 
-export { AzureMapsProvider, MockMapsProvider };
 export type { MapsService } from '@/services/maps/types';
+export { MockMapsProvider, OpenStreetMapProvider };

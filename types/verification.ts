@@ -1,9 +1,4 @@
-export type VerificationStatus =
-  | 'unverified'
-  | 'pending'
-  | 'verified'
-  | 'rejected'
-  | 'expired';
+export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
 
 export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regional';
 
@@ -30,7 +25,6 @@ export type PendingVerificationReview = {
 };
 
 export type StartVerificationResult =
-  | { ok: true; verificationId: string; status: VerificationStatus }
-  | { ok: false; message: string };
+  { ok: true; verificationId: string; status: VerificationStatus } | { ok: false; message: string };
 
 export type AdminReviewDecision = 'verified' | 'rejected' | 'expired';

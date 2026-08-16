@@ -64,7 +64,10 @@ export function MyRidesPanel() {
         />
       ) : null}
 
-      <Card title="Driving" subtitle={`${drivingRides.length} trip${drivingRides.length === 1 ? '' : 's'}`}>
+      <Card
+        title="Driving"
+        subtitle={`${drivingRides.length} trip${drivingRides.length === 1 ? '' : 's'}`}
+      >
         {drivingRides.length === 0 ? (
           <Text style={styles.emptySection}>You have not published any rides.</Text>
         ) : (

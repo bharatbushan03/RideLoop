@@ -1,4 +1,6 @@
 {
+  "name": "RideLoop",
+  "displayName": "RideLoop",
   "expo": {
     "name": "RideLoop",
     "slug": "rideloop",

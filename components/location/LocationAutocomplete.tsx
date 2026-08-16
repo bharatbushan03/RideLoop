@@ -95,7 +95,7 @@ export function LocationAutocomplete({
             ? 'Using mock maps — development only.'
             : isConfigured
               ? 'Select a suggestion to validate coordinates.'
-              : 'Configure Azure Maps or enable mock mode for development.')
+              : 'Enable mock mode for development.')
         }
       />
 

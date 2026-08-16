@@ -10,10 +10,7 @@ export function useRouteEstimate(
   enabled = true,
 ) {
   return useQuery({
-    queryKey: QUERY_KEYS.routeEstimate(
-      start?.placeId ?? 'none',
-      end?.placeId ?? 'none',
-    ),
+    queryKey: QUERY_KEYS.routeEstimate(start?.placeId ?? 'none', end?.placeId ?? 'none'),
     queryFn: () => mapsService.estimateRouteDistance(start!, end!),
     enabled: enabled && Boolean(start && end),
     staleTime: 60_000,

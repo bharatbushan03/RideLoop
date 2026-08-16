@@ -1,14 +1,14 @@
 # Maps & location selection
 
-RideLoop uses a **provider abstraction** for Azure Maps. UI components never call Azure APIs directly.
+RideLoop uses a **provider abstraction** for OpenStreetMap services. UI components never call mapping APIs directly.
 
 ## Architecture
 
 ```
 components/location/     LocationAutocomplete, MapPreview, SelectedLocationCard
 hooks/                   useLocationAutocomplete, useRouteEstimate
-services/maps/           azure-provider, mock-provider, factory
-utils/route.ts           A → B distance (Route API or haversine fallback)
+services/maps/           openstreetmap-provider, mock-provider, factory
+utils/route.ts           A → B distance (OSRM routing or haversine fallback)
 utils/location.ts        Coordinate validation
 types/location.ts        SelectedLocation, RouteEstimate
 ```
@@ -25,35 +25,36 @@ Coordinates are **never** taken from raw user input. Users must pick an autocomp
 
 ## Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `EXPO_PUBLIC_AZURE_MAPS_KEY` | Production | Azure Maps subscription key (client-side). Create in [Azure Portal](https://portal.azure.com/#create/Microsoft.Maps). |
+| Variable                    | Required | Description                                                         |
+| --------------------------- | -------- | ------------------------------------------------------------------- |
 | `EXPO_PUBLIC_MAPS_USE_MOCK` | Optional | Set `true` to force the **mock provider** in non-production builds. |
-| `EXPO_PUBLIC_APP_ENV` | Optional | When `production`, mock provider is **always disabled**. |
+| `EXPO_PUBLIC_APP_ENV`       | Optional | When `production`, mock provider is **always disabled**.            |
 
-### Azure services used
+### OpenStreetMap services used
 
-Enable these on your Azure Maps account:
+RideLoop uses free and open-source mapping services:
 
-- Search Address Autocomplete
-- Search Address (geocoding / place resolution)
-- Route Directions (driving distance)
-- Render — Static Map (map preview image)
+- **Nominatim** - Search, geocoding, and address autocomplete
+- **OSRM** (Open Source Routing Machine) - Driving directions and route distance
+- **Static map preview** - Via staticmap.openstreetmap.de
 
-### Key security
+**No API keys required!** OpenStreetMap services are public and free to use.
 
-- Keys are exposed to the client via `EXPO_PUBLIC_*` — required for mobile REST calls from the app.
-- **Restrict the key** in Azure Portal: set allowed origins / referrers where applicable, and scope to Maps APIs only.
-- Never commit `.env`. Use separate keys per environment.
-- For stricter production setups, proxy Azure calls through a backend later; the `MapsService` interface is designed to swap implementations.
+### Usage guidelines
+
+Per Nominatim usage policy:
+
+- Requests include a `User-Agent` header identifying the app
+- Reasonable request rates (built-in delays for autocomplete)
+- For high-volume production use, consider hosting your own Nominatim instance
 
 ## Providers
 
-| Provider | When active | Production |
-|---|---|---|
-| **Azure** | Valid `EXPO_PUBLIC_AZURE_MAPS_KEY` and mock not forced | Yes |
-| **Mock** | `EXPO_PUBLIC_MAPS_USE_MOCK=true` or dev with no Azure key | **No** — blocked when `EXPO_PUBLIC_APP_ENV=production` |
-| **None** | Staging/production without a key | Returns empty results / errors |
+| Provider          | When active                       | Production                                             |
+| ----------------- | --------------------------------- | ------------------------------------------------------ |
+| **OpenStreetMap** | Always active (no API key needed) | Yes                                                    |
+| **Mock**          | `EXPO_PUBLIC_MAPS_USE_MOCK=true`  | **No** — blocked when `EXPO_PUBLIC_APP_ENV=production` |
+| **None**          | Fallback if services unavailable  | Returns empty results / errors                         |
 
 Mock predictions are labeled **"MOCK — development only"**. Mock coordinates use deterministic Bay Area pilot locations.
 
@@ -61,7 +62,7 @@ Mock predictions are labeled **"MOCK — development only"**. Mock coordinates u
 
 `mapsService.estimateRouteDistance(start, end)`:
 
-1. Tries Azure **Route Directions API** (driving, car)
+1. Tries **OSRM Route API** (driving, car)
 2. Falls back to **haversine** straight-line distance (~label)
 
 Displayed in `MapPreview` for Offer Ride.
@@ -78,21 +79,45 @@ Shows label, coordinates, start/destination marker, clear action.
 
 ### `MapPreview`
 
-Static map image (Azure) or schematic mock preview + route distance.
+Static map image (OpenStreetMap) or schematic mock preview + route distance.
 
 ## Local development
 
-**Without an Azure key:**
+**Default (OpenStreetMap):**
+
+```env
+# No configuration needed! OpenStreetMap works out of the box
+```
+
+**For testing without internet:**
 
 ```env
 EXPO_PUBLIC_MAPS_USE_MOCK=true
 ```
 
-**With an Azure Maps key:**
-
-```env
-EXPO_PUBLIC_AZURE_MAPS_KEY=your-subscription-key
-EXPO_PUBLIC_MAPS_USE_MOCK=false
-```
-
 Restart Metro after changing `.env`.
+
+## Migration from Azure Maps
+
+This project was migrated from Azure Maps to OpenStreetMap to:
+
+- Eliminate API key management and costs
+- Use free and open-source mapping services
+- Support offline-first development with mock provider
+
+The `MapsService` interface remains unchanged, making provider swapping seamless.
+
+## Hosting your own services (optional)
+
+For production deployments with high volume, consider self-hosting:
+
+1. **Nominatim** - Docker image available at `nominatim/nominatim`
+2. **OSRM** - Docker image available at `osrm/osrm-backend`
+3. Update service URLs in `openstreetmap-provider.ts`
+
+Benefits:
+
+- No rate limits
+- Better reliability
+- Privacy (no external API calls)
+- Customizable search behavior

@@ -18,9 +18,7 @@ export function LocalDevAuthHint() {
         Codes are captured by Mailpit on your computer — not sent to real inboxes.
       </Text>
       <Text style={styles.link}>Open http://127.0.0.1:54324 on this machine</Text>
-      <Text style={styles.body}>
-        Phone testing (no SMS): use +1 555 000 9999 and code 123456
-      </Text>
+      <Text style={styles.body}>Phone testing (no SMS): use +1 555 000 9999 and code 123456</Text>
     </View>
   );
 }

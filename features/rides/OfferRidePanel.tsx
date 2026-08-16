@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -13,10 +14,13 @@ import { typography } from '@/constants/typography';
 import { useCreateRide } from '@/hooks/use-rides';
 import { getMapsProviderLabel } from '@/services/maps';
 import type { SelectedLocation } from '@/types/location';
+import type { TabParamList } from '@/src/navigation';
 import { parseDepartureInput } from '@/utils/rides';
 
+type OfferRidePanelNavigationProp = BottomTabNavigationProp<TabParamList, 'Offer'>;
+
 export function OfferRidePanel() {
-  const router = useRouter();
+  const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const createRide = useCreateRide();
 
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -165,7 +169,7 @@ export function OfferRidePanel() {
         label="View my driving rides"
         variant="ghost"
         fullWidth
-        onPress={() => router.push(routes.myRides)}
+        onPress={() => navigation.navigate(routes.myRides)}
       />
     </View>
   );

@@ -1,4 +1,3 @@
-import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { colors } from '@/constants/colors';
@@ -29,9 +28,9 @@ const Tab = createBottomTabNavigator<TabParamList>();
 
 function TabIcon({ glyph, color }: { glyph: string; color: ColorValue }) {
   return (
-    <Text 
-      style={[styles.icon, { color }]} 
-      accessibilityElementsHidden 
+    <Text
+      style={[styles.icon, { color }]}
+      accessibilityElementsHidden
       importantForAccessibility="no"
     >
       {glyph}

@@ -27,5 +27,7 @@ export interface IdentityVerificationProvider {
   getVerificationStatus(sessionId: string): Promise<IdentityVerificationState | null>;
 
   /** Process an external provider callback (webhook/SDK result). */
-  handleVerificationCallback(payload: VerificationCallbackPayload): Promise<IdentityVerificationState | null>;
+  handleVerificationCallback(
+    payload: VerificationCallbackPayload,
+  ): Promise<IdentityVerificationState | null>;
 }

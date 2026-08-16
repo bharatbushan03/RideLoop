@@ -45,7 +45,9 @@ export function VerificationPanel({ onOpenAdmin, showAdminLink }: VerificationPa
       <Card title="Status">
         <VerificationStatusBadge status={status} showFullLabel />
         <Text style={styles.body}>{identityStatusMessage(status)}</Text>
-        <Text style={styles.govId}>{governmentIdVerifiedLabel(verification.isGovernmentIdVerified)}</Text>
+        <Text style={styles.govId}>
+          {governmentIdVerifiedLabel(verification.isGovernmentIdVerified)}
+        </Text>
         {verification.submittedAt ? (
           <Text style={styles.meta}>Submitted: {formatDate(verification.submittedAt)}</Text>
         ) : null}

@@ -1,5 +1,8 @@
 import { fetchOwnVerificationStatus, rpcStartVerification } from '@/services/verification/db';
-import type { IdentityVerificationProvider, VerificationCallbackPayload } from '@/services/verification/types';
+import type {
+  IdentityVerificationProvider,
+  VerificationCallbackPayload,
+} from '@/services/verification/types';
 import type { IdentityVerificationState, StartVerificationResult } from '@/types/verification';
 
 /**

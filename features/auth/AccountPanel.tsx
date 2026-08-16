@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -12,10 +13,13 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { useIsPilotAdmin, useVerificationStatus } from '@/hooks/use-verification';
+import type { TabParamList } from '@/src/navigation';
 import { roleHintLabel } from '@/utils/profile';
 
+type AccountPanelNavigationProp = BottomTabNavigationProp<TabParamList, 'Profile'>;
+
 export function AccountPanel() {
-  const router = useRouter();
+  const navigation = useNavigation<AccountPanelNavigationProp>();
   const { profile, session, logout } = useAuth();
   const { data: verification } = useVerificationStatus();
   const { data: isAdmin } = useIsPilotAdmin();
@@ -36,8 +40,6 @@ export function AccountPanel() {
       setLogoutError(result.error.message);
       return;
     }
-
-    router.replace(routes.welcome);
   };
 
   return (
@@ -78,7 +80,7 @@ export function AccountPanel() {
         label="Identity verification"
         variant="secondary"
         fullWidth
-        onPress={() => router.push(routes.verification)}
+        onPress={() => navigation.navigate(routes.verification)}
       />
 
       {isAdmin ? (
@@ -86,7 +88,7 @@ export function AccountPanel() {
           label="Pilot admin review queue"
           variant="ghost"
           fullWidth
-          onPress={() => router.push(routes.adminReview)}
+          onPress={() => navigation.navigate(routes.adminReview)}
         />
       ) : null}
 

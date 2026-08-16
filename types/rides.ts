@@ -1,4 +1,10 @@
-import type { PublicProfile, Ride, RideRequest, RideRequestStatus, RideStatus } from '@/types/database';
+import type {
+  PublicProfile,
+  Ride,
+  RideRequest,
+  RideRequestStatus,
+  RideStatus,
+} from '@/types/database';
 
 export type RideSearchFilters = {
   destination?: string;

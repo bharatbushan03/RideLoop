@@ -12,9 +12,7 @@ export function haversineDistanceMeters(
   const dLng = toRad(end.longitude - start.longitude);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(start.latitude)) *
-      Math.cos(toRad(end.latitude)) *
-      Math.sin(dLng / 2) ** 2;
+    Math.cos(toRad(start.latitude)) * Math.cos(toRad(end.latitude)) * Math.sin(dLng / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return EARTH_RADIUS_METERS * c;
 }

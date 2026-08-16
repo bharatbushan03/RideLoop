@@ -3,11 +3,17 @@ import { supabase } from '@/lib/supabase';
 import type { RoleHint } from '@/types/database';
 import { mapSupabaseAuthError, type AuthError } from '@/utils/auth-errors';
 import { isValidEmail, isValidPhone, normalizePhoneInput } from '@/utils/phone';
+import type { Provider } from '@supabase/supabase-js';
 
 export type AuthChannel = 'email' | 'phone';
 
+/** Deep link the Supabase Auth server redirects to after email/OAuth auth. */
+export const OAUTH_CALLBACK_URL = 'rideloop://auth/callback';
+
 export type SendOtpResult = { ok: true } | { ok: false; error: AuthError };
 export type VerifyOtpResult = { ok: true } | { ok: false; error: AuthError };
+export type OAuthStartResult = { ok: true; url: string } | { ok: false; error: AuthError };
+export type OAuthCompleteResult = { ok: true } | { ok: false; error: AuthError };
 
 export type CompleteProfileInput = {
   fullName: string;
@@ -58,7 +64,10 @@ export async function sendOtp(channel: AuthChannel, contact: string): Promise<Se
   try {
     const payload =
       channel === 'email'
-        ? { email: contact.trim(), options: { shouldCreateUser: true } }
+        ? {
+            email: contact.trim(),
+            options: { emailRedirectTo: OAUTH_CALLBACK_URL, shouldCreateUser: true },
+          }
         : { phone: normalizePhoneInput(contact), options: { shouldCreateUser: true } };
 
     const { error } = await supabase.auth.signInWithOtp(payload);
@@ -108,6 +117,78 @@ export async function verifyOtp(
   }
 }
 
+/**
+ * Starts an OAuth (e.g. Google) sign-in. Returns the authorization URL that
+ * must be opened in a browser; Supabase redirects back to `OAUTH_CALLBACK_URL`
+ * with a code, which `completeOAuthSignIn` exchanges for a session.
+ */
+export async function startOAuthSignIn(provider: Provider): Promise<OAuthStartResult> {
+  const configError = ensureConfigured();
+  if (configError) {
+    return { ok: false, error: configError };
+  }
+
+  try {
+    const options =
+      provider === 'google'
+        ? { access_type: 'offline' as const, prompt: 'consent' as const }
+        : undefined;
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: OAUTH_CALLBACK_URL,
+        skipBrowserRedirect: true,
+        queryParams: options,
+      },
+    });
+
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+
+    return { ok: true, url: data.url };
+  } catch (error) {
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}
+
+function parseOAuthCallback(callbackUrl: string): { code: string; flowId: string | null } {
+  const maybeUrl =
+    /^https?:\/\//i.test(callbackUrl) || /^\w+:\/\//i.test(callbackUrl)
+      ? new URL(callbackUrl)
+      : null;
+
+  if (maybeUrl) {
+    const code = maybeUrl.searchParams.get('code');
+    const flowId = maybeUrl.searchParams.get('sb_flow_id');
+
+    if (code) {
+      return { code, flowId: flowId ?? null };
+    }
+  }
+
+  return { code: callbackUrl, flowId: null };
+}
+
+/** Exchanges the PKCE code from `OAUTH_CALLBACK_URL` for a session. */
+export async function completeOAuthSignIn(callbackUrl: string): Promise<OAuthCompleteResult> {
+  try {
+    const { code, flowId } = parseOAuthCallback(callbackUrl);
+
+    const { error } = flowId
+      ? await supabase.auth.exchangeCodeForSession(code, { flowId })
+      : await supabase.auth.exchangeCodeForSession(code);
+
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}
+
 export async function signOut(): Promise<{ ok: true } | { ok: false; error: AuthError }> {
   try {
     const { error } = await supabase.auth.signOut();
@@ -124,16 +205,17 @@ async function uploadAvatar(userId: string, uri: string): Promise<string | null>
   try {
     const ext = uri.split('.').pop()?.split('?')[0]?.toLowerCase() ?? 'jpg';
     const path = `${userId}/avatar.${ext}`;
-    const contentType =
-      ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+    const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
 
     const response = await fetch(uri);
     const arrayBuffer = await response.arrayBuffer();
 
-    const { error: uploadError } = await supabase.storage.from('avatars').upload(path, arrayBuffer, {
-      contentType,
-      upsert: true,
-    });
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(path, arrayBuffer, {
+        contentType,
+        upsert: true,
+      });
 
     if (uploadError) {
       console.warn('Avatar upload failed');

@@ -54,7 +54,11 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' || variant === 'danger' ? colors.text.inverse : colors.brand.primary}
+          color={
+            variant === 'primary' || variant === 'danger'
+              ? colors.text.inverse
+              : colors.brand.primary
+          }
         />
       ) : (
         <Text style={[styles.label, styles[`label_${variant}`], styles[`labelSize_${size}`]]}>

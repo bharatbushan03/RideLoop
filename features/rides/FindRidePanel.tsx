@@ -34,10 +34,14 @@ export function FindRidePanel() {
     [destination, destinationText, departureDate],
   );
 
-  const { data: rides, isLoading, isError, error, refetch, isFetching } = useSearchRides(
-    filters,
-    searchEnabled,
-  );
+  const {
+    data: rides,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useSearchRides(filters, searchEnabled);
   const requestRide = useRequestRide();
 
   const handleSearch = () => {
@@ -68,7 +72,8 @@ export function FindRidePanel() {
         Find Ride
       </Text>
       <Text style={styles.subtitle}>
-        Search active A → B rides using a validated destination or corridor ({getMapsProviderLabel()}
+        Search active A → B rides using a validated destination or corridor (
+        {getMapsProviderLabel()}
         ).
       </Text>
 

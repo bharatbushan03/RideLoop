@@ -61,9 +61,7 @@ function findMockPlace(query: string) {
   }
 
   return (
-    MOCK_PLACES.find((place) =>
-      place.keywords.some((keyword) => normalized.includes(keyword)),
-    ) ??
+    MOCK_PLACES.find((place) => place.keywords.some((keyword) => normalized.includes(keyword))) ??
     MOCK_PLACES.find((place) => place.label.toLowerCase().includes(normalized)) ??
     null
   );

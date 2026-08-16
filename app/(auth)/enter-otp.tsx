@@ -1,5 +1,6 @@
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
@@ -12,11 +13,14 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { sendOtp, verifyOtp } from '@/services/auth';
+import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { maskContact } from '@/utils/profile';
 
+type EnterOtpScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'EnterOtp'>;
+
 export default function EnterOtpScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<EnterOtpScreenNavigationProp>();
   const { refreshProfile, isAuthenticated, isProfileComplete } = useAuth();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
@@ -27,17 +31,17 @@ export default function EnterOtpScreen() {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
 
-  if (!contact.trim()) {
-    return <Redirect href={routes.signIn} />;
-  }
+  useEffect(() => {
+    if (!contact.trim()) {
+      navigation.replace(routes.signIn);
+    }
+  }, [navigation, contact]);
 
-  if (isAuthenticated && isProfileComplete) {
-    return <Redirect href={routes.tabs} />;
-  }
-
-  if (isAuthenticated) {
-    return <Redirect href={routes.createProfile} />;
-  }
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigation.replace(routes.createProfile);
+    }
+  }, [navigation, isAuthenticated]);
 
   const handleVerify = async () => {
     setError(null);
@@ -52,7 +56,10 @@ export default function EnterOtpScreen() {
     }
 
     await refreshProfile();
-    router.replace(routes.createProfile);
+    if (isAuthenticated && isProfileComplete) {
+      return;
+    }
+    navigation.replace(routes.createProfile);
   };
 
   const handleResend = async () => {
@@ -96,9 +103,7 @@ export default function EnterOtpScreen() {
         <Button label="Verify" fullWidth loading={loading} onPress={() => void handleVerify()} />
 
         <Pressable onPress={() => void handleResend()} disabled={resending}>
-          <Text style={styles.resend}>
-            {resending ? 'Sending a new code…' : 'Resend code'}
-          </Text>
+          <Text style={styles.resend}>{resending ? 'Sending a new code…' : 'Resend code'}</Text>
         </Pressable>
       </View>
     </Screen>

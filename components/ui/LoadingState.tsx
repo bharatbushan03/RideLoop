@@ -9,12 +9,12 @@ export type LoadingStateProps = {
   fullScreen?: boolean;
 };
 
-export function LoadingState({
-  message = 'Loading…',
-  fullScreen = false,
-}: LoadingStateProps) {
+export function LoadingState({ message = 'Loading…', fullScreen = false }: LoadingStateProps) {
   return (
-    <View style={[styles.container, fullScreen && styles.fullScreen]} accessibilityRole="progressbar">
+    <View
+      style={[styles.container, fullScreen && styles.fullScreen]}
+      accessibilityRole="progressbar"
+    >
       <ActivityIndicator size="large" color={colors.brand.primary} />
       <Text style={styles.message}>{message}</Text>
     </View>

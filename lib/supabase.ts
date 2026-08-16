@@ -25,6 +25,7 @@ export function getSupabaseClient(): SupabaseClient<Database> {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      flowType: 'pkce',
     },
   });
   activeUrl = supabaseUrl;
@@ -37,6 +38,8 @@ export const supabase: SupabaseClient<Database> = new Proxy({} as SupabaseClient
   get(_target, prop) {
     const resolved = getSupabaseClient();
     const value = Reflect.get(resolved, prop, resolved) as unknown;
-    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(resolved) : value;
+    return typeof value === 'function'
+      ? (value as (...args: unknown[]) => unknown).bind(resolved)
+      : value;
   },
 });

@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { AuthMethodToggle } from '@/components/auth/AuthMethodToggle';
 import { LocalDevAuthHint } from '@/components/auth/LocalDevAuthHint';
@@ -12,7 +12,8 @@ import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { sendOtp } from '@/services/auth';
+import { sendOtp, startOAuthSignIn } from '@/services/auth';
+import { useAuth } from '@/lib/auth-provider';
 import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -20,6 +21,7 @@ type SignInScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 
 
 export default function SignInScreen() {
   const navigation = useNavigation<SignInScreenNavigationProp>();
+  const { session } = useAuth();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
   const setChannel = useAuthStore((state) => state.setChannel);
@@ -28,6 +30,13 @@ export default function SignInScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (session) {
+      navigation.navigate(routes.createProfile);
+    }
+  }, [session, navigation]);
 
   const handleSendCode = async () => {
     setError(null);
@@ -43,6 +52,20 @@ export default function SignInScreen() {
 
     markOtpSent();
     navigation.navigate(routes.enterOtp, { phoneOrEmail: contact, method: channel });
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setGoogleLoading(true);
+
+    const result = await startOAuthSignIn('google');
+    if (!result.ok) {
+      setGoogleLoading(false);
+      setError(result.error.message);
+      return;
+    }
+
+    await Linking.openURL(result.url);
   };
 
   return (
@@ -75,6 +98,20 @@ export default function SignInScreen() {
           loading={loading}
           onPress={() => void handleSendCode()}
         />
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerLabel}>or</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <Button
+          label="Continue with Google"
+          variant="secondary"
+          fullWidth
+          loading={googleLoading}
+          onPress={() => void handleGoogleSignIn()}
+        />
       </View>
     </Screen>
   );
@@ -94,5 +131,22 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.surface.border,
+  },
+  dividerLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
+    textTransform: 'uppercase',
+    letterSpacing: typography.letterSpacing.wide,
   },
 });

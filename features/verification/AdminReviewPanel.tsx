@@ -8,10 +8,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import {
-  useAdminReviewVerification,
-  usePendingVerifications,
-} from '@/hooks/use-verification';
+import { useAdminReviewVerification, usePendingVerifications } from '@/hooks/use-verification';
 import type { AdminReviewDecision, PendingVerificationReview } from '@/types/verification';
 
 export function AdminReviewPanel() {
@@ -31,10 +28,7 @@ export function AdminReviewPanel() {
     );
   }
 
-  const handleReview = async (
-    item: PendingVerificationReview,
-    decision: AdminReviewDecision,
-  ) => {
+  const handleReview = async (item: PendingVerificationReview, decision: AdminReviewDecision) => {
     await review.mutateAsync({
       verificationId: item.verificationId,
       decision,
@@ -47,8 +41,8 @@ export function AdminReviewPanel() {
     <View style={styles.container}>
       <Text style={styles.title}>Pilot admin review</Text>
       <Text style={styles.subtitle}>
-        Manual workflow only. Approving marks the user as identity-verified in the backend — this
-        is not automated government ID verification.
+        Manual workflow only. Approving marks the user as identity-verified in the backend — this is
+        not automated government ID verification.
       </Text>
 
       {pending.map((item) => (

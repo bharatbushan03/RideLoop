@@ -1,18 +1,33 @@
-const { defineConfig } = require('eslint/config');
-const expoConfig = require('eslint-config-expo/flat');
+const { FlatCompat } = require('@eslint/eslintrc');
 const eslintConfigPrettier = require('eslint-config-prettier');
 
-module.exports = defineConfig([
-  expoConfig,
-  eslintConfigPrettier,
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
+
+module.exports = [
   {
-    ignores: ['dist/*', 'dist-web/*', 'node_modules/*', '.expo/*', 'android/*', 'ios/*', 'supabase/.temp/*', 'scripts/*'],
+    ignores: [
+      'dist/*',
+      'dist-web/*',
+      'node_modules/*',
+      '.expo/*',
+      'android/*',
+      'ios/*',
+      'supabase/.temp/*',
+      'scripts/*',
+      'build/*',
+    ],
   },
+  ...compat.extends('@react-native/eslint-config'),
+  eslintConfigPrettier,
   {
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'no-unused-vars': 'off',
       'react-hooks/exhaustive-deps': 'warn',
+      'react/react-in-jsx-scope': 'off',
+      'react/no-unstable-nested-components': ['warn', { allowAsProps: true }],
     },
   },
-]);
+];

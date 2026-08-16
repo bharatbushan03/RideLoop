@@ -23,7 +23,9 @@ export function MapPreview({ start, end }: MapPreviewProps) {
   }
 
   const mapUrl =
-    start && end ? mapsService.getStaticMapPreviewUrl(start, end, { width: 600, height: 240 }) : null;
+    start && end
+      ? mapsService.getStaticMapPreviewUrl(start, end, { width: 600, height: 240 })
+      : null;
 
   return (
     <View style={styles.container} accessibilityRole="image">
@@ -62,7 +64,7 @@ export function MapPreview({ start, end }: MapPreviewProps) {
           {estimate.method === 'haversine' ? (
             <Text style={styles.estimateHint}>Straight-line estimate (A → B)</Text>
           ) : (
-            <Text style={styles.estimateHint}>Driving estimate via Azure Maps Route</Text>
+            <Text style={styles.estimateHint}>Driving estimate via OpenStreetMap</Text>
           )}
         </View>
       ) : isError ? (

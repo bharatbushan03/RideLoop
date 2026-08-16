@@ -1,4 +1,3 @@
-import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors } from '@/constants/colors';
 
@@ -32,29 +31,17 @@ export function AuthNavigator() {
         },
       }}
     >
-      <Stack.Screen 
-        name="Welcome" 
-        component={WelcomeScreen} 
-        options={{ headerShown: false }} 
-      />
-      <Stack.Screen 
-        name="SignIn" 
-        component={SignInScreen} 
-        options={{ title: 'Sign in' }} 
-      />
-      <Stack.Screen 
-        name="EnterOtp" 
-        component={EnterOtpScreen} 
-        options={{ title: 'Enter code' }} 
-      />
-      <Stack.Screen 
-        name="CreateProfile" 
-        component={CreateProfileScreen} 
-        options={{ 
-          title: 'Create profile', 
+      <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: 'Sign in' }} />
+      <Stack.Screen name="EnterOtp" component={EnterOtpScreen} options={{ title: 'Enter code' }} />
+      <Stack.Screen
+        name="CreateProfile"
+        component={CreateProfileScreen}
+        options={{
+          title: 'Create profile',
           headerBackVisible: false,
           gestureEnabled: false,
-        }} 
+        }}
       />
     </Stack.Navigator>
   );

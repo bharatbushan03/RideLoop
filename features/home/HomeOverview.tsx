@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
@@ -17,12 +18,15 @@ import { useUpcomingRide } from '@/hooks/use-rides';
 import { useVerificationStatus } from '@/hooks/use-verification';
 import { useAuth } from '@/lib/auth-provider';
 import { env } from '@/lib/env';
+import type { TabParamList } from '@/src/navigation';
 import { formatPilotLabel } from '@/utils/format';
 import { formatRelativeDeparture } from '@/utils/rides';
 import { roleHintLabel } from '@/utils/profile';
 
+type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
+
 export function HomeOverview() {
-  const router = useRouter();
+  const navigation = useNavigation<HomeNavigationProp>();
   const { profile, session } = useAuth();
   const { data: verification } = useVerificationStatus();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
@@ -59,14 +63,14 @@ export function HomeOverview() {
         <Button
           label="Find a Ride"
           fullWidth
-          onPress={() => router.push(routes.findRide)}
+          onPress={() => navigation.navigate(routes.findRide)}
           style={styles.quickAction}
         />
         <Button
           label="Offer a Ride"
           variant="secondary"
           fullWidth
-          onPress={() => router.push(routes.offerRide)}
+          onPress={() => navigation.navigate(routes.offerRide)}
           style={styles.quickAction}
         />
       </View>
@@ -93,7 +97,7 @@ export function HomeOverview() {
               label="View all rides"
               variant="ghost"
               size="sm"
-              onPress={() => router.push(routes.myRides)}
+              onPress={() => navigation.navigate(routes.myRides)}
             />
           </View>
         ) : (
@@ -101,7 +105,7 @@ export function HomeOverview() {
             title="No upcoming rides"
             description="Find a corridor match or offer spare seats to get started."
             actionLabel="Find a Ride"
-            onAction={() => router.push(routes.findRide)}
+            onAction={() => navigation.navigate(routes.findRide)}
           />
         )}
       </Card>

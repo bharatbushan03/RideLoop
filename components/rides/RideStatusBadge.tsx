@@ -13,8 +13,7 @@ export function RideStatusBadge({ status }: RideStatusBadgeProps) {
   const tone =
     status === 'active' ? 'success' : status === 'completed' ? 'neutral' : ('accent' as const);
 
-  const label =
-    status === 'active' ? 'Active' : status === 'completed' ? 'Completed' : 'Cancelled';
+  const label = status === 'active' ? 'Active' : status === 'completed' ? 'Completed' : 'Cancelled';
 
   return <Badge label={label} tone={tone} />;
 }
@@ -25,11 +24,7 @@ type RequestStatusBadgeProps = {
 
 export function RequestStatusBadge({ status }: RequestStatusBadgeProps) {
   const tone =
-    status === 'accepted'
-      ? 'success'
-      : status === 'pending'
-        ? 'warning'
-        : ('accent' as const);
+    status === 'accepted' ? 'success' : status === 'pending' ? 'warning' : ('accent' as const);
 
   const label =
     status === 'accepted'
@@ -58,7 +53,9 @@ export function RidePricingLine({ seatsAvailable, isFree, pricePerKm }: RideMeta
 
   return (
     <View style={styles.metaRow}>
-      <Text style={styles.meta}>{seatsAvailable} seat{seatsAvailable === 1 ? '' : 's'}</Text>
+      <Text style={styles.meta}>
+        {seatsAvailable} seat{seatsAvailable === 1 ? '' : 's'}
+      </Text>
       <Text style={styles.dot}>·</Text>
       <Text style={styles.meta}>{priceLabel}</Text>
     </View>

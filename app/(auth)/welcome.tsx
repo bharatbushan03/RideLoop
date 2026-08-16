@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/layout/BrandHeader';
@@ -18,7 +19,13 @@ type WelcomeScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList,
 
 export default function WelcomeScreen() {
   const navigation = useNavigation<WelcomeScreenNavigationProp>();
-  const { authError, clearAuthError } = useAuth();
+  const { authError, clearAuthError, session, isProfileComplete } = useAuth();
+
+  useEffect(() => {
+    if (session && !isProfileComplete) {
+      navigation.navigate(routes.createProfile);
+    }
+  }, [session, isProfileComplete, navigation]);
 
   return (
     <Screen scroll>

@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 
-import { createPlacesSessionToken } from '@/services/maps/session';
 import { mapsService } from '@/services/maps';
 import { mapsErrorMessage } from '@/services/maps/errors';
+import { createPlacesSessionToken } from '@/services/maps/session';
 import type { PlacePrediction } from '@/types';
 import type { SelectedLocation } from '@/types/location';
 
@@ -25,11 +25,7 @@ export function useLocationAutocomplete() {
 
     if (!mapsService.isConfigured()) {
       setPredictions([]);
-      setError(
-        mapsService.isMock
-          ? null
-          : 'Maps is not configured. Add EXPO_PUBLIC_AZURE_MAPS_KEY or set EXPO_PUBLIC_MAPS_USE_MOCK=true.',
-      );
+      setError(mapsService.isMock ? null : 'OpenStreetMap is available. Maps services are ready.');
       return;
     }
 
