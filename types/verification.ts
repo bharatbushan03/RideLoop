@@ -28,3 +28,37 @@ export type StartVerificationResult =
   { ok: true; verificationId: string; status: VerificationStatus } | { ok: false; message: string };
 
 export type AdminReviewDecision = 'verified' | 'rejected' | 'expired';
+
+export type DriverVerificationItemType =
+  'driving_license' | 'vehicle' | 'insurance' | 'background_check';
+
+export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = [
+  'driving_license',
+  'vehicle',
+  'insurance',
+  'background_check',
+];
+
+/** Item status as shown to the user. Missing DB row = Not Started. */
+export type DriverVerificationItemStatus = 'not_started' | VerificationStatus;
+
+export type DriverVerificationItem = {
+  type: DriverVerificationItemType;
+  status: DriverVerificationItemStatus;
+  provider: VerificationProvider | null;
+  /** True for DEVELOPMENT ONLY mock/manual records — never real verification. */
+  isDevMock: boolean;
+  notes: string | null;
+  verifiedAt: string | null;
+  expiresAt: string | null;
+};
+
+export type DriverVerificationState = {
+  /** Pilot policy: is driver verification required to publish rides? */
+  required: boolean;
+  /** Identity verified AND all four items verified (backend-computed). */
+  complete: boolean;
+  items: DriverVerificationItem[];
+};
+
+export type DriverVerificationActionResult = { ok: true } | { ok: false; message: string };

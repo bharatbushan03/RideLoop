@@ -1,6 +1,5 @@
-import { useNavigation } from '@react-navigation/native';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { useState } from 'react';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete, MapPreview } from '@/components/location';
@@ -11,79 +10,112 @@ import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useCreateRide } from '@/hooks/use-rides';
+import { useAuth } from '@/lib/auth-provider';
 import { getMapsProviderLabel } from '@/services/maps';
+import type { RideFlowTabNavigationProp, TabParamList } from '@/src/navigation';
 import type { SelectedLocation } from '@/types/location';
-import type { TabParamList } from '@/src/navigation';
-import { parseDepartureInput } from '@/utils/rides';
+import {
+  buildCreateRideInput,
+  hasRideDraftErrors,
+  MAX_SEATS,
+  type RideDraftErrors,
+  validateRideDraft,
+} from '@/utils/ride-validation';
+import { RidePilotGate } from '@/features/rides/RidePilotGate';
 
-type OfferRidePanelNavigationProp = BottomTabNavigationProp<TabParamList, 'Offer'>;
+type OfferRidePanelNavigationProp = RideFlowTabNavigationProp<'Offer'>;
+type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
 
 export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
-  const createRide = useCreateRide();
+  const route = useRoute<OfferRideRouteProp>();
+  const { session } = useAuth();
 
   const [start, setStart] = useState<SelectedLocation | null>(null);
   const [destination, setDestination] = useState<SelectedLocation | null>(null);
-  const [departureInput, setDepartureInput] = useState('');
+  const [departureDate, setDepartureDate] = useState('');
+  const [departureTime, setDepartureTime] = useState('');
   const [seatsInput, setSeatsInput] = useState('3');
   const [isFree, setIsFree] = useState(false);
   const [priceInput, setPriceInput] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errors, setErrors] = useState<RideDraftErrors>({});
 
-  const handleSubmit = async () => {
-    setFormError(null);
-    setSuccessMessage(null);
+  const resetForm = useCallback(() => {
+    setStart(null);
+    setDestination(null);
+    setDepartureDate('');
+    setDepartureTime('');
+    setSeatsInput('3');
+    setIsFree(false);
+    setPriceInput('');
+    setErrors({});
+  }, []);
 
-    if (!start) {
-      setFormError('Select a validated start location.');
+  useEffect(() => {
+    if (route.params?.reset) {
+      resetForm();
+      navigation.setParams({ reset: undefined });
+    }
+  }, [route.params?.reset, resetForm, navigation]);
+
+  const clearError = (field: keyof RideDraftErrors) => {
+    setErrors((current) => {
+      if (!current[field]) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const handlePreview = () => {
+    const nextErrors = validateRideDraft({
+      start,
+      end: destination,
+      departureDate,
+      departureTime,
+      seatsInput,
+      isFree,
+      priceInput,
+    });
+    setErrors(nextErrors);
+
+    if (hasRideDraftErrors(nextErrors)) {
       return;
     }
-    if (!destination) {
-      setFormError('Select a validated destination.');
-      return;
-    }
 
-    const departureTime = parseDepartureInput(departureInput);
-    if (!departureTime) {
-      setFormError('Enter a valid future departure time (e.g. 2026-08-15T09:00).');
-      return;
-    }
+    const input = buildCreateRideInput({
+      start,
+      end: destination,
+      departureDate,
+      departureTime,
+      seatsInput,
+      isFree,
+      priceInput,
+    });
 
-    const seats = Number.parseInt(seatsInput, 10);
-    if (!Number.isFinite(seats) || seats < 1) {
-      setFormError('Seats available must be at least 1.');
-      return;
-    }
+    navigation.navigate(routes.ridePreview, {
+      startPlaceId: start?.placeId ?? '',
+      startLabel: input.startLabel,
+      startLat: input.startLat,
+      startLng: input.startLng,
+      endPlaceId: destination?.placeId ?? '',
+      endLabel: input.endLabel,
+      endLat: input.endLat,
+      endLng: input.endLng,
+      departureTime: input.departureTime,
+      seatsAvailable: input.seatsAvailable,
+      isFree: input.isFree,
+      pricePerKm: input.pricePerKm ?? null,
+    });
+  };
 
-    const pricePerKm = priceInput.trim() ? Number.parseFloat(priceInput) : null;
-    if (!isFree && priceInput.trim() && (!Number.isFinite(pricePerKm) || pricePerKm! < 0)) {
-      setFormError('Enter a valid price per km or mark the ride as free.');
-      return;
-    }
-
-    try {
-      await createRide.mutateAsync({
-        startLabel: start.label,
-        startLat: start.latitude,
-        startLng: start.longitude,
-        endLabel: destination.label,
-        endLat: destination.latitude,
-        endLng: destination.longitude,
-        departureTime,
-        seatsAvailable: seats,
-        isFree,
-        pricePerKm: isFree ? null : pricePerKm,
-      });
-
-      setSuccessMessage('Ride published. It will appear in Find Ride and My Rides.');
-      setStart(null);
-      setDestination(null);
-      setDepartureInput('');
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not publish ride.');
-    }
+  const adjustSeats = (delta: number) => {
+    clearError('seats');
+    const current = Number.parseInt(seatsInput, 10);
+    const next = Number.isFinite(current) ? current + delta : delta > 0 ? 1 : 0;
+    setSeatsInput(String(Math.min(MAX_SEATS, Math.max(1, next))));
   };
 
   return (
@@ -96,81 +128,151 @@ export function OfferRidePanel() {
         coordinates are validated by {getMapsProviderLabel()}.
       </Text>
 
-      <Card title="Route (A → B)">
-        <LocationAutocomplete
-          label="Start"
-          placeholder="Where you leave from"
-          variant="start"
-          value={start}
-          onChange={setStart}
-        />
-        <View style={styles.fieldGap}>
-          <LocationAutocomplete
-            label="Destination"
-            placeholder="Where you are headed"
-            variant="destination"
-            value={destination}
-            onChange={setDestination}
-          />
-        </View>
+      <RidePilotGate
+        onGoToDriverVerification={() => navigation.navigate(routes.driverVerification)}
+      >
+        {!session ? (
+          <Text style={styles.error}>Sign in to offer a ride.</Text>
+        ) : (
+          <>
+            <Card title="Route (A → B)">
+              <LocationAutocomplete
+                label="Start"
+                placeholder="Where you leave from"
+                variant="start"
+                value={start}
+                onChange={(location) => {
+                  setStart(location);
+                  clearError('start');
+                }}
+                errorText={errors.start}
+              />
+              <View style={styles.fieldGap}>
+                <LocationAutocomplete
+                  label="Destination"
+                  placeholder="Where you are headed"
+                  variant="destination"
+                  value={destination}
+                  onChange={(location) => {
+                    setDestination(location);
+                    clearError('end');
+                  }}
+                  errorText={errors.end}
+                />
+              </View>
 
-        {start && destination ? <MapPreview start={start} end={destination} /> : null}
-      </Card>
+              {start && destination ? <MapPreview start={start} end={destination} /> : null}
+            </Card>
 
-      <Card title="Trip details">
-        <Input
-          label="Departure time"
-          placeholder="2026-08-15T09:00"
-          value={departureInput}
-          onChangeText={setDepartureInput}
-          helperText="Use local time in ISO format."
-          autoCapitalize="none"
-        />
-        <Input
-          label="Seats available"
-          value={seatsInput}
-          onChangeText={setSeatsInput}
-          keyboardType="number-pad"
-          containerStyle={styles.fieldGap}
-        />
-        <View style={styles.toggleRow}>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: isFree }}
-            onPress={() => setIsFree((value) => !value)}
-            style={[styles.toggle, isFree && styles.toggleActive]}
-          >
-            <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>Free ride</Text>
-          </Pressable>
-        </View>
-        {!isFree ? (
-          <Input
-            label="Price per km (USD)"
-            placeholder="0.45"
-            value={priceInput}
-            onChangeText={setPriceInput}
-            keyboardType="decimal-pad"
-            containerStyle={styles.fieldGap}
-          />
-        ) : null}
-      </Card>
+            <Card title="Departure">
+              <Input
+                label="Date"
+                placeholder="YYYY-MM-DD"
+                value={departureDate}
+                onChangeText={(value) => {
+                  setDepartureDate(value);
+                  clearError('departureDate');
+                }}
+                helperText="Local departure date, e.g. 2026-08-20."
+                errorText={errors.departureDate}
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+              />
+              <Input
+                label="Time"
+                placeholder="HH:MM"
+                value={departureTime}
+                onChangeText={(value) => {
+                  setDepartureTime(value);
+                  clearError('departureTime');
+                }}
+                helperText="24-hour local time, e.g. 08:30."
+                errorText={errors.departureTime}
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+                containerStyle={styles.fieldGap}
+              />
+            </Card>
 
-      {formError ? <Text style={styles.error}>{formError}</Text> : null}
-      {successMessage ? <Text style={styles.success}>{successMessage}</Text> : null}
+            <Card title="Seats & price">
+              <Text style={styles.fieldLabel}>Seats available</Text>
+              <View style={styles.seatsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease seats"
+                  onPress={() => adjustSeats(-1)}
+                  style={styles.seatButton}
+                >
+                  <Text style={styles.seatButtonLabel}>−</Text>
+                </Pressable>
+                <Input
+                  label=""
+                  value={seatsInput}
+                  onChangeText={(value) => {
+                    setSeatsInput(value.replace(/[^0-9]/g, ''));
+                    clearError('seats');
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  errorText={errors.seats}
+                  containerStyle={styles.seatsInput}
+                  textAlign="center"
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase seats"
+                  onPress={() => adjustSeats(1)}
+                  style={styles.seatButton}
+                >
+                  <Text style={styles.seatButtonLabel}>+</Text>
+                </Pressable>
+              </View>
 
-      <Button
-        label="Publish ride"
-        fullWidth
-        loading={createRide.isPending}
-        onPress={() => void handleSubmit()}
-      />
+              <View style={styles.toggleRow}>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: isFree }}
+                  onPress={() => {
+                    setIsFree((value) => !value);
+                    clearError('price');
+                  }}
+                  style={[styles.toggle, isFree && styles.toggleActive]}
+                >
+                  <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>
+                    Free ride
+                  </Text>
+                </Pressable>
+              </View>
 
-      <Button
-        label="View my driving rides"
-        variant="ghost"
-        fullWidth
-        onPress={() => navigation.navigate(routes.myRides)}
-      />
+              {!isFree ? (
+                <Input
+                  label="Price per km (₹)"
+                  placeholder="12.00"
+                  value={priceInput}
+                  onChangeText={(value) => {
+                    setPriceInput(value.replace(',', '.'));
+                    clearError('price');
+                  }}
+                  keyboardType="decimal-pad"
+                  helperText="Total fare is paid by the rider to the driver — no in-app payments."
+                  errorText={errors.price}
+                  containerStyle={styles.fieldGap}
+                />
+              ) : null}
+            </Card>
+
+            <Button label="Preview ride" fullWidth onPress={handlePreview} />
+            <Button
+              label="View my driving rides"
+              variant="ghost"
+              fullWidth
+              onPress={() => navigation.navigate(routes.myRides)}
+            />
+          </>
+        )}
+      </RidePilotGate>
     </View>
   );
 }
@@ -193,8 +295,37 @@ const styles = StyleSheet.create({
   fieldGap: {
     marginTop: spacing.md,
   },
+  fieldLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+  },
+  seatsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginTop: spacing.xs,
+  },
+  seatsInput: {
+    flex: 1,
+  },
+  seatButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    backgroundColor: colors.surface.backgroundElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seatButtonLabel: {
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size['2xl'],
+    color: colors.brand.primary,
+  },
   toggleRow: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
   toggle: {
     alignSelf: 'flex-start',
@@ -221,10 +352,5 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.state.error,
-  },
-  success: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
-    color: colors.state.success,
   },
 });

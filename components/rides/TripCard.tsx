@@ -1,0 +1,229 @@
+import { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { DriverAvatar } from '@/components/rides/RideCard';
+import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusBadge';
+import { Button } from '@/components/ui/Button';
+import { colors } from '@/constants/colors';
+import { radius, spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import type { AcceptedPassenger, RideListItem } from '@/types/rides';
+import { firstName, formatDepartureTime, formatRating, formatRideRoute } from '@/utils/rides';
+
+type TripCardProps = {
+  ride: RideListItem;
+  /** Accepted passengers — shown only when the user drives this ride. */
+  passengers?: AcceptedPassenger[];
+  /**
+   * Contact-reveal actions per passenger. Keyed by request id so each button
+   * knows which passenger it refers to. Driver-only, after acceptance.
+   */
+  onRevealPassengerContact?: (passenger: AcceptedPassenger) => void;
+  revealLoading?: boolean;
+  /**
+   * Extra per-passenger actions (e.g. rate/edit buttons on completed rides),
+   * rendered after the contact button in each passenger row.
+   */
+  passengerActions?: (passenger: AcceptedPassenger) => ReactNode;
+  actions?: ReactNode;
+};
+
+/**
+ * Card for one of the user's trips (My Rides). Shows route, departure,
+ * seats/pricing, ride status, the driver row (with verification + rating) and
+ * — when the user is the driver with accepted passengers — those passengers,
+ * each with a contact-reveal button that enforces the pilot safety policy
+ * (contact details are only ever fetched on demand, never in lists).
+ */
+export function TripCard({
+  ride,
+  passengers = [],
+  onRevealPassengerContact,
+  revealLoading,
+  passengerActions,
+  actions,
+}: TripCardProps) {
+  const driverName = ride.driver?.full_name ?? 'Driver';
+  const driverFirstName = firstName(driverName);
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>{formatRideRoute(ride.start_label, ride.end_label)}</Text>
+          <Text style={styles.time}>Departs {formatDepartureTime(ride.departure_time)}</Text>
+        </View>
+        <RideStatusBadge status={ride.status} />
+      </View>
+
+      <RidePricingLine
+        seatsAvailable={ride.seats_available}
+        isFree={ride.is_free}
+        pricePerKm={ride.price_per_km}
+      />
+
+      <View style={styles.driverRow}>
+        <DriverAvatar name={driverName} avatarUrl={ride.driver?.avatar_url ?? null} />
+        <View style={styles.driverInfo}>
+          <View style={styles.driverNameRow}>
+            <Text style={styles.driverName}>{driverFirstName}</Text>
+            {ride.driver?.identity_verified ? (
+              <View style={styles.verifiedPill}>
+                <Text style={styles.verifiedPillText}>Verified</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.rating}>
+            {formatRating(ride.driver?.rating_avg ?? null, ride.driver?.rating_count ?? null)}
+          </Text>
+        </View>
+      </View>
+
+      {passengers.length > 0 ? (
+        <View style={styles.passengers}>
+          <Text style={styles.passengersTitle}>
+            {passengers.length} accepted seat{passengers.length === 1 ? '' : 's'}
+          </Text>
+          {passengers.map((passenger) => (
+            <View key={passenger.requestId} style={styles.passengerRow}>
+              <DriverAvatar
+                name={passenger.full_name ?? 'Rider'}
+                avatarUrl={passenger.avatar_url ?? null}
+              />
+              <View style={styles.passengerInfo}>
+                <View style={styles.passengerNameRow}>
+                  <Text style={styles.passengerName}>
+                    {passenger.full_name ? firstName(passenger.full_name) : 'Rider'}
+                  </Text>
+                  {passenger.identity_verified ? (
+                    <View style={styles.verifiedPill}>
+                      <Text style={styles.verifiedPillText}>Verified</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.rating}>
+                  {formatRating(passenger.rating_avg ?? null, passenger.rating_count ?? null)}
+                </Text>
+              </View>
+              {onRevealPassengerContact ? (
+                <Button
+                  label="Contact"
+                  variant="ghost"
+                  size="sm"
+                  loading={revealLoading}
+                  onPress={() => onRevealPassengerContact(passenger)}
+                />
+              ) : null}
+              {passengerActions ? passengerActions(passenger) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {actions ? <View style={styles.actions}>{actions}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  title: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.md,
+    color: colors.text.primary,
+  },
+  time: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+  },
+  driverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  driverInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  driverNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  driverName: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.text.primary,
+  },
+  verifiedPill: {
+    backgroundColor: colors.state.successSoft,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+  },
+  verifiedPillText: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+    color: colors.state.success,
+  },
+  rating: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
+  },
+  passengers: {
+    borderTopWidth: 1,
+    borderTopColor: colors.surface.border,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
+  passengersTitle: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  passengerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  passengerInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  passengerNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  passengerName: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.text.primary,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+});

@@ -1,0 +1,286 @@
+import type { SelectedLocation } from '@/types/location';
+import type { CreateRideInput } from '@/types/rides';
+import { isValidCoordinates } from '@/utils/rides';
+
+export const MIN_SEATS = 1;
+export const MAX_SEATS = 8;
+
+export type RideDraft = {
+  start: SelectedLocation | null;
+  end: SelectedLocation | null;
+  /** Local date in YYYY-MM-DD */
+  departureDate: string;
+  /** Local 24-hour time in HH:MM */
+  departureTime: string;
+  seatsInput: string;
+  isFree: boolean;
+  priceInput: string;
+};
+
+export type RideDraftField =
+  'start' | 'end' | 'departureDate' | 'departureTime' | 'seats' | 'price';
+
+export type RideDraftErrors = Partial<Record<RideDraftField, string>>;
+
+export function isValidDateInput(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return false;
+  }
+
+  const year = Number.parseInt(match[1] ?? '', 10);
+  const month = Number.parseInt(match[2] ?? '', 10);
+  const day = Number.parseInt(match[3] ?? '', 10);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+
+  const parsed = new Date(year, month - 1, day);
+  return (
+    parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
+  );
+}
+
+export function isDateInPast(dateInput: string): boolean {
+  const parsed = new Date(`${dateInput.trim()}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return parsed.getTime() < today.getTime();
+}
+
+export function isValidTimeInput(value: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return false;
+  }
+
+  const hours = Number.parseInt(match[1] ?? '', 10);
+  const minutes = Number.parseInt(match[2] ?? '', 10);
+  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}
+
+/**
+ * Combines a local date + time into an ISO instant.
+ * Returns null when either input is invalid or the instant is not in the future.
+ */
+export function parseDepartureDateTime(dateInput: string, timeInput: string): string | null {
+  const date = dateInput.trim();
+  const time = timeInput.trim();
+
+  if (!isValidDateInput(date) || !isValidTimeInput(time)) {
+    return null;
+  }
+
+  const parsed = new Date(`${date}T${time}:00`);
+  if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+    return null;
+  }
+
+  return parsed.toISOString();
+}
+
+/** Whole number of seats within [MIN_SEATS, MAX_SEATS], or null when invalid. */
+export function parseSeatsInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+
+  const seats = Number.parseInt(trimmed, 10);
+  if (seats < MIN_SEATS || seats > MAX_SEATS) {
+    return null;
+  }
+
+  return seats;
+}
+
+/** Non-negative price rounded to at most 2 decimal places, or null when invalid. */
+export function parsePriceInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d*\.?\d+$/.test(trimmed)) {
+    return null;
+  }
+
+  const price = Number(trimmed);
+  if (!Number.isFinite(price) || price < 0) {
+    return null;
+  }
+
+  if (Math.round(price * 100) / 100 !== price) {
+    return null;
+  }
+
+  return price;
+}
+
+export function validateRideDraft(draft: RideDraft): RideDraftErrors {
+  const errors: RideDraftErrors = {};
+
+  if (!draft.start) {
+    errors.start = 'Select a validated start location.';
+  } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
+    errors.start = 'Start location coordinates are invalid.';
+  }
+
+  if (!draft.end) {
+    errors.end = 'Select a validated destination.';
+  } else if (!isValidCoordinates(draft.end.latitude, draft.end.longitude)) {
+    errors.end = 'Destination coordinates are invalid.';
+  }
+
+  if (!isValidDateInput(draft.departureDate)) {
+    errors.departureDate = 'Enter a valid date (YYYY-MM-DD).';
+  } else if (isDateInPast(draft.departureDate)) {
+    errors.departureDate = 'Departure date cannot be in the past.';
+  }
+
+  if (!isValidTimeInput(draft.departureTime)) {
+    errors.departureTime = 'Enter a valid time (HH:MM, 24-hour).';
+  } else if (
+    isValidDateInput(draft.departureDate) &&
+    parseDepartureDateTime(draft.departureDate, draft.departureTime) === null
+  ) {
+    errors.departureTime = 'Departure must be in the future.';
+  }
+
+  const seatsText = draft.seatsInput.trim();
+  if (seatsText === '') {
+    errors.seats = 'Enter the number of seats available.';
+  } else if (!/^\d+$/.test(seatsText)) {
+    errors.seats = 'Seats must be a whole number.';
+  } else if (Number.parseInt(seatsText, 10) < MIN_SEATS) {
+    errors.seats = `Seats available must be at least ${MIN_SEATS}.`;
+  } else if (Number.parseInt(seatsText, 10) > MAX_SEATS) {
+    errors.seats = `At most ${MAX_SEATS} seats per ride.`;
+  }
+
+  if (!draft.isFree) {
+    const priceText = draft.priceInput.trim();
+    if (priceText === '') {
+      errors.price = 'Enter a price per km or mark the ride as free.';
+    } else {
+      const price = Number(priceText);
+      if (!Number.isFinite(price)) {
+        errors.price = 'Enter a valid price per km.';
+      } else if (price < 0) {
+        errors.price = 'Price per km cannot be negative.';
+      } else if (parsePriceInput(priceText) === null) {
+        errors.price = 'Price per km allows at most 2 decimal places.';
+      }
+    }
+  }
+
+  return errors;
+}
+
+export function hasRideDraftErrors(errors: RideDraftErrors): boolean {
+  return Object.keys(errors).length > 0;
+}
+
+/**
+ * Builds a normalized CreateRideInput from a draft.
+ * Throws when the draft is invalid — callers should validate first.
+ */
+export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
+  if (!draft.start || !draft.end) {
+    throw new Error('Select validated start and destination locations.');
+  }
+
+  const departureTime = parseDepartureDateTime(draft.departureDate, draft.departureTime);
+  if (!departureTime) {
+    throw new Error('Departure must be a valid future date and time.');
+  }
+
+  const seatsAvailable = parseSeatsInput(draft.seatsInput);
+  if (seatsAvailable == null) {
+    throw new Error(
+      `Seats available must be a whole number between ${MIN_SEATS} and ${MAX_SEATS}.`,
+    );
+  }
+
+  const pricePerKm = draft.isFree ? null : parsePriceInput(draft.priceInput);
+  if (!draft.isFree && pricePerKm == null) {
+    throw new Error('Enter a valid price per km or mark the ride as free.');
+  }
+
+  return {
+    startLabel: draft.start.label,
+    startLat: draft.start.latitude,
+    startLng: draft.start.longitude,
+    endLabel: draft.end.label,
+    endLat: draft.end.latitude,
+    endLng: draft.end.longitude,
+    departureTime,
+    seatsAvailable,
+    isFree: draft.isFree,
+    pricePerKm: draft.isFree ? null : pricePerKm,
+  };
+}
+
+/**
+ * App-layer guard run before any ride write. Mirrors the database rules so the
+ * UI never depends on a round-trip to discover an invalid ride.
+ */
+export function assertValidRideInput(input: CreateRideInput): void {
+  if (!input.startLabel.trim() || !input.endLabel.trim()) {
+    throw new Error('Start and destination are required.');
+  }
+
+  if (
+    !isValidCoordinates(input.startLat, input.startLng) ||
+    !isValidCoordinates(input.endLat, input.endLng)
+  ) {
+    throw new Error('Locations must have valid coordinates.');
+  }
+
+  const departure = new Date(input.departureTime);
+  if (Number.isNaN(departure.getTime())) {
+    throw new Error('Departure time is invalid.');
+  }
+  if (departure.getTime() <= Date.now()) {
+    throw new Error('Departure time must be in the future.');
+  }
+
+  if (
+    !Number.isInteger(input.seatsAvailable) ||
+    input.seatsAvailable < MIN_SEATS ||
+    input.seatsAvailable > MAX_SEATS
+  ) {
+    throw new Error(
+      `Seats available must be a whole number between ${MIN_SEATS} and ${MAX_SEATS}.`,
+    );
+  }
+
+  if (input.isFree) {
+    if (input.pricePerKm != null) {
+      throw new Error('Free rides cannot have a price per km.');
+    }
+  } else if (input.pricePerKm == null || input.pricePerKm < 0) {
+    throw new Error('Price per km cannot be negative or missing.');
+  }
+}
+
+/** Splits an ISO instant into local YYYY-MM-DD and HH:MM for form prefill. */
+export function splitDepartureTime(iso: string): { date: string; time: string } {
+  const parsed = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return {
+    date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
+    time: `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`,
+  };
+}
+
+/** Rebuilds a SelectedLocation from a stored ride for form prefill. */
+export function locationFromRide(
+  placeId: string,
+  label: string,
+  latitude: number,
+  longitude: number,
+): SelectedLocation {
+  return { placeId, label, latitude, longitude, source: 'geocode' };
+}

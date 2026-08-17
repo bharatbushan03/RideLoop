@@ -4,6 +4,28 @@ export function formatRideRoute(startLabel: string, endLabel: string): string {
   return `${startLabel} → ${endLabel}`;
 }
 
+export function formatPricePerKm(isFree: boolean, pricePerKm: number | null): string {
+  if (isFree || pricePerKm == null) {
+    return 'Free ride';
+  }
+  return `₹${pricePerKm.toFixed(2)}/km`;
+}
+
+export function formatRating(ratingAvg: number | null, ratingCount: number | null): string {
+  if (ratingCount != null && ratingCount > 0) {
+    return `${(ratingAvg ?? 0).toFixed(1)} (${ratingCount})`;
+  }
+  return 'No ratings yet';
+}
+
+export function firstName(fullName: string | null | undefined): string {
+  const name = (fullName ?? '').trim();
+  if (!name) {
+    return 'RideLoop member';
+  }
+  return name.split(' ')[0] ?? 'RideLoop member';
+}
+
 export function formatDepartureTime(iso: string): string {
   try {
     return new Date(iso).toLocaleString(undefined, {

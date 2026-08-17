@@ -16,7 +16,7 @@ import AccountScreen from '@/app/(tabs)/account';
 export type TabParamList = {
   Home: undefined;
   Find: undefined;
-  Offer: undefined;
+  Offer: { reset?: boolean } | undefined;
   MyRides: undefined;
   Profile: undefined;
   Verification: undefined;

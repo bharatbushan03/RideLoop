@@ -132,18 +132,20 @@ begin
   set
     full_name = 'Dana Driver',
     email = 'driver@rideloop.local',
-    phone = '+15550001111',
     role_hint = 'driver',
     verification_status = 'verified',
     account_status = 'active',
-    pilot_cohort = 'local-demo'
+    pilot_cohort = 'local-demo',
+    vehicle_make = 'Toyota',
+    vehicle_model = 'Prius',
+    vehicle_color = 'Silver',
+    vehicle_plate = '6RLP241'
   where id = driver_id;
 
   update public.profiles
   set
     full_name = 'Riley Rider',
     email = 'rider@rideloop.local',
-    phone = '+15550002222',
     role_hint = 'rider',
     verification_status = 'pending',
     account_status = 'active',
@@ -154,12 +156,42 @@ begin
   set
     full_name = 'Alex Both',
     email = 'both@rideloop.local',
-    phone = '+15550003333',
     role_hint = 'both',
     verification_status = 'verified',
     account_status = 'active',
     pilot_cohort = 'local-demo'
   where id = both_id;
+
+  -- Pilot config: driver verification required to publish (fail-closed default)
+  insert into public.pilot_config (key, value)
+  values
+    ('REQUIRE_DRIVER_VERIFICATION', 'true'::jsonb),
+    ('DEV_MOCK_VERIFICATION_ENABLED', 'true'::jsonb)
+  on conflict (key) do nothing;
+
+  -- Driver verification seed: Dana fully verified (dev mock), Riley license pending (dev mock).
+  -- Seeded BEFORE the ride inserts below so the publish gate accepts Dana's rides.
+  -- Note: is_dev_mock=true marks these as DEVELOPMENT ONLY records.
+  insert into public.driver_verifications (
+    user_id, verification_type, status, provider, is_dev_mock, notes,
+    verified_at, expires_at, reviewed_by
+  )
+  values
+    (driver_id, 'driving_license', 'verified', 'manual', true,
+     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
+     timezone('utc', now()) + interval '30 days', driver_id),
+    (driver_id, 'vehicle', 'verified', 'manual', true,
+     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
+     timezone('utc', now()) + interval '30 days', driver_id),
+    (driver_id, 'insurance', 'verified', 'manual', true,
+     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
+     timezone('utc', now()) + interval '30 days', driver_id),
+    (driver_id, 'background_check', 'verified', 'manual', true,
+     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
+     timezone('utc', now()) + interval '30 days', driver_id),
+    (rider_id, 'driving_license', 'pending', 'manual', true,
+     'DEVELOPMENT ONLY — seed mock record.', null, null, null)
+  on conflict (user_id, verification_type) do nothing;
 
   -- Active ride with a pending request
   insert into public.rides (
@@ -185,7 +217,8 @@ begin
   values (request_pending_id, ride_active_id, rider_id, 'pending')
   on conflict (id) do nothing;
 
-  -- Completed ride path: create as active → accept request → mark completed → rate
+  -- Completed ride path: create as active (future departure) → accept request → complete
+  -- (backdating departure is only allowed once the ride leaves the 'active' state)
   insert into public.rides (
     id, driver_id,
     start_lat, start_lng, start_label,
@@ -197,7 +230,7 @@ begin
     driver_id,
     37.7849, -122.4094, 'Financial District, SF',
     37.5485, -121.9886, 'Fremont BART',
-    timezone('utc', now()) - interval '2 days',
+    timezone('utc', now()) + interval '1 day',
     2,
     null,
     true,
@@ -214,7 +247,7 @@ begin
   where id = request_accepted_id;
 
   update public.rides
-  set status = 'completed'
+  set status = 'completed', departure_time = timezone('utc', now()) - interval '2 days'
   where id = ride_completed_id;
 
   insert into public.ratings (ride_id, rater_id, ratee_id, score, comment)
@@ -239,6 +272,24 @@ begin
   insert into public.pilot_admins (user_id)
   values (driver_id)
   on conflict (user_id) do nothing;
+
+  -- RBAC roles: Dana is admin, Alex is moderator, Riley stays a plain user
+  insert into public.user_roles (user_id, role)
+  values
+    (driver_id, 'admin'),
+    (both_id, 'moderator')
+  on conflict (user_id) do nothing;
+
+  -- Safety Center seed data: Riley's emergency contact (masked phone for pilot testing)
+  insert into public.emergency_contacts (id, user_id, full_name, phone, relationship)
+  values (
+    '99999999-9999-9999-9999-999999999999',
+    rider_id,
+    'Dana Driver',
+    '••••1111',  -- masked phone for dev testing only
+    'Spouse'
+  )
+  on conflict (id) do nothing;
 
   -- Sample pending verification for admin queue testing
   insert into public.identity_verifications (

@@ -1,37 +1,76 @@
+import { useNavigation } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete } from '@/components/location';
 import { RideCard } from '@/components/rides/RideCard';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
-import { spacing } from '@/constants/spacing';
+import { RIDE_SEARCH, sortOptionLabel } from '@/constants/ride-search';
+import { routes } from '@/constants/routes';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useRequestRide, useSearchRides } from '@/hooks/use-rides';
+import { useSearchRides } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
 import { getMapsProviderLabel } from '@/services/maps';
+import type { RideFlowTabNavigationProp } from '@/src/navigation';
 import type { SelectedLocation } from '@/types/location';
-import { parseDepartureDateOnly, startOfTodayIso } from '@/utils/rides';
+import type { RideSearchResult, RideSortOption } from '@/types/rides';
+import {
+  buildSearchFilters,
+  validateSearchDraft,
+  type SearchDraftErrors,
+} from '@/utils/ride-search';
+
+type ChipProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+};
+
+function Chip({ label, selected, onPress }: ChipProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chip, selected && styles.chipSelected]}
+    >
+      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export function FindRidePanel() {
+  const navigation = useNavigation<RideFlowTabNavigationProp<'Find'>>();
   const { session } = useAuth();
   const userId = session?.user.id;
-  const [destination, setDestination] = useState<SelectedLocation | null>(null);
-  const [destinationText, setDestinationText] = useState('');
+  const [start, setStart] = useState<SelectedLocation | null>(null);
+  const [end, setEnd] = useState<SelectedLocation | null>(null);
   const [departureDate, setDepartureDate] = useState('');
+  const [departureTime, setDepartureTime] = useState('');
+  const [windowMinutes, setWindowMinutes] = useState<number | null>(
+    RIDE_SEARCH.defaultTimeWindowMinutes,
+  );
+  const [radiusKm, setRadiusKm] = useState<number>(RIDE_SEARCH.defaultRadiusKm);
+  const [sortBy, setSortBy] = useState<RideSortOption>(RIDE_SEARCH.defaultSort);
+  const [errors, setErrors] = useState<SearchDraftErrors>({});
   const [searchEnabled, setSearchEnabled] = useState(false);
-  const [requestError, setRequestError] = useState<string | null>(null);
 
   const filters = useMemo(
-    () => ({
-      destination: (destination?.label ?? destinationText.trim()) || undefined,
-      departureFrom: parseDepartureDateOnly(departureDate) ?? startOfTodayIso(),
-    }),
-    [destination, destinationText, departureDate],
+    () =>
+      buildSearchFilters(
+        { start, end, departureDate, departureTime },
+        windowMinutes,
+        radiusKm,
+        sortBy,
+      ),
+    [start, end, departureDate, departureTime, windowMinutes, radiusKm, sortBy],
   );
 
   const {
@@ -42,28 +81,35 @@ export function FindRidePanel() {
     refetch,
     isFetching,
   } = useSearchRides(filters, searchEnabled);
-  const requestRide = useRequestRide();
+
+  const clearFieldError = (field: keyof SearchDraftErrors) => {
+    setErrors((current) => {
+      if (!current[field]) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleSearch = () => {
-    if (!destination && !destinationText.trim()) {
+    const draftErrors = validateSearchDraft({ start, end, departureDate, departureTime });
+    setErrors(draftErrors);
+    if (Object.keys(draftErrors).length > 0) {
+      setSearchEnabled(false);
       return;
     }
     setSearchEnabled(true);
     void refetch();
   };
 
-  const handleRequest = async (rideId: string, driverId: string) => {
-    setRequestError(null);
-    if (driverId === userId) {
-      setRequestError('You cannot request your own ride.');
+  const handleRequest = (ride: RideSearchResult) => {
+    if (ride.driver_id === userId) {
+      Alert.alert('Own ride', 'You cannot request a seat on your own ride.');
       return;
     }
-
-    try {
-      await requestRide.mutateAsync(rideId);
-    } catch (err) {
-      setRequestError(err instanceof Error ? err.message : 'Could not send ride request.');
-    }
+    navigation.navigate(routes.requestSeat, { ride });
   };
 
   return (
@@ -72,58 +118,115 @@ export function FindRidePanel() {
         Find Ride
       </Text>
       <Text style={styles.subtitle}>
-        Search active A → B rides using a validated destination or corridor (
-        {getMapsProviderLabel()}
-        ).
+        Search active rides near your start and destination ({getMapsProviderLabel()}). Matching is
+        approximate — straight-line distance, not exact navigation.
       </Text>
 
-      <LocationAutocomplete
-        label="Destination"
-        placeholder="Where are you headed?"
-        variant="destination"
-        value={destination}
-        onChange={(location) => {
-          setDestination(location);
-          setDestinationText(location?.label ?? '');
-        }}
-      />
-
-      {!destination ? (
-        <Input
-          label="Or search by text"
-          placeholder="e.g. Palo Alto"
-          value={destinationText}
-          onChangeText={setDestinationText}
-          helperText="Select a place above for validated coordinates, or search by label."
-          autoCapitalize="words"
-          returnKeyType="search"
-          onSubmitEditing={handleSearch}
+      <Card title="Your trip">
+        <LocationAutocomplete
+          label="Start"
+          placeholder="Where are you leaving from?"
+          variant="start"
+          value={start}
+          onChange={(location) => {
+            setStart(location);
+            clearFieldError('start');
+          }}
+          errorText={errors.start}
         />
-      ) : null}
+        <LocationAutocomplete
+          label="Destination"
+          placeholder="Where are you headed?"
+          variant="destination"
+          value={end}
+          onChange={(location) => {
+            setEnd(location);
+            clearFieldError('end');
+          }}
+          errorText={errors.end}
+        />
+      </Card>
 
-      <Input
-        label="Earliest departure date"
-        placeholder="YYYY-MM-DD"
-        value={departureDate}
-        onChangeText={setDepartureDate}
-        helperText="Leave blank to search from today."
-        autoCapitalize="none"
-      />
+      <Card title="Departure">
+        <Input
+          label="Date"
+          placeholder="YYYY-MM-DD"
+          value={departureDate}
+          onChangeText={(value) => {
+            setDepartureDate(value);
+            clearFieldError('date');
+          }}
+          errorText={errors.date}
+          helperText="Required — the day you want to travel."
+          autoCapitalize="none"
+        />
+        <Input
+          label="Preferred time (optional)"
+          placeholder="HH:MM"
+          value={departureTime}
+          onChangeText={(value) => {
+            setDepartureTime(value);
+            clearFieldError('time');
+          }}
+          errorText={errors.time}
+          helperText="Leave blank to search the whole day."
+          autoCapitalize="none"
+        />
+        <View style={styles.chipSection}>
+          <Text style={styles.chipLabel}>Time window</Text>
+          <View style={styles.chipRow}>
+            {RIDE_SEARCH.timeWindowOptions.map((option) => (
+              <Chip
+                key={option.label}
+                label={option.label}
+                selected={windowMinutes === option.minutes}
+                onPress={() => setWindowMinutes(option.minutes)}
+              />
+            ))}
+          </View>
+        </View>
+      </Card>
+
+      <Card title="Search options">
+        <View style={styles.chipSection}>
+          <Text style={styles.chipLabel}>Radius around start and destination</Text>
+          <View style={styles.chipRow}>
+            {RIDE_SEARCH.radiusOptions.map((option) => (
+              <Chip
+                key={option.km}
+                label={option.label}
+                selected={radiusKm === option.km}
+                onPress={() => setRadiusKm(option.km)}
+              />
+            ))}
+          </View>
+        </View>
+        <View style={styles.chipSection}>
+          <Text style={styles.chipLabel}>Sort by</Text>
+          <View style={styles.chipRow}>
+            {RIDE_SEARCH.sortOptions.map((option) => (
+              <Chip
+                key={option.value}
+                label={option.label}
+                selected={sortBy === option.value}
+                onPress={() => setSortBy(option.value)}
+              />
+            ))}
+          </View>
+        </View>
+      </Card>
 
       <Button
         label={isFetching ? 'Searching…' : 'Search rides'}
         fullWidth
         loading={isFetching && searchEnabled}
         onPress={handleSearch}
-        disabled={!destination && !destinationText.trim()}
       />
-
-      {requestError ? <Text style={styles.error}>{requestError}</Text> : null}
 
       {!searchEnabled ? (
         <EmptyState
           title="Search for rides"
-          description="Pick a destination and tap Search to see available pilot rides along that corridor."
+          description="Pick your start, destination, and date, then tap Search to see matching rides."
         />
       ) : isLoading ? (
         <LoadingState message="Searching available rides…" />
@@ -135,20 +238,23 @@ export function FindRidePanel() {
       ) : !rides?.length ? (
         <EmptyState
           title="No rides found"
-          description="Try a different destination or date, or check back when drivers publish trips."
+          description="Try a wider time window or a larger search radius, or check back when drivers publish trips."
         />
       ) : (
         <View style={styles.results}>
           <Text style={styles.resultsCount}>
-            {rides.length} ride{rides.length === 1 ? '' : 's'} available
+            {rides.length} ride{rides.length === 1 ? '' : 's'} available · sorted by{' '}
+            {sortOptionLabel(sortBy).toLowerCase()}
           </Text>
           {rides.map((ride) => (
             <RideCard
               key={ride.id}
               ride={ride}
+              matchInfo={{ startKm: ride.match.startKm, endKm: ride.match.endKm }}
               actionLabel="Request seat"
-              actionLoading={requestRide.isPending}
-              onAction={() => void handleRequest(ride.id, ride.driver_id)}
+              onAction={() => handleRequest(ride)}
+              secondaryActionLabel="Safety"
+              onSecondaryAction={() => navigation.navigate(routes.safetyCenter, { ride })}
             />
           ))}
         </View>
@@ -173,6 +279,39 @@ const styles = StyleSheet.create({
     lineHeight: typography.size.md * typography.lineHeight.normal,
     marginBottom: spacing.sm,
   },
+  chipSection: {
+    gap: spacing.xs,
+  },
+  chipLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.surface.borderStrong,
+    backgroundColor: colors.surface.backgroundElevated,
+  },
+  chipSelected: {
+    backgroundColor: colors.brand.primary,
+    borderColor: colors.brand.primary,
+  },
+  chipText: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
+  chipTextSelected: {
+    color: colors.text.inverse,
+  },
   results: {
     gap: spacing.lg,
     marginTop: spacing.sm,
@@ -181,10 +320,5 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
-  },
-  error: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
-    color: colors.state.error,
   },
 });

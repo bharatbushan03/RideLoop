@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import type { RideRequestStatus, RideStatus } from '@/types/database';
+import { formatPricePerKm } from '@/utils/rides';
 
 type RideStatusBadgeProps = {
   status: RideStatus;
@@ -45,19 +46,13 @@ type RideMetaProps = {
 };
 
 export function RidePricingLine({ seatsAvailable, isFree, pricePerKm }: RideMetaProps) {
-  const priceLabel = isFree
-    ? 'Free ride'
-    : pricePerKm != null
-      ? `$${pricePerKm.toFixed(2)}/km`
-      : 'Paid ride';
-
   return (
     <View style={styles.metaRow}>
       <Text style={styles.meta}>
         {seatsAvailable} seat{seatsAvailable === 1 ? '' : 's'}
       </Text>
       <Text style={styles.dot}>·</Text>
-      <Text style={styles.meta}>{priceLabel}</Text>
+      <Text style={styles.meta}>{formatPricePerKm(isFree, pricePerKm)}</Text>
     </View>
   );
 }

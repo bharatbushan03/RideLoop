@@ -1,22 +1,61 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors } from '@/constants/colors';
 import { LoadingState } from '@/components/ui/LoadingState';
+import {
+  usePushRegistration,
+  useRevokePushOnSignOut,
+  useUpcomingRideReminders,
+} from '@/hooks/use-notifications';
 import { useAuth } from '@/lib/auth-provider';
+import type {
+  EditRideParams,
+  RequestSeatParams,
+  RideDraftParams,
+  RideSuccessParams,
+} from '@/types/rides';
+import type { RateRideParams } from '@/types/ratings';
+import type { SafetyCenterParams } from '@/types/safety';
 
 // Import navigators
 import { AuthNavigator } from './AuthNavigator';
 import { TabNavigator } from './TabNavigator';
+import type { TabParamList } from './TabNavigator';
+
+// Import offer-a-ride flow screens
+import RidePreviewScreen from '@/app/rides/preview';
+import RideSuccessScreen from '@/app/rides/success';
+import EditRideScreen from '@/app/rides/edit';
+import RequestSeatScreen from '@/app/rides/request';
+import RateRideScreen from '@/app/rides/rate';
+import SafetyCenterScreen from '@/app/safety';
+import DriverVerificationScreen from '@/app/driver-verification';
+import AdminDashboardScreen from '@/app/admin';
 
 export type RootStackParamList = {
   Auth: undefined;
-  Main: undefined;
+  Main: NavigatorScreenParams<TabParamList> | undefined;
+  RidePreview: RideDraftParams;
+  RideSuccess: RideSuccessParams;
+  EditRide: EditRideParams;
+  RequestSeat: RequestSeatParams;
+  RateRide: RateRideParams;
+  SafetyCenter: SafetyCenterParams;
+  DriverVerification: undefined;
+  AdminDashboard: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   const { isLoading, isAuthenticated, isProfileComplete } = useAuth();
+
+  // Push lifecycle: register while signed in, nudge server-side reminders,
+  // revoke the device token when the user signs out.
+  usePushRegistration();
+  useUpcomingRideReminders();
+  useRevokePushOnSignOut();
 
   if (isLoading) {
     return <LoadingState fullScreen message="Starting RideLoop…" />;
@@ -37,6 +76,111 @@ export function RootNavigator() {
         ) : (
           <Stack.Screen name="Main" component={TabNavigator} />
         )}
+        <Stack.Screen
+          name="RidePreview"
+          component={RidePreviewScreen}
+          options={{
+            headerShown: true,
+            title: 'Preview ride',
+            headerBackTitle: 'Edit',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="RideSuccess"
+          component={RideSuccessScreen}
+          options={{
+            headerShown: true,
+            title: 'Ride published',
+            headerBackVisible: false,
+            gestureEnabled: false,
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="EditRide"
+          component={EditRideScreen}
+          options={{
+            headerShown: true,
+            title: 'Edit ride',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="RequestSeat"
+          component={RequestSeatScreen}
+          options={{
+            headerShown: true,
+            title: 'Request a seat',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="RateRide"
+          component={RateRideScreen}
+          options={{
+            headerShown: true,
+            title: 'Rate your trip',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="SafetyCenter"
+          component={SafetyCenterScreen}
+          options={{
+            headerShown: true,
+            title: 'Safety Center',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="DriverVerification"
+          component={DriverVerificationScreen}
+          options={{
+            headerShown: true,
+            title: 'Driver verification',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="AdminDashboard"
+          component={AdminDashboardScreen}
+          options={{
+            headerShown: true,
+            title: 'Admin dashboard',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

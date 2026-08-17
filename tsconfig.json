@@ -34,5 +34,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "dist", "android", "ios", "babel.config.js", "metro.config.js", "eslint.config.js"]
+  "exclude": ["node_modules", "dist", "android", "ios", "babel.config.js", "metro.config.js", "eslint.config.js", "supabase/functions"]
 }

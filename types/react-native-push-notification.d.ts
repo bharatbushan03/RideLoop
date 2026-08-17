@@ -35,9 +35,14 @@ declare module 'react-native-push-notification' {
     configure(config: PushNotificationConfig): void;
     createChannel(config: ChannelConfig, callback: (created: boolean) => void): void;
     channelExists(channelId: string, callback: (exists: boolean) => void): void;
-    requestPermissions(permissions?: PushNotificationPermissions): void;
+    checkPermissions(callback: (permissions: PushNotificationPermissions) => void): void;
+    requestPermissions(
+      permissions?: PushNotificationPermissions,
+      callback?: (permissions: PushNotificationPermissions) => void,
+    ): void;
     localNotification(notification: Record<string, unknown>): void;
     cancelAllLocalNotifications(): void;
+    unregister(): void;
   };
 
   const PushNotification: PushNotificationApi;

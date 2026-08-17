@@ -6,10 +6,36 @@ import type {
   RideStatus,
 } from '@/types/database';
 
+export type RideSortOption = 'departure' | 'route' | 'price' | 'rating';
+
 export type RideSearchFilters = {
-  destination?: string;
-  /** ISO datetime — rides departing at or after this moment */
-  departureFrom?: string;
+  /** ISO datetime — earliest acceptable departure (inclusive) */
+  departureFrom: string;
+  /** ISO datetime — latest acceptable departure (inclusive); null = any time */
+  departureTo: string | null;
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  /** Radius around the start point in km */
+  startRadiusKm: number;
+  /** Radius around the destination in km */
+  endRadiusKm: number;
+  sortBy: RideSortOption;
+};
+
+/** Straight-line (haversine) match distances — approximations, not navigation. */
+export type RideMatchInfo = {
+  /** Km from the search start point to the ride start; null when not computed */
+  startKm: number | null;
+  /** Km from the search destination to the ride end; null when not computed */
+  endKm: number | null;
+  /** 0 = exact match; lower is closer. Null when no geography given. */
+  score: number | null;
+};
+
+export type RideSearchResult = RideListItem & {
+  match: RideMatchInfo;
 };
 
 export type CreateRideInput = {
@@ -23,6 +49,55 @@ export type CreateRideInput = {
   seatsAvailable: number;
   isFree: boolean;
   pricePerKm?: number | null;
+};
+
+/** Editable fields of an active ride. Same shape as creation. */
+export type UpdateRideInput = CreateRideInput;
+
+/**
+ * Serializable route params for the RidePreview screen.
+ * Reconstructed into SelectedLocation values on the preview screen.
+ */
+export type RideDraftParams = {
+  startPlaceId: string;
+  startLabel: string;
+  startLat: number;
+  startLng: number;
+  endPlaceId: string;
+  endLabel: string;
+  endLat: number;
+  endLng: number;
+  departureTime: string;
+  seatsAvailable: number;
+  isFree: boolean;
+  pricePerKm: number | null;
+};
+
+export type RideSuccessParams = {
+  ride: Ride;
+  /** True when the flow was an edit, false when a fresh publish. */
+  isUpdate: boolean;
+};
+
+export type EditRideParams = {
+  rideId: string;
+};
+
+/**
+ * Serializable params for the Request Seat confirmation screen.
+ * Carries the ride + public driver summary — never contact details.
+ */
+export type RequestSeatParams = {
+  ride: RideListItem;
+};
+
+/**
+ * A ride request as seen by the driver: the request + ride + public rider
+ * summary (name, avatar, rating, verified status — never contact details).
+ */
+export type DriverRequestItem = RideRequest & {
+  ride: Ride;
+  rider: RideDriverSummary | null;
 };
 
 export type RideDriverSummary = Pick<
@@ -42,5 +117,35 @@ export type RequestedRideItem = RideRequest & {
 export type UpcomingRide =
   | { role: 'driver'; ride: RideListItem }
   | { role: 'rider'; ride: RideListItem; requestStatus: RideRequestStatus };
+
+/**
+ * My Rides tabs. Server data is fetched once and classified client-side so a
+ * single invalidate keeps every tab fresh.
+ */
+export type MyRideTab = 'upcoming' | 'requests' | 'completed' | 'cancelled';
+
+/**
+ * A passenger with an ACCEPTED request on one of the user's rides, as seen by
+ * the driver. Public summary only — never contact details (those flow through
+ * reveal_ride_contact after an explicit user action).
+ */
+export type AcceptedPassenger = RideDriverSummary & {
+  requestId: string;
+};
+
+/** A ride the user drives, with its accepted passengers attached. */
+export type DrivingRideItem = RideListItem & {
+  passengers: AcceptedPassenger[];
+};
+
+/**
+ * Contact details returned by reveal_ride_contact — ONLY between participants
+ * of an accepted ride. Never present in list queries or summaries.
+ */
+export type RideContact = {
+  full_name: string;
+  phone: string;
+  email: string;
+};
 
 export type { RideStatus, RideRequestStatus };

@@ -6,13 +6,20 @@ import {
   cancelRide,
   cancelRideRequest,
   createRide,
+  fetchDriverRequests,
+  fetchDrivingRideItems,
   fetchDrivingRides,
+  fetchNotifications,
   fetchRequestedRides,
   fetchUpcomingRide,
+  markNotificationsRead,
   requestRide,
+  respondToRideRequest,
+  revealRideContact,
   searchAvailableRides,
+  updateRide,
 } from '@/services/rides';
-import type { CreateRideInput, RideSearchFilters } from '@/types/rides';
+import type { CreateRideInput, RideSearchFilters, UpdateRideInput } from '@/types/rides';
 
 function invalidateRideQueries(queryClient: ReturnType<typeof useQueryClient>, userId?: string) {
   void queryClient.invalidateQueries({ queryKey: ['rides'] });
@@ -20,14 +27,16 @@ function invalidateRideQueries(queryClient: ReturnType<typeof useQueryClient>, u
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rides.upcoming(userId) });
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rides.driving(userId) });
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rides.requested(userId) });
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rides.driverRequests(userId) });
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications.inbox(userId) });
   }
 }
 
-export function useSearchRides(filters: RideSearchFilters, enabled = true) {
+export function useSearchRides(filters: RideSearchFilters | null, enabled = true) {
   return useQuery({
-    queryKey: QUERY_KEYS.rides.search(filters),
-    queryFn: () => searchAvailableRides(filters),
-    enabled,
+    queryKey: filters ? QUERY_KEYS.rides.search(filters) : (['rides', 'search', 'empty'] as const),
+    queryFn: async () => (filters ? searchAvailableRides(filters) : []),
+    enabled: enabled && filters != null,
     staleTime: 15_000,
   });
 }
@@ -68,12 +77,48 @@ export function useRequestedRides() {
   });
 }
 
+export function useDriverRequests() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+
+  return useQuery({
+    queryKey: QUERY_KEYS.rides.driverRequests(userId ?? 'anon'),
+    queryFn: () => fetchDriverRequests(userId!),
+    enabled: Boolean(userId),
+    staleTime: 15_000,
+  });
+}
+
+export function useNotifications() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+
+  return useQuery({
+    queryKey: QUERY_KEYS.notifications.inbox(userId ?? 'anon'),
+    queryFn: () => fetchNotifications(userId!),
+    enabled: Boolean(userId),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+  });
+}
+
 export function useCreateRide() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: CreateRideInput) => createRide(session!.user.id, input),
+    onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useUpdateRide() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ rideId, input }: { rideId: string; input: UpdateRideInput }) =>
+      updateRide(session!.user.id, rideId, input),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
   });
 }
@@ -85,6 +130,55 @@ export function useRequestRide() {
   return useMutation({
     mutationFn: (rideId: string) => requestRide(rideId),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useRespondToRideRequest() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      decision,
+    }: {
+      requestId: string;
+      decision: 'accepted' | 'rejected';
+    }) => respondToRideRequest(requestId, decision),
+    onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useMarkNotificationsRead() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => markNotificationsRead(session!.user.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.notifications.inbox(session?.user.id ?? 'anon'),
+      });
+    },
+  });
+}
+
+export function useDrivingRideItems() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+
+  return useQuery({
+    queryKey: QUERY_KEYS.rides.drivingItems(userId ?? 'anon'),
+    queryFn: () => fetchDrivingRideItems(userId!),
+    enabled: Boolean(userId),
+    staleTime: 15_000,
+  });
+}
+
+export function useRevealRideContact() {
+  return useMutation({
+    mutationFn: ({ rideId, riderId }: { rideId: string; riderId?: string }) =>
+      revealRideContact(rideId, riderId),
   });
 }
 

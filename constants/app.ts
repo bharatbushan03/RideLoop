@@ -1,3 +1,5 @@
+import type { RideSearchFilters } from '@/types/rides';
+
 export const APP_NAME = 'RideLoop';
 export const APP_TAGLINE = 'Share the seats you already have.';
 
@@ -13,11 +15,38 @@ export const QUERY_KEYS = {
   session: ['session'] as const,
   profile: (userId: string) => ['profile', userId] as const,
   rides: {
-    search: (filters: { destination?: string; departureFrom?: string }) =>
-      ['rides', 'search', filters] as const,
+    search: (filters: RideSearchFilters) => ['rides', 'search', filters] as const,
     upcoming: (userId: string) => ['rides', 'upcoming', userId] as const,
     driving: (userId: string) => ['rides', 'driving', userId] as const,
+    drivingItems: (userId: string) => ['rides', 'driving-items', userId] as const,
     requested: (userId: string) => ['rides', 'requested', userId] as const,
+    driverRequests: (userId: string) => ['rides', 'driver-requests', userId] as const,
+  },
+  notifications: {
+    inbox: (userId: string) => ['notifications', userId] as const,
+    preferences: (userId: string) => ['notifications', 'preferences', userId] as const,
+    pushStatus: (scope: string) => ['notifications', 'push-status', scope] as const,
+  },
+  ratings: {
+    sent: (userId: string) => ['ratings', 'sent', userId] as const,
+    received: (userId: string) => ['ratings', 'received', userId] as const,
+  },
+  driverVerification: (userId: string) => ['verification', 'driver', userId] as const,
+  admin: {
+    role: (userId: string) => ['admin', 'role', userId] as const,
+    users: ['admin', 'users'] as const,
+    rides: ['admin', 'rides'] as const,
+    rideRequests: ['admin', 'ride-requests'] as const,
+    reports: ['admin', 'reports'] as const,
+    ratingReports: ['admin', 'rating-reports'] as const,
+    safetyEvents: ['admin', 'safety-events'] as const,
+    auditLog: ['admin', 'audit-log'] as const,
+    driverVerifications: ['admin', 'driver-verifications'] as const,
+  },
+  safety: {
+    contacts: (userId: string) => ['safety', 'contacts', userId] as const,
+    blocks: (userId: string) => ['safety', 'blocks', userId] as const,
+    vehicle: (rideId: string) => ['safety', 'vehicle', rideId] as const,
   },
   routeEstimate: (startId: string, endId: string) => ['route-estimate', startId, endId] as const,
 } as const;

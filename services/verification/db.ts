@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type {
+  DriverVerificationItemType,
   IdentityVerificationState,
   VerificationProvider,
   VerificationStatus,
@@ -13,6 +14,17 @@ type DbVerificationRow = {
   reviewed_at: string | null;
   expires_at: string | null;
   is_government_id_verified: boolean;
+};
+
+export type DbDriverVerificationItemRow = {
+  verification_type: DriverVerificationItemType;
+  status: VerificationStatus;
+  provider: VerificationProvider;
+  provider_session_id: string | null;
+  is_dev_mock: boolean;
+  notes: string | null;
+  verified_at: string | null;
+  expires_at: string | null;
 };
 
 export function mapVerificationRow(row: DbVerificationRow | null): IdentityVerificationState {
@@ -63,4 +75,41 @@ export async function rpcStartVerification(
 
   const row = data as { id: string; status: VerificationStatus };
   return { id: row.id, status: row.status };
+}
+
+export async function fetchDriverVerificationRequired(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('driver_verification_required');
+  if (error) {
+    throw error;
+  }
+  return Boolean(data);
+}
+
+export async function fetchDriverVerificationComplete(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('driver_verification_complete');
+  if (error) {
+    throw error;
+  }
+  return Boolean(data);
+}
+
+export async function fetchDriverVerificationItems(): Promise<DbDriverVerificationItemRow[]> {
+  const { data, error } = await supabase.rpc('get_driver_verification_items');
+  if (error) {
+    throw error;
+  }
+  return (data ?? []) as DbDriverVerificationItemRow[];
+}
+
+export async function rpcDevMarkDriverVerification(
+  verificationType: DriverVerificationItemType,
+  status: VerificationStatus | 'unverified',
+): Promise<void> {
+  const { error } = await supabase.rpc('dev_mark_driver_verification', {
+    p_verification_type: verificationType,
+    p_status: status,
+  });
+  if (error) {
+    throw error;
+  }
 }

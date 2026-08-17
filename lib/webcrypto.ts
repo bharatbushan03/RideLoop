@@ -85,7 +85,7 @@ function ensureBase64Helpers(): void {
           return Buffer.from(value, 'base64').toString('binary');
         }
 
-        const cleaned = value.replace(/\s+/g, '').replace(/=+$/, '');
+        const cleaned = value.replace(/\s+/g, '').replace(/[=]+$/, '');
         const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
         const result: string[] = [];
 

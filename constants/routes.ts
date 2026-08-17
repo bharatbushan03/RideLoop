@@ -16,6 +16,26 @@ export const routes = {
   account: 'Account' as const,
   verification: 'Verification' as const,
   adminReview: 'AdminReview' as const,
+
+  // Offer-a-ride flow (root stack screens)
+  ridePreview: 'RidePreview' as const,
+  rideSuccess: 'RideSuccess' as const,
+  editRide: 'EditRide' as const,
+
+  // Request-a-seat flow (root stack screen)
+  requestSeat: 'RequestSeat' as const,
+
+  // Rating flow (root stack screen)
+  rateRide: 'RateRide' as const,
+
+  // Safety Center (root stack screen)
+  safetyCenter: 'SafetyCenter' as const,
+
+  // Driver verification (root stack screen)
+  driverVerification: 'DriverVerification' as const,
+
+  // Admin dashboard (root stack screen)
+  adminDashboard: 'AdminDashboard' as const,
 } as const;
 
 export type RouteNames = (typeof routes)[keyof typeof routes];

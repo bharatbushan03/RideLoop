@@ -264,7 +264,6 @@ returns table (
   verification_id uuid,
   user_id uuid,
   full_name text,
-  email text,
   provider public.verification_provider,
   submitted_at timestamptz,
   expires_at timestamptz
@@ -284,7 +283,6 @@ begin
     iv.id,
     iv.user_id,
     p.full_name,
-    p.email,
     iv.provider,
     iv.submitted_at,
     iv.expires_at
