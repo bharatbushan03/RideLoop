@@ -1123,7 +1123,139 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 7. Privacy safety net: no KYC internals ever reach staff list endpoints
+-- 7. Pilot access control and mode management (admin only)
+-- ---------------------------------------------------------------------------
+-- is_user_pilot_allowed(p_user_id?) -> boolean
+--   Fail-closed pilot membership check. The frontend never decides access —
+--   every enforcement point calls this server-side.
+--     * admins are always allowed
+--     * PILOT_MODE 'closed'    -> nobody except admins
+--     * PILOT_MODE 'open'      -> any user with account_status = 'active'
+--     * PILOT_MODE 'allowlist' (default) -> approved pilot users only
+--       (account_status = 'active'; users are approved via
+--       admin_approve_user() after redeeming an invitation)
+create or replace function public.is_user_pilot_allowed(p_user_id uuid default null)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := coalesce(p_user_id, auth.uid());
+  v_mode text;
+  v_status public.account_status;
+begin
+  if v_uid is null then
+    return false;
+  end if;
+
+  -- Admins are always allowed.
+  if public.user_role(v_uid) = 'admin'::public.app_roles then
+    return true;
+  end if;
+
+  select coalesce(pc.value #>> '{}', 'allowlist') into v_mode
+  from public.pilot_config pc
+  where pc.key = 'PILOT_MODE';
+
+  if v_mode = 'closed' then
+    return false;
+  end if;
+
+  select account_status into v_status
+  from public.profiles
+  where id = v_uid;
+
+  -- Both 'open' and 'allowlist' modes require an approved (active) account.
+  -- In allowlist mode the set of approved users IS the allowlist.
+  return v_status = 'active'::public.account_status;
+end;
+$$;
+
+comment on function public.is_user_pilot_allowed(uuid) is
+  'Pilot membership check (fail-closed). Admins always allowed; otherwise the
+  account must be active (approved). PILOT_MODE: allowlist (default), open, closed.';
+
+revoke all on function public.is_user_pilot_allowed(uuid) from public;
+grant execute on function public.is_user_pilot_allowed(uuid) to authenticated;
+
+-- get_pilot_mode() -> text
+--   Gets the current pilot mode: allowlist (default), open, or closed.
+create or replace function public.get_pilot_mode()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_mode text;
+begin
+  select coalesce(pc.value #>> '{}', 'allowlist') into v_mode
+  from public.pilot_config pc
+  where pc.key = 'PILOT_MODE';
+
+  if v_mode not in ('allowlist', 'open', 'closed') then
+    return 'allowlist';
+  end if;
+  return v_mode;
+end;
+$$;
+
+comment on function public.get_pilot_mode() is
+  'Gets the current pilot mode: allowlist (default), open, or closed.';
+
+revoke all on function public.get_pilot_mode() from public;
+grant execute on function public.get_pilot_mode() to authenticated;
+
+-- set_pilot_mode(p_mode text) -> text
+--   Sets the pilot mode. Admin only. Modes: 'allowlist', 'open', 'closed'.
+create or replace function public.set_pilot_mode(p_mode text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated' using errcode = '42501';
+  end if;
+
+  if not public.is_admin() then
+    raise exception 'Admin access required' using errcode = '42501';
+  end if;
+
+  if p_mode not in ('allowlist', 'open', 'closed') then
+    raise exception 'Invalid pilot mode. Must be one of: allowlist, open, closed'
+      using errcode = 'check_violation';
+  end if;
+
+  insert into public.pilot_config (key, value)
+  values ('PILOT_MODE', to_jsonb(p_mode))
+  on conflict (key) do update
+  set value = excluded.value, updated_at = timezone('utc', now());
+
+  perform public.log_admin_action(
+    'pilot.mode_changed',
+    'pilot_config',
+    'PILOT_MODE',
+    jsonb_build_object('new_mode', p_mode)
+  );
+
+  return p_mode;
+end;
+$$;
+
+comment on function public.set_pilot_mode(text) is
+  'Admin-only: set pilot mode. allowlist (default, approved users only),
+  open (any active account), closed (admins only).';
+
+revoke all on function public.set_pilot_mode(text) from public;
+grant execute on function public.set_pilot_mode(text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. Privacy safety net: no KYC internals ever reach staff list endpoints
 -- ---------------------------------------------------------------------------
 do $$
 declare

@@ -7,7 +7,10 @@ import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { AdminAuditLogSection } from '@/features/admin/sections/AdminAuditLogSection';
+import { AdminInvitationsSection } from '@/features/admin/sections/AdminInvitationsSection';
+import { AdminMetricsSection } from '@/features/admin/sections/AdminMetricsSection';
 import { AdminRatingReviewsSection } from '@/features/admin/sections/AdminRatingReviewsSection';
+import { AdminPilotSection } from '@/features/admin/sections/AdminPilotSection';
 import { AdminReportsSection } from '@/features/admin/sections/AdminReportsSection';
 import { AdminRideRequestsSection } from '@/features/admin/sections/AdminRideRequestsSection';
 import { AdminRidesSection } from '@/features/admin/sections/AdminRidesSection';
@@ -21,7 +24,7 @@ type AdminDashboardPanelProps = {
 };
 
 /** Sections only admins may see/act on (backend enforces regardless). */
-const ADMIN_ONLY_SECTIONS: AdminSection[] = ['verifications'];
+const ADMIN_ONLY_SECTIONS: AdminSection[] = ['verifications', 'invitations', 'metrics'];
 
 export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
   const isAdmin = role === 'admin';
@@ -55,6 +58,8 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       </Text>
 
       {section === 'users' ? <AdminUsersSection isAdmin={isAdmin} /> : null}
+      {section === 'invitations' && isAdmin ? <AdminInvitationsSection /> : null}
+      {section === 'metrics' && isAdmin ? <AdminMetricsSection /> : null}
       {section === 'verifications' && isAdmin ? <AdminVerificationsSection /> : null}
       {section === 'rides' ? <AdminRidesSection isAdmin={isAdmin} /> : null}
       {section === 'rideRequests' ? <AdminRideRequestsSection /> : null}
@@ -62,6 +67,7 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       {section === 'ratingReviews' ? <AdminRatingReviewsSection /> : null}
       {section === 'safetyEvents' ? <AdminSafetyEventsSection /> : null}
       {section === 'auditLog' ? <AdminAuditLogSection /> : null}
+      {section === 'pilot' ? <AdminPilotSection isAdmin={isAdmin} /> : null}
     </View>
   );
 }

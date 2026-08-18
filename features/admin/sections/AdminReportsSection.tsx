@@ -30,9 +30,7 @@ export function AdminReportsSection() {
           report={report}
           resolveLoading={resolve.isPending}
           error={resolve.isError ? errorText(resolve.error) : null}
-          onResolve={(status, reason) =>
-            void resolve.mutateAsync({ reportId: report.reportId, status, reason })
-          }
+          onResolve={(status) => void resolve.mutateAsync({ reportId: report.reportId, status })}
         />
       ))}
     </View>
@@ -43,7 +41,7 @@ type AdminReportCardProps = {
   report: AdminReport;
   resolveLoading: boolean;
   error: string | null;
-  onResolve: (status: 'dismissed' | 'actioned', reason: string) => void;
+  onResolve: (status: 'dismissed' | 'actioned') => void;
 };
 
 function AdminReportCard({ report, resolveLoading, error, onResolve }: AdminReportCardProps) {
@@ -79,14 +77,14 @@ function AdminReportCard({ report, resolveLoading, error, onResolve }: AdminRepo
             variant="secondary"
             reasonPlaceholder="Reason (optional)"
             loading={resolveLoading}
-            onSubmit={(reason) => onResolve('dismissed', reason)}
+            onSubmit={() => onResolve('dismissed')}
           />
           <AdminReasonAction
             label="Take action"
             variant="danger"
             reasonPlaceholder="Action taken (optional)"
             loading={resolveLoading}
-            onSubmit={(reason) => onResolve('actioned', reason)}
+            onSubmit={() => onResolve('actioned')}
           />
         </View>
       ) : null}

@@ -42,6 +42,9 @@ export const QUERY_KEYS = {
     safetyEvents: ['admin', 'safety-events'] as const,
     auditLog: ['admin', 'audit-log'] as const,
     driverVerifications: ['admin', 'driver-verifications'] as const,
+    pilotMode: ['admin', 'pilot-mode'] as const,
+    pilotAllowlist: ['admin', 'pilot-allowlist'] as const,
+    pilotConfig: ['admin', 'pilot-config'] as const,
   },
   safety: {
     contacts: (userId: string) => ['safety', 'contacts', userId] as const,

@@ -439,6 +439,32 @@ export async function cancelRide(rideId: string): Promise<Ride> {
 }
 
 /**
+ * Driver starts their active ride, changing status from 'active' to 'in_progress'.
+ * All rules (own ride only, active status) enforced server-side.
+ */
+export async function startRide(rideId: string): Promise<Ride> {
+  const { data, error } = await supabase.rpc('start_ride', { p_ride_id: rideId });
+  if (error) {
+    throw error;
+  }
+  return data as Ride;
+}
+
+/**
+ * Driver marks an in-progress ride completed. All rules (own ride only,
+ * in-progress status) enforced server-side. Fires rides_notify_status_change
+ * trigger which notifies accepted riders (ride_completed + rating_reminder)
+ * and the driver (rating_reminder).
+ */
+export async function completeRide(rideId: string): Promise<Ride> {
+  const { data, error } = await supabase.rpc('complete_ride', { p_ride_id: rideId });
+  if (error) {
+    throw error;
+  }
+  return data as Ride;
+}
+
+/**
  * Reveals a counterpart's phone/email via reveal_ride_contact. Returns null
  * unless the caller has an ACCEPTED request on the ride (pilot safety policy:
  * contact details are never in list queries — this is an explicit, on-demand

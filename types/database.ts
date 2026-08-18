@@ -8,7 +8,7 @@ export type RoleHint = 'driver' | 'rider' | 'both';
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
 export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regional';
 export type AccountStatus = 'invited' | 'active' | 'suspended' | 'banned';
-export type RideStatus = 'active' | 'completed' | 'cancelled';
+export type RideStatus = 'active' | 'in_progress' | 'completed' | 'cancelled';
 export type RideRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 export type SafetyEventType =
   | 'sos_created'
@@ -1035,6 +1035,10 @@ export type Database = {
         Returns: Database['public']['Tables']['ride_requests']['Row'];
       };
       complete_ride: {
+        Args: { p_ride_id: string };
+        Returns: Database['public']['Tables']['rides']['Row'];
+      };
+      start_ride: {
         Args: { p_ride_id: string };
         Returns: Database['public']['Tables']['rides']['Row'];
       };

@@ -131,10 +131,7 @@ export function calculateMatchScore(
   }
 
   // --- Origin proximity ---
-  const originDistanceMeters = haversineDistanceMeters(
-    rider.origin,
-    driverRide.origin,
-  );
+  const originDistanceMeters = haversineDistanceMeters(rider.origin, driverRide.origin);
   const originDistanceKm = originDistanceMeters / 1000;
   const originProximity =
     originDistanceKm <= config.MAX_ORIGIN_DISTANCE_KM
@@ -153,9 +150,8 @@ export function calculateMatchScore(
       : 0;
 
   // --- Departure-time difference ---
-  const timeDifferenceMinutes = Math.abs(
-    driverRide.departureTime.getTime() - rider.desiredDepartureTime.getTime(),
-  ) / 60_000;
+  const timeDifferenceMinutes =
+    Math.abs(driverRide.departureTime.getTime() - rider.desiredDepartureTime.getTime()) / 60_000;
   const departureTimeScore =
     timeDifferenceMinutes <= config.MAX_DEPARTURE_DIFFERENCE_MINUTES
       ? 1 - timeDifferenceMinutes / config.MAX_DEPARTURE_DIFFERENCE_MINUTES
@@ -183,12 +179,8 @@ export function calculateMatchScore(
         driverRating: 0,
       },
       originDistanceKm: Number.isFinite(originDistanceKm) ? originDistanceKm : null,
-      destinationDistanceKm: Number.isFinite(destinationDistanceKm)
-        ? destinationDistanceKm
-        : null,
-      timeDifferenceMinutes: Number.isFinite(timeDifferenceMinutes)
-        ? timeDifferenceMinutes
-        : null,
+      destinationDistanceKm: Number.isFinite(destinationDistanceKm) ? destinationDistanceKm : null,
+      timeDifferenceMinutes: Number.isFinite(timeDifferenceMinutes) ? timeDifferenceMinutes : null,
       directionLabel: 'No seats',
     };
   }
@@ -217,8 +209,8 @@ export function calculateMatchScore(
     directionScore === 1
       ? 'Same direction'
       : directionScore === 0.5
-      ? 'Crosswise'
-      : 'Opposite direction';
+        ? 'Crosswise'
+        : 'Opposite direction';
 
   return {
     score: Math.max(0, Math.min(1, score)),
@@ -232,12 +224,8 @@ export function calculateMatchScore(
       driverRating: driverRatingScore,
     },
     originDistanceKm: Number.isFinite(originDistanceKm) ? originDistanceKm : null,
-    destinationDistanceKm: Number.isFinite(destinationDistanceKm)
-      ? destinationDistanceKm
-      : null,
-    timeDifferenceMinutes: Number.isFinite(timeDifferenceMinutes)
-      ? timeDifferenceMinutes
-      : null,
+    destinationDistanceKm: Number.isFinite(destinationDistanceKm) ? destinationDistanceKm : null,
+    timeDifferenceMinutes: Number.isFinite(timeDifferenceMinutes) ? timeDifferenceMinutes : null,
     directionLabel,
   };
 }

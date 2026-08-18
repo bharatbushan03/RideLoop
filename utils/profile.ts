@@ -5,10 +5,13 @@ export function isProfileComplete(profile: Profile | null | undefined): boolean 
     return false;
   }
 
+  // Onboarding is complete once the profile fields are filled. Access to the
+  // pilot itself is decided separately: disabled accounts are signed out by
+  // the auth provider, and pilot membership is enforced by the root gate via
+  // is_user_pilot_allowed() (pending approval keeps the account 'invited').
   const hasName = Boolean(profile.full_name && profile.full_name.trim().length > 0);
-  const isActive = profile.account_status === 'active';
 
-  return hasName && isActive;
+  return hasName;
 }
 
 export function isAccountDisabled(status: AccountStatus | undefined): boolean {

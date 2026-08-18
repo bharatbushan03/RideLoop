@@ -11,6 +11,8 @@ export {
   respondToRideRequest,
   cancelRideRequest,
   cancelRide,
+  startRide,
+  completeRide,
   revealRideContact,
   fetchNotifications,
   markNotificationsRead,

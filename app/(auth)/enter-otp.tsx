@@ -13,6 +13,7 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { sendOtp, verifyOtp } from '@/services/auth';
+import { redeemInvitation } from '@/services/pilot/db';
 import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { maskContact } from '@/utils/profile';
@@ -24,6 +25,7 @@ export default function EnterOtpScreen() {
   const { refreshProfile, isAuthenticated, isProfileComplete } = useAuth();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
+  const invitationCode = useAuthStore((state) => state.invitationCode);
   const markOtpSent = useAuthStore((state) => state.markOtpSent);
 
   const [otp, setOtp] = useState('');
@@ -48,14 +50,32 @@ export default function EnterOtpScreen() {
     setLoading(true);
 
     const result = await verifyOtp(channel, contact, otp);
-    setLoading(false);
-
     if (!result.ok) {
+      setLoading(false);
       setError(result.error.message);
       return;
     }
 
     await refreshProfile();
+
+    // Redeem the pilot invitation now that we have a session. A provided but
+    // invalid code blocks the flow so the user can correct it; omitting the
+    // code entirely is allowed (returning approved users) — the pilot access
+    // gate later decides what the account may do.
+    const code = invitationCode.trim();
+    if (code) {
+      try {
+        await redeemInvitation(code);
+      } catch (err) {
+        setLoading(false);
+        setError(
+          err instanceof Error ? err.message : 'This invitation code could not be redeemed.',
+        );
+        return;
+      }
+    }
+
+    setLoading(false);
     if (isAuthenticated && isProfileComplete) {
       return;
     }

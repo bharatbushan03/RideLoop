@@ -20,10 +20,16 @@ export type AdminSection =
   | 'reports'
   | 'ratingReviews'
   | 'safetyEvents'
-  | 'auditLog';
+  | 'auditLog'
+  | 'pilot'
+  | 'invitations'
+  | 'metrics';
 
 export const ADMIN_SECTIONS: { key: AdminSection; label: string }[] = [
   { key: 'users', label: 'Users' },
+  { key: 'invitations', label: 'Invitations' },
+  { key: 'metrics', label: 'Metrics' },
+  { key: 'pilot', label: 'Pilot' },
   { key: 'verifications', label: 'Verifications' },
   { key: 'rides', label: 'Rides' },
   { key: 'rideRequests', label: 'Ride requests' },

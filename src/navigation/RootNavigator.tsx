@@ -8,6 +8,7 @@ import {
   useRevokePushOnSignOut,
   useUpcomingRideReminders,
 } from '@/hooks/use-notifications';
+import { usePilotAccess } from '@/hooks/use-pilot';
 import { useAuth } from '@/lib/auth-provider';
 import type {
   EditRideParams,
@@ -32,10 +33,12 @@ import RateRideScreen from '@/app/rides/rate';
 import SafetyCenterScreen from '@/app/safety';
 import DriverVerificationScreen from '@/app/driver-verification';
 import AdminDashboardScreen from '@/app/admin';
+import PilotAccessScreen from '@/app/pilot-access';
 
 export type RootStackParamList = {
   Auth: undefined;
   Main: NavigatorScreenParams<TabParamList> | undefined;
+  PilotAccess: undefined;
   RidePreview: RideDraftParams;
   RideSuccess: RideSuccessParams;
   EditRide: EditRideParams;
@@ -50,6 +53,9 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   const { isLoading, isAuthenticated, isProfileComplete } = useAuth();
+  // Server-validated pilot membership. Fail-closed: while pending, the gate
+  // shows a loader and access stays denied.
+  const { isPilot, isPending: pilotAccessPending } = usePilotAccess();
 
   // Push lifecycle: register while signed in, nudge server-side reminders,
   // revoke the device token when the user signs out.
@@ -60,6 +66,12 @@ export function RootNavigator() {
   if (isLoading) {
     return <LoadingState fullScreen message="Starting RideLoop…" />;
   }
+
+  if (isAuthenticated && isProfileComplete && pilotAccessPending) {
+    return <LoadingState fullScreen message="Checking pilot access…" />;
+  }
+
+  const canAccessPilot = isAuthenticated && isProfileComplete && isPilot;
 
   return (
     <NavigationContainer>
@@ -73,8 +85,10 @@ export function RootNavigator() {
       >
         {!isAuthenticated || !isProfileComplete ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
-        ) : (
+        ) : canAccessPilot ? (
           <Stack.Screen name="Main" component={TabNavigator} />
+        ) : (
+          <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
         )}
         <Stack.Screen
           name="RidePreview"

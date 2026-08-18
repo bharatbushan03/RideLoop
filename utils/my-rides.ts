@@ -11,6 +11,8 @@ export function classifyDrivingRide(status: RideStatus): MyRideTab {
   switch (status) {
     case 'active':
       return 'upcoming';
+    case 'in_progress':
+      return 'upcoming';
     case 'completed':
       return 'completed';
     case 'cancelled':

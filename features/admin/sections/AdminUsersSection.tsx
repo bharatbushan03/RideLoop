@@ -14,6 +14,7 @@ import {
   useAdminSuspendUser,
   useAdminUsers,
 } from '@/hooks/use-admin';
+import { useAdminApproveUser } from '@/hooks/use-pilot';
 import { useAuth } from '@/lib/auth-provider';
 import {
   accountStatusLabel,
@@ -34,6 +35,7 @@ export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
   const setRole = useAdminSetUserRole();
   const suspend = useAdminSuspendUser();
   const reactivate = useAdminReactivateUser();
+  const approve = useAdminApproveUser();
 
   if (isLoading) {
     return <LoadingState message="Loading users…" />;
@@ -54,14 +56,16 @@ export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
           setRoleLoading={setRole.isPending}
           suspendLoading={suspend.isPending}
           reactivateLoading={reactivate.isPending}
+          approveLoading={approve.isPending}
           error={
-            setRole.isError || suspend.isError || reactivate.isError
-              ? errorText(setRole.error ?? suspend.error ?? reactivate.error)
+            setRole.isError || suspend.isError || reactivate.isError || approve.isError
+              ? errorText(setRole.error ?? suspend.error ?? reactivate.error ?? approve.error)
               : null
           }
           onSetRole={(next) => void setRole.mutateAsync({ userId: user.userId, role: next })}
           onSuspend={(reason) => void suspend.mutateAsync({ userId: user.userId, reason })}
           onReactivate={(reason) => void reactivate.mutateAsync({ userId: user.userId, reason })}
+          onApprove={(reason) => void approve.mutateAsync({ userId: user.userId, reason })}
         />
       ))}
     </View>
@@ -75,10 +79,12 @@ type AdminUserCardProps = {
   setRoleLoading: boolean;
   suspendLoading: boolean;
   reactivateLoading: boolean;
+  approveLoading: boolean;
   error: string | null;
   onSetRole: (role: 'moderator' | 'admin' | 'user') => void;
   onSuspend: (reason: string) => void;
   onReactivate: (reason: string) => void;
+  onApprove: (reason: string) => void;
 };
 
 function AdminUserCard({
@@ -88,10 +94,12 @@ function AdminUserCard({
   setRoleLoading,
   suspendLoading,
   reactivateLoading,
+  approveLoading,
   error,
   onSetRole,
   onSuspend,
   onReactivate,
+  onApprove,
 }: AdminUserCardProps) {
   const suspended = user.accountStatus === 'suspended';
   const identityBadge = <VerificationStatusBadge status={user.verificationStatus} />;
@@ -123,6 +131,16 @@ function AdminUserCard({
 
       {canAct ? (
         <View style={styles.actions}>
+          {user.accountStatus === 'invited' ? (
+            <AdminReasonAction
+              label="Approve"
+              variant="primary"
+              reasonPlaceholder="Note (optional)"
+              loading={approveLoading}
+              onSubmit={onApprove}
+            />
+          ) : null}
+
           <View style={styles.roleRow}>
             {user.role === 'user' ? (
               <>

@@ -44,6 +44,20 @@ export const env = {
       key !== 'your-anon-key'
     );
   })(),
+  /** Pilot configuration flags (read from Supabase pilot_config table at runtime).
+   *  These are the default values applied when the pilot_config table is seeded.
+   *  Admins can override via the admin panel or RPC functions. */
+  requireIdVerification:
+    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_ID_VERIFICATION, 'true') === 'true',
+  requireDriverVerification:
+    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_DRIVER_VERIFICATION, 'true') === 'true',
+  requireVehicleVerification:
+    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_VEHICLE_VERIFICATION, 'false') === 'true',
+  requireInsuranceVerification:
+    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_INSURANCE_VERIFICATION, 'false') === 'true',
+  enablePayments: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_PAYMENTS, 'false') === 'true',
+  enableChat: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_CHAT, 'false') === 'true',
+  enablePublicSignup: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_PUBLIC_SIGNUP, 'false') === 'true',
 } as const;
 
 /** Strict check used when a live Supabase connection is required. */

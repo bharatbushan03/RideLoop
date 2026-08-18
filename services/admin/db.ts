@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { getPilotConfigFlags, getPilotMode } from '@/services/pilot/db';
 import type { AppRole, Json } from '@/types/database';
 import type {
   AdminAuditLogEntry,
@@ -12,6 +13,10 @@ import type {
   AdminUser,
 } from '@/types/admin';
 import type { DriverVerificationItemType, VerificationStatus } from '@/types/verification';
+
+// Supabase client's generated typegen union doesn't include the newest RPCs.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const rpc = (supabase.rpc as any).bind(supabase);
 
 export async function fetchMyRole(): Promise<AdminRole> {
   const { data, error } = await supabase.rpc('user_role');
@@ -35,6 +40,21 @@ export async function fetchAdminUsers(): Promise<AdminUser[]> {
     driverVerificationComplete: Boolean(row.driver_verification_complete),
     role: row.role as AdminRole,
   }));
+}
+
+export async function fetchAdminPilotMode(): Promise<'allowlist' | 'open' | 'closed'> {
+  return getPilotMode();
+}
+
+/** Pilot feature flags (read via the anon/authenticated-safe RPC — the
+ *  pilot_config table itself is not client-readable under RLS). */
+export type PilotConfigEntry = {
+  key: string;
+  value: boolean;
+};
+
+export async function fetchAdminPilotConfig(): Promise<PilotConfigEntry[]> {
+  return getPilotConfigFlags();
 }
 
 export async function fetchAdminRides(): Promise<AdminRide[]> {
@@ -177,46 +197,63 @@ export async function rpcAdminSetUserRole(userId: string, role: AppRole): Promis
   }
 }
 
-export async function rpcAdminSuspendUser(userId: string, reason: string): Promise<void> {
-  const { error } = await supabase.rpc('admin_suspend_user', {
-    p_user_id: userId,
-    p_reason: reason || null,
+/** Set the pilot mode. Admin only. */
+export async function rpcAdminSetPilotMode(mode: 'allowlist' | 'open' | 'closed'): Promise<void> {
+  const { error } = await rpc('set_pilot_mode', {
+    p_mode: mode,
   });
   if (error) {
     throw error;
   }
 }
 
-export async function rpcAdminReactivateUser(userId: string, reason: string): Promise<void> {
-  const { error } = await supabase.rpc('admin_reactivate_user', {
+/** Get the current pilot mode. */
+export async function rpcAdminGetPilotMode(): Promise<'allowlist' | 'open' | 'closed'> {
+  return getPilotMode();
+}
+
+/** Check if a user is allowed in the pilot. */
+export async function rpcAdminIsUserPilotAllowed(userId: string): Promise<boolean> {
+  const { data } = await rpc('is_user_pilot_allowed', {
     p_user_id: userId,
-    p_reason: reason || null,
   });
+  return (data as boolean | null) === true;
+}
+
+export async function rpcAdminAcknowledgeSafetyEvent(
+  eventId: string,
+  reason: string,
+): Promise<void> {
+  const { error } = (
+    (await supabase.rpc('admin_acknowledge_safety_event', {
+      p_event_id: eventId,
+      p_reason: reason,
+    })) as any
+  ).error;
   if (error) {
     throw error;
   }
 }
 
 export async function rpcAdminDeactivateRide(rideId: string, reason: string): Promise<void> {
-  const { error } = await supabase.rpc('admin_deactivate_ride', {
-    p_ride_id: rideId,
-    p_reason: reason || null,
-  });
+  const { error } = (
+    (await supabase.rpc('admin_deactivate_ride', {
+      p_ride_id: rideId,
+      p_reason: reason,
+    })) as any
+  ).error;
   if (error) {
     throw error;
   }
 }
 
-export async function rpcAdminResolveReport(
-  reportId: string,
-  status: 'dismissed' | 'actioned',
-  reason: string,
-): Promise<void> {
-  const { error } = await supabase.rpc('admin_resolve_report', {
-    p_report_id: reportId,
-    p_status: status,
-    p_reason: reason || null,
-  });
+export async function rpcAdminReactivateUser(userId: string, reason: string): Promise<void> {
+  const { error } = (
+    (await supabase.rpc('admin_reactivate_user', {
+      p_user_id: userId,
+      p_reason: reason,
+    })) as any
+  ).error;
   if (error) {
     throw error;
   }
@@ -226,7 +263,7 @@ export async function rpcAdminResolveRatingReport(
   reportId: string,
   status: 'dismissed' | 'removed',
 ): Promise<void> {
-  const { error } = await supabase.rpc('resolve_rating_report', {
+  const { error } = await rpc('admin_resolve_rating_report', {
     p_report_id: reportId,
     p_status: status,
   });
@@ -235,14 +272,16 @@ export async function rpcAdminResolveRatingReport(
   }
 }
 
-export async function rpcAdminAcknowledgeSafetyEvent(
-  eventId: string,
-  reason: string,
+export async function rpcAdminResolveReport(
+  reportId: string,
+  status: 'dismissed' | 'actioned',
 ): Promise<void> {
-  const { error } = await supabase.rpc('admin_acknowledge_safety_event', {
-    p_event_id: eventId,
-    p_reason: reason || null,
-  });
+  const { error } = (
+    (await supabase.rpc('admin_resolve_report', {
+      p_report_id: reportId,
+      p_status: status,
+    })) as any
+  ).error;
   if (error) {
     throw error;
   }
@@ -254,12 +293,26 @@ export async function rpcAdminSetDriverVerification(
   status: VerificationStatus,
   notes: string,
 ): Promise<void> {
-  const { error } = await supabase.rpc('admin_set_driver_verification', {
-    p_user_id: userId,
-    p_verification_type: verificationType,
-    p_status: status,
-    p_notes: notes || null,
-  });
+  const { error } = (
+    (await supabase.rpc('admin_set_driver_verification', {
+      p_user_id: userId,
+      p_verification_type: verificationType,
+      p_status: status,
+      p_notes: notes,
+    })) as any
+  ).error;
+  if (error) {
+    throw error;
+  }
+}
+
+export async function rpcAdminSuspendUser(userId: string, reason: string): Promise<void> {
+  const { error } = (
+    (await supabase.rpc('admin_suspend_user', {
+      p_user_id: userId,
+      p_reason: reason,
+    })) as any
+  ).error;
   if (error) {
     throw error;
   }

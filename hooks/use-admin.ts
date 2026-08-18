@@ -5,6 +5,8 @@ import { useAuth } from '@/lib/auth-provider';
 import {
   fetchAdminAuditLog,
   fetchAdminDriverVerifications,
+  fetchAdminPilotConfig,
+  fetchAdminPilotMode,
   fetchAdminRatingReports,
   fetchAdminReports,
   fetchAdminRideRequests,
@@ -14,10 +16,12 @@ import {
   fetchMyRole,
   rpcAdminAcknowledgeSafetyEvent,
   rpcAdminDeactivateRide,
+  rpcAdminIsUserPilotAllowed,
   rpcAdminReactivateUser,
   rpcAdminResolveRatingReport,
   rpcAdminResolveReport,
   rpcAdminSetDriverVerification,
+  rpcAdminSetPilotMode,
   rpcAdminSetUserRole,
   rpcAdminSuspendUser,
 } from '@/services/admin/db';
@@ -34,6 +38,8 @@ const ADMIN_QUERY_KEYS = [
   QUERY_KEYS.admin.safetyEvents,
   QUERY_KEYS.admin.auditLog,
   QUERY_KEYS.admin.driverVerifications,
+  QUERY_KEYS.admin.pilotMode,
+  QUERY_KEYS.admin.pilotConfig,
 ] as const;
 
 function invalidateAdminData(queryClient: ReturnType<typeof useQueryClient>) {
@@ -162,15 +168,8 @@ export function useAdminResolveReport() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      reportId,
-      status,
-      reason,
-    }: {
-      reportId: string;
-      status: 'dismissed' | 'actioned';
-      reason: string;
-    }) => rpcAdminResolveReport(reportId, status, reason),
+    mutationFn: ({ reportId, status }: { reportId: string; status: 'dismissed' | 'actioned' }) =>
+      rpcAdminResolveReport(reportId, status),
     onSuccess: () => invalidateAdminData(queryClient),
   });
 }
@@ -211,6 +210,43 @@ export function useAdminSetDriverVerification() {
       notes: string;
     }) => rpcAdminSetDriverVerification(userId, verificationType, status, notes),
     onSuccess: () => invalidateAdminData(queryClient),
+  });
+}
+
+export function useAdminGetPilotMode() {
+  return useQuery({
+    queryKey: QUERY_KEYS.admin.pilotMode,
+    queryFn: fetchAdminPilotMode,
+    staleTime: 15_000,
+  });
+}
+
+export function useAdminGetPilotConfig() {
+  return useQuery({
+    queryKey: QUERY_KEYS.admin.pilotConfig,
+    queryFn: fetchAdminPilotConfig,
+    staleTime: 15_000,
+  });
+}
+
+export function useAdminSetPilotMode() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ mode }: { mode: 'allowlist' | 'open' | 'closed' }) => rpcAdminSetPilotMode(mode),
+    onSuccess: () => invalidateAdminData(queryClient),
+  });
+}
+
+export function useAdminIsUserPilotAllowed() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+
+  return useQuery({
+    queryKey: [...QUERY_KEYS.admin.pilotAllowlist, 'is-allowed', userId ?? 'anon'],
+    queryFn: () => rpcAdminIsUserPilotAllowed(userId ?? ''),
+    enabled: !!userId,
+    staleTime: 15_000,
   });
 }
 

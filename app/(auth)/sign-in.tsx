@@ -13,6 +13,7 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { sendOtp, startOAuthSignIn } from '@/services/auth';
+import { usePilotConfigFlags } from '@/hooks/use-pilot';
 import { useAuth } from '@/lib/auth-provider';
 import type { AuthStackParamList } from '@/src/navigation';
 import { useAuthStore } from '@/stores/auth-store';
@@ -24,9 +25,14 @@ export default function SignInScreen() {
   const { session } = useAuth();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
+  const invitationCode = useAuthStore((state) => state.invitationCode);
   const setChannel = useAuthStore((state) => state.setChannel);
   const setContact = useAuthStore((state) => state.setContact);
+  const setInvitationCode = useAuthStore((state) => state.setInvitationCode);
   const markOtpSent = useAuthStore((state) => state.markOtpSent);
+
+  const { data: flags } = usePilotConfigFlags();
+  const publicSignupEnabled = flags?.find((f) => f.key === 'ENABLE_PUBLIC_SIGNUP')?.value ?? false;
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -90,6 +96,20 @@ export default function SignInScreen() {
           autoCapitalize="none"
           autoComplete={channel === 'email' ? 'email' : 'tel'}
           errorText={error ?? undefined}
+        />
+
+        <Input
+          label="Invitation code"
+          placeholder="RL-XXXXXXXX"
+          value={invitationCode}
+          onChangeText={setInvitationCode}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          helperText={
+            publicSignupEnabled
+              ? 'Public signup is open — a code is optional.'
+              : 'Enter the code from your pilot invitation. You can add it later if you skip it.'
+          }
         />
 
         <Button

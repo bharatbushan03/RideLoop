@@ -17,7 +17,9 @@ import {
   respondToRideRequest,
   revealRideContact,
   searchAvailableRides,
+  startRide,
   updateRide,
+  completeRide,
 } from '@/services/rides';
 import type { CreateRideInput, RideSearchFilters, UpdateRideInput } from '@/types/rides';
 
@@ -198,6 +200,26 @@ export function useCancelRide() {
 
   return useMutation({
     mutationFn: (rideId: string) => cancelRide(rideId),
+    onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useStartRide() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (rideId: string) => startRide(rideId),
+    onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useCompleteRide() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (rideId: string) => completeRide(rideId),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
   });
 }
