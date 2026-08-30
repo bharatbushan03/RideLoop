@@ -137,7 +137,7 @@ export type AdminDriverVerificationItem = {
   userId: string;
   fullName: string | null;
   email: string | null;
-  verificationType: DriverVerificationType; // 'driving_license' | 'vehicle' | 'insurance' | 'background_check'
+  verificationType: DriverVerificationType; // 'driving_license' | 'vehicle' | 'insurance'
   status: VerificationStatus; // 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired'
   isDevMock: boolean;
   notes: string | null;

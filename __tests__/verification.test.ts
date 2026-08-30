@@ -166,35 +166,17 @@ describe('Identity & Driver Verification', () => {
       expect(insurancePayload.metadata.provider).toBe('HDFC ERGO');
     });
 
-    it('should structure background check declaration', () => {
-      const backgroundPayload = {
-        verificationType: 'background_check',
-        metadata: {
-          fullName: 'Dana Driver',
-          emergencyContactName: 'John Doe',
-          emergencyContactPhone: '+919876543210',
-          hasValidLicense: true,
-          hasCleanRecord: true,
-          agreedToTerms: true,
-        },
-      };
-
-      expect(backgroundPayload.metadata.hasValidLicense).toBe(true);
-      expect(backgroundPayload.metadata.agreedToTerms).toBe(true);
-    });
-
     it('should compute driver completeness correctly', () => {
       const identityStatus = 'verified';
       const items = [
         { type: 'driving_license', status: 'verified', expiresAt: '2030-01-01' },
         { type: 'vehicle', status: 'verified', expiresAt: '2030-01-01' },
         { type: 'insurance', status: 'verified', expiresAt: '2030-01-01' },
-        { type: 'background_check', status: 'verified', expiresAt: null },
       ];
 
       const isComplete =
         identityStatus === 'verified' &&
-        items.length === 4 &&
+        items.length === 3 &&
         items.every((i) => i.status === 'verified');
 
       expect(isComplete).toBe(true);
@@ -206,12 +188,11 @@ describe('Identity & Driver Verification', () => {
         { type: 'driving_license', status: 'verified' },
         { type: 'vehicle', status: 'pending' }, // pending review
         { type: 'insurance', status: 'verified' },
-        { type: 'background_check', status: 'verified' },
       ];
 
       const isComplete =
         identityStatus === 'verified' &&
-        items.length === 4 &&
+        items.length === 3 &&
         items.every((i) => i.status === 'verified');
 
       expect(isComplete).toBe(false);

@@ -21,7 +21,6 @@ import { useAuth } from '@/lib/auth-provider';
 import { useSubmitDriverVerification } from '@/hooks/use-verification';
 import { uploadDriverDocument } from '@/services/verification/storage';
 import type {
-  BackgroundCheckMetadata,
   DriverVerificationItem,
   DrivingLicenseMetadata,
   InsuranceMetadata,
@@ -72,14 +71,6 @@ export function DriverVerificationModal({
   const [policyNumber, setPolicyNumber] = useState('');
   const [insuranceExpiry, setInsuranceExpiry] = useState('');
 
-  // Background check fields
-  const [legalName, setLegalName] = useState('');
-  const [emergencyName, setEmergencyName] = useState('');
-  const [emergencyPhone, setEmergencyPhone] = useState('');
-  const [hasValidLicense, setHasValidLicense] = useState(true);
-  const [hasCleanRecord, setHasCleanRecord] = useState(true);
-  const [agreedToTerms, setAgreedToTerms] = useState(true);
-
   // Populate existing data when modal opens
   useEffect(() => {
     if (!item) return;
@@ -107,14 +98,6 @@ export function DriverVerificationModal({
       setInsurerName(ins.provider ?? '');
       setPolicyNumber(ins.policyNumber ?? '');
       setInsuranceExpiry(ins.expiryDate ?? '');
-    } else if (item.type === 'background_check') {
-      const bg = meta as BackgroundCheckMetadata;
-      setLegalName(bg.fullName ?? profile?.full_name ?? '');
-      setEmergencyName(bg.emergencyContactName ?? '');
-      setEmergencyPhone(bg.emergencyContactPhone ?? '');
-      setHasValidLicense(bg.hasValidLicense ?? true);
-      setHasCleanRecord(bg.hasCleanRecord ?? true);
-      setAgreedToTerms(bg.agreedToTerms ?? true);
     }
   }, [item, profile]);
 
@@ -231,15 +214,6 @@ export function DriverVerificationModal({
         setErrorMessage('Please upload a copy of your Insurance document.');
         return;
       }
-    } else if (item.type === 'background_check') {
-      if (!legalName.trim()) {
-        setErrorMessage('Please enter your full legal name.');
-        return;
-      }
-      if (!hasValidLicense || !hasCleanRecord || !agreedToTerms) {
-        setErrorMessage('Please confirm all safety declarations to proceed.');
-        return;
-      }
     }
 
     // Prepare metadata
@@ -264,15 +238,6 @@ export function DriverVerificationModal({
         provider: insurerName.trim(),
         policyNumber: policyNumber.trim().toUpperCase(),
         expiryDate: insuranceExpiry.trim(),
-      };
-    } else if (item.type === 'background_check') {
-      metadata = {
-        fullName: legalName.trim(),
-        emergencyContactName: emergencyName.trim(),
-        emergencyContactPhone: emergencyPhone.trim(),
-        hasValidLicense,
-        hasCleanRecord,
-        agreedToTerms,
       };
     }
 
@@ -322,11 +287,9 @@ export function DriverVerificationModal({
                 'Submit your official driving licence. Ensure all text and your photo are clearly legible.'}
               {item.type === 'vehicle' &&
                 'Enter your vehicle details and upload the Registration Certificate (RC) for safety validation.'}
-              {item.type === 'insurance' &&
-                'Provide valid active motor vehicle third-party or comprehensive insurance.'}
-              {item.type === 'background_check' &&
-                'Confirm your driving background declaration and emergency contact information.'}
-            </Text>
+{item.type === 'insurance' &&
+        'Provide valid active motor vehicle third-party or comprehensive insurance.'}
+    </Text>
 
             {/* FORM PER ITEM TYPE */}
 
@@ -564,70 +527,6 @@ export function DriverVerificationModal({
                     <Text style={styles.uploadSub}>Valid active policy document photo</Text>
                   </Pressable>
                 )}
-              </View>
-            )}
-
-            {/* 4. BACKGROUND CHECK & DECLARATION */}
-            {item.type === 'background_check' && (
-              <View style={styles.formGroup}>
-                <Input
-                  label="Full Legal Name"
-                  placeholder="As per Government ID"
-                  value={legalName}
-                  onChangeText={setLegalName}
-                />
-                <Input
-                  label="Emergency Contact Name"
-                  placeholder="e.g. Family member or guardian"
-                  value={emergencyName}
-                  onChangeText={setEmergencyName}
-                />
-                <Input
-                  label="Emergency Contact Phone"
-                  placeholder="e.g. +91 9876543210"
-                  value={emergencyPhone}
-                  onChangeText={setEmergencyPhone}
-                  keyboardType="phone-pad"
-                />
-
-                <View style={styles.declarationSection}>
-                  <Text style={styles.declarationTitle}>Driver Safety Declarations</Text>
-
-                  <View style={styles.checkboxRow}>
-                    <Switch
-                      value={hasValidLicense}
-                      onValueChange={setHasValidLicense}
-                      trackColor={{ true: colors.brand.primary, false: colors.surface.border }}
-                    />
-                    <Text style={styles.checkboxLabel}>
-                      I hold an active driving licence and have no disqualifications or active bans.
-                    </Text>
-                  </View>
-
-                  <View style={styles.checkboxRow}>
-                    <Switch
-                      value={hasCleanRecord}
-                      onValueChange={setHasCleanRecord}
-                      trackColor={{ true: colors.brand.primary, false: colors.surface.border }}
-                    />
-                    <Text style={styles.checkboxLabel}>
-                      I declare that I have not been convicted of reckless driving or road safety
-                      offenses.
-                    </Text>
-                  </View>
-
-                  <View style={styles.checkboxRow}>
-                    <Switch
-                      value={agreedToTerms}
-                      onValueChange={setAgreedToTerms}
-                      trackColor={{ true: colors.brand.primary, false: colors.surface.border }}
-                    />
-                    <Text style={styles.checkboxLabel}>
-                      I agree to pilot carpool safety standards and background compliance
-                      verification.
-                    </Text>
-                  </View>
-                </View>
               </View>
             )}
 

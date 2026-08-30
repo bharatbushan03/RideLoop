@@ -29,14 +29,12 @@ export type StartVerificationResult =
 
 export type AdminReviewDecision = 'verified' | 'rejected' | 'expired';
 
-export type DriverVerificationItemType =
-  'driving_license' | 'vehicle' | 'insurance' | 'background_check';
+export type DriverVerificationItemType = 'driving_license' | 'vehicle' | 'insurance';
 
 export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = [
   'driving_license',
   'vehicle',
   'insurance',
-  'background_check',
 ];
 
 /** Item status as shown to the user. Missing DB row = Not Started. */
@@ -64,20 +62,10 @@ export type InsuranceMetadata = {
   expiryDate: string;
 };
 
-export type BackgroundCheckMetadata = {
-  fullName: string;
-  hasValidLicense: boolean;
-  hasCleanRecord: boolean;
-  agreedToTerms: boolean;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
-};
-
 export type DriverVerificationMetadata =
   | DrivingLicenseMetadata
   | VehicleMetadata
   | InsuranceMetadata
-  | BackgroundCheckMetadata
   | Record<string, unknown>;
 
 export type DriverVerificationItem = {

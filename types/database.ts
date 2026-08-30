@@ -23,7 +23,7 @@ export type SafetyEventType =
   | 'emergency_contact_removed';
 export type ReportStatus = 'open' | 'dismissed' | 'actioned';
 export type DriverVerificationType =
-  'driving_license' | 'vehicle' | 'insurance' | 'background_check';
+  'driving_license' | 'vehicle' | 'insurance';
 export type AppRole = 'user' | 'moderator' | 'admin';
 
 /** @deprecated Use RoleHint */
