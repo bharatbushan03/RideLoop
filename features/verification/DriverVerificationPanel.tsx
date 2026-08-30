@@ -220,37 +220,6 @@ export function DriverVerificationPanel({
         {devMarkError ? <Text style={styles.error}>{devMarkError}</Text> : null}
       </Card>
 
-      {/* Dev Only Section for Local Debugging */}
-      {__DEV__ ? (
-        <Card
-          title="Development Tools"
-          subtitle="Quickly toggle verification states for testing in development builds."
-        >
-          <View style={styles.devActions}>
-            {driver.items.map((item) => (
-              <Button
-                key={`dev-${item.type}`}
-                label={
-                  item.status === 'verified'
-                    ? `Reset ${driverVerificationItemLabel(item.type).slice(0, 10)}`
-                    : `Mock ${driverVerificationItemLabel(item.type).slice(0, 10)}`
-                }
-                variant="ghost"
-                size="sm"
-                loading={devMark.isPending && devMark.variables?.verificationType === item.type}
-                disabled={devMark.isPending}
-                onPress={() =>
-                  void devMark.mutateAsync({
-                    verificationType: item.type,
-                    status: item.status === 'verified' ? 'unverified' : 'verified',
-                  })
-                }
-              />
-            ))}
-          </View>
-        </Card>
-      ) : null}
-
       <Card
         title="Privacy & Security"
         subtitle="Your documents and personal information are encrypted and never shared with other users. Only verified status badges are shown publicly."
