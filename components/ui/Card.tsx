@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -11,11 +11,19 @@ export type CardProps = {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
+  elevation?: number;
 };
 
-export function Card({ title, subtitle, children, style, padded = true }: CardProps) {
+export function Card({
+  title,
+  subtitle,
+  children,
+  style,
+  padded = true,
+  elevation: elev = 2,
+}: CardProps) {
   return (
-    <View style={[styles.card, padded && styles.padded, style]}>
+    <View style={[styles.card, padded && styles.padded, { elevation: elev }, style]}>
       {title ? <Text style={styles.title}>{title}</Text> : null}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
@@ -29,6 +37,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.surface.border,
+    elevation: 2,
   },
   padded: {
     padding: spacing.xl,

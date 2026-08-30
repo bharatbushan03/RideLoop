@@ -61,6 +61,13 @@ export function mapSupabaseAuthError(error: unknown): AuthError {
     };
   }
 
+  if (message.includes('unsupported email')) {
+    return {
+      code: 'invalid_contact',
+      message: 'This email address is not supported. Try another email or use phone sign-in.',
+    };
+  }
+
   if (message.includes('signup disabled') || message.includes('user not found')) {
     return {
       code: 'account_disabled',
@@ -82,7 +89,7 @@ export function mapSupabaseAuthError(error: unknown): AuthError {
   if (message.includes('profile not found')) {
     return {
       code: 'profile_not_found',
-      message: 'We could not load your profile. Try signing in again.',
+      message: 'Profile not found. Please complete your profile setup.',
     };
   }
 

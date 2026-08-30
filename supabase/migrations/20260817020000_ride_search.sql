@@ -65,7 +65,17 @@ returns table (
   updated_at timestamptz,
   match_start_km double precision,
   match_end_km double precision,
-  match_score double precision
+  match_score double precision,
+  cost_per_km numeric,
+  estimated_revenue numeric,
+  vehicle_make text,
+  vehicle_model text,
+  vehicle_plate text,
+  avg_distance_km numeric,
+  efficiency_score numeric,
+  distance_routing_method text,
+  duration_seconds integer,
+  rating_multiplier numeric
 )
 language plpgsql
 security invoker
@@ -115,7 +125,17 @@ begin
         else public.distance_km(r.end_lat, r.end_lng, p_end_lat, p_end_lng)
           / nullif(p_end_radius_km, 0)
       end
-    ) as match_score
+    ) as match_score,
+    r.cost_per_km,
+    r.estimated_revenue,
+    r.vehicle_make,
+    r.vehicle_model,
+    r.vehicle_plate,
+    r.avg_distance_km,
+    r.efficiency_score,
+    r.distance_routing_method,
+    r.duration_seconds,
+    r.rating_multiplier
   from public.rides r
   left join public.public_profiles pp on pp.id = r.driver_id
   where r.status = 'active'

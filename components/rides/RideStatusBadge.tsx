@@ -12,9 +12,22 @@ type RideStatusBadgeProps = {
 
 export function RideStatusBadge({ status }: RideStatusBadgeProps) {
   const tone =
-    status === 'active' ? 'success' : status === 'completed' ? 'neutral' : ('accent' as const);
+    status === 'active'
+      ? 'success'
+      : status === 'in_progress'
+        ? 'warning'
+        : status === 'completed'
+          ? 'neutral'
+          : 'accent';
 
-  const label = status === 'active' ? 'Active' : status === 'completed' ? 'Completed' : 'Cancelled';
+  const label =
+    status === 'active'
+      ? 'Active'
+      : status === 'in_progress'
+        ? 'In progress'
+        : status === 'completed'
+          ? 'Completed'
+          : 'Cancelled';
 
   return <Badge label={label} tone={tone} />;
 }

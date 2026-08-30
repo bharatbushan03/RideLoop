@@ -2,10 +2,10 @@
 
 Closed-pilot MVP shell for **RideLoop** — a carpool-matching app that connects:
 
-1. **Drivers** already traveling A → B with spare seats  
-2. **Riders** looking for a seat along the same route  
+1. **Drivers** already traveling A → B with spare seats
+2. **Riders** looking for a seat along the same route
 
-This repository is intentionally limited to foundations: Expo Router app shell, design system, Supabase client, secure session storage, React Query, Zustand, Azure Maps abstraction, and notifications plumbing.  
+This repository is intentionally limited to foundations: Expo Router app shell, design system, Supabase client, secure session storage, React Query, Zustand, Azure Maps abstraction, and notifications plumbing.
 
 **Not included yet:** ride matching, payments, chat, or background checks.
 
@@ -62,14 +62,14 @@ Fill in `.env` with your keys (see below).
 
 ## Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | Yes (for live API) | Supabase project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key |
-| `EXPO_PUBLIC_AZURE_MAPS_KEY` | Production | Azure Maps subscription key — restrict in Azure Portal |
-| `EXPO_PUBLIC_MAPS_USE_MOCK` | Optional | `true` to use mock provider in dev (disabled in production) |
-| `EXPO_PUBLIC_APP_ENV` | Optional | `development` \| `staging` \| `production` |
-| `EXPO_PUBLIC_PILOT_NAME` | Optional | Pilot badge label |
+| Variable                        | Required           | Description                                                 |
+| ------------------------------- | ------------------ | ----------------------------------------------------------- |
+| `EXPO_PUBLIC_SUPABASE_URL`      | Yes (for live API) | Supabase project URL                                        |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key                                    |
+| `EXPO_PUBLIC_AZURE_MAPS_KEY`    | Production         | Azure Maps subscription key — restrict in Azure Portal      |
+| `EXPO_PUBLIC_MAPS_USE_MOCK`     | Optional           | `true` to use mock provider in dev (disabled in production) |
+| `EXPO_PUBLIC_APP_ENV`           | Optional           | `development` \| `staging` \| `production`                  |
+| `EXPO_PUBLIC_PILOT_NAME`        | Optional           | Pilot badge label                                           |
 
 Expo only exposes variables prefixed with `EXPO_PUBLIC_` to the client bundle. Restart Metro after changing `.env`.
 
@@ -134,6 +134,7 @@ npm start
 ```
 
 Then press:
+
 - `a` — Start development build on Android device/emulator
 - `i` — Start development build on iOS device/simulator (requires Mac)
 
@@ -206,18 +207,18 @@ npx supabase status        # Copy API credentials
 
 Phone/email OTP via Supabase Auth with Expo Router guards.
 
-| Screen | Route | Purpose |
-|---|---|---|
-| Welcome | `/(auth)/welcome` | Pilot intro + sign in entry |
-| Sign In | `/(auth)/sign-in` | Request OTP (phone or email) |
-| Enter OTP | `/(auth)/enter-otp` | Verify one-time code |
+| Screen         | Route                    | Purpose                                  |
+| -------------- | ------------------------ | ---------------------------------------- |
+| Welcome        | `/(auth)/welcome`        | Pilot intro + sign in entry              |
+| Sign In        | `/(auth)/sign-in`        | Request OTP (phone or email)             |
+| Enter OTP      | `/(auth)/enter-otp`      | Verify one-time code                     |
 | Create Profile | `/(auth)/create-profile` | Name, contact, role hint, optional photo |
-| Account | `/(tabs)/account` | Status, verification banners, logout |
+| Account        | `/(tabs)/account`        | Status, verification banners, logout     |
 
 **Authentication vs identity verification**
 
-- OTP confirms contact ownership: *"Your contact information has been verified."*
-- Identity verification is separate (`verification_status` on profile): *"Your identity has been verified."*
+- OTP confirms contact ownership: _"Your contact information has been verified."_
+- Identity verification is separate (`verification_status` on profile): _"Your identity has been verified."_
 
 Sessions persist via Expo Secure Store. Unauthenticated users are redirected to the auth flow; authenticated users with incomplete profiles go to Create Profile.
 

@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -15,11 +17,24 @@ type AdminRidesSectionProps = {
 };
 
 export function AdminRidesSection({ isAdmin }: AdminRidesSectionProps) {
-  const { data: rides, isLoading } = useAdminRides();
+  const { data: rides, isLoading, isError, error, refetch } = useAdminRides();
   const deactivate = useAdminDeactivateRide();
 
   if (isLoading) {
     return <LoadingState message="Loading rides…" />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load rides. Check your connection and try again.'
+        }
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   if (!rides?.length) {
@@ -34,8 +49,7 @@ export function AdminRidesSection({ isAdmin }: AdminRidesSectionProps) {
           ride={ride}
           canDeactivate={isAdmin && ride.status === 'active'}
           deactivateLoading={deactivate.isPending}
-          error={deactivate.isError ? errorText(deactivate.error) : null}
-          onDeactivate={(reason) => void deactivate.mutateAsync({ rideId: ride.rideId, reason })}
+          onDeactivate={(reason) => deactivate.mutateAsync({ rideId: ride.rideId, reason })}
         />
       ))}
     </View>
@@ -46,17 +60,35 @@ type AdminRideCardProps = {
   ride: AdminRide;
   canDeactivate: boolean;
   deactivateLoading: boolean;
-  error: string | null;
-  onDeactivate: (reason: string) => void;
+  onDeactivate: (reason: string) => Promise<unknown>;
 };
 
 function AdminRideCard({
   ride,
   canDeactivate,
   deactivateLoading,
-  error,
   onDeactivate,
 }: AdminRideCardProps) {
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const confirmDeactivate = (reason: string) => {
+    Alert.alert(
+      'Deactivate this ride?',
+      'The ride will be removed from Find Ride and accepted riders will be notified.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Deactivate',
+          style: 'destructive',
+          onPress: () => {
+            setActionError(null);
+            onDeactivate(reason).catch((err: unknown) => setActionError(errorText(err)));
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <Card
       title={`${ride.startLabel} → ${ride.endLabel}`}
@@ -66,9 +98,11 @@ function AdminRideCard({
         {rowBadge(
           ride.status === 'active'
             ? 'success'
-            : ride.status === 'cancelled'
+            : ride.status === 'in_progress'
               ? 'warning'
-              : 'neutral',
+              : ride.status === 'cancelled'
+                ? 'warning'
+                : 'neutral',
           ride.status,
         )}
         {ride.isFree ? rowBadge('accent', 'Free') : null}
@@ -86,12 +120,12 @@ function AdminRideCard({
             variant="danger"
             reasonPlaceholder="Reason (optional)"
             loading={deactivateLoading}
-            onSubmit={onDeactivate}
+            onSubmit={confirmDeactivate}
           />
         </View>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
     </Card>
   );
 }

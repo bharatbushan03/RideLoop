@@ -6,12 +6,12 @@ import { typography } from '@/constants/typography';
 
 export type BadgeProps = {
   label: string;
-  tone?: 'neutral' | 'accent' | 'success' | 'warning';
+  tone?: 'neutral' | 'accent' | 'success' | 'warning' | 'error';
 };
 
 export function Badge({ label, tone = 'neutral' }: BadgeProps) {
   return (
-    <View style={[styles.base, styles[tone]]}>
+    <View style={[styles.base, styles[tone]]} accessible>
       <Text style={[styles.text, styles[`text_${tone}`]]}>{label}</Text>
     </View>
   );
@@ -36,6 +36,9 @@ const styles = StyleSheet.create({
   warning: {
     backgroundColor: colors.state.warningSoft,
   },
+  error: {
+    backgroundColor: colors.state.errorSoft,
+  },
   text: {
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.xs,
@@ -53,5 +56,8 @@ const styles = StyleSheet.create({
   },
   text_warning: {
     color: colors.state.warning,
+  },
+  text_error: {
+    color: colors.state.error,
   },
 });

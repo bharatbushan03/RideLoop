@@ -1,8 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { colors } from '@/constants/colors';
@@ -31,7 +33,7 @@ type AdminUsersSectionProps = {
 
 export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
   const { session } = useAuth();
-  const { data: users, isLoading } = useAdminUsers();
+  const { data: users, isLoading, isError, error, refetch } = useAdminUsers();
   const setRole = useAdminSetUserRole();
   const suspend = useAdminSuspendUser();
   const reactivate = useAdminReactivateUser();
@@ -39,6 +41,19 @@ export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
 
   if (isLoading) {
     return <LoadingState message="Loading users…" />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load pilot users. Check your connection and try again.'
+        }
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   if (!users?.length) {
@@ -57,15 +72,10 @@ export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
           suspendLoading={suspend.isPending}
           reactivateLoading={reactivate.isPending}
           approveLoading={approve.isPending}
-          error={
-            setRole.isError || suspend.isError || reactivate.isError || approve.isError
-              ? errorText(setRole.error ?? suspend.error ?? reactivate.error ?? approve.error)
-              : null
-          }
-          onSetRole={(next) => void setRole.mutateAsync({ userId: user.userId, role: next })}
-          onSuspend={(reason) => void suspend.mutateAsync({ userId: user.userId, reason })}
-          onReactivate={(reason) => void reactivate.mutateAsync({ userId: user.userId, reason })}
-          onApprove={(reason) => void approve.mutateAsync({ userId: user.userId, reason })}
+          onSetRole={(role) => setRole.mutateAsync({ userId: user.userId, role })}
+          onSuspend={(reason) => suspend.mutateAsync({ userId: user.userId, reason })}
+          onReactivate={(reason) => reactivate.mutateAsync({ userId: user.userId, reason })}
+          onApprove={(reason) => approve.mutateAsync({ userId: user.userId, reason })}
         />
       ))}
     </View>
@@ -80,11 +90,10 @@ type AdminUserCardProps = {
   suspendLoading: boolean;
   reactivateLoading: boolean;
   approveLoading: boolean;
-  error: string | null;
-  onSetRole: (role: 'moderator' | 'admin' | 'user') => void;
-  onSuspend: (reason: string) => void;
-  onReactivate: (reason: string) => void;
-  onApprove: (reason: string) => void;
+  onSetRole: (role: 'moderator' | 'admin' | 'user') => Promise<unknown>;
+  onSuspend: (reason: string) => Promise<unknown>;
+  onReactivate: (reason: string) => Promise<unknown>;
+  onApprove: (reason: string) => Promise<unknown>;
 };
 
 function AdminUserCard({
@@ -95,41 +104,86 @@ function AdminUserCard({
   suspendLoading,
   reactivateLoading,
   approveLoading,
-  error,
   onSetRole,
   onSuspend,
   onReactivate,
   onApprove,
 }: AdminUserCardProps) {
   const suspended = user.accountStatus === 'suspended';
-  const identityBadge = <VerificationStatusBadge status={user.verificationStatus} />;
+  const name = user.fullName ?? 'this user';
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const withError = (fn: () => Promise<unknown>) => () => {
+    setActionError(null);
+    fn().catch((err: unknown) => setActionError(errorText(err)));
+  };
+
+  const canManage = !isSelf && canAct;
+
+  const confirmRoleChange = (next: 'moderator' | 'admin' | 'user') => {
+    const grant = next === 'admin' || (user.role === 'user' && next === 'moderator');
+    const actionLabel = adminRoleLabel(next);
+    Alert.alert(
+      grant ? `Make ${name} ${actionLabel}?` : `Demote ${name}?`,
+      grant
+        ? `${actionLabel === 'Admin' ? 'Admins can access the full pilot console.' : 'Moderators can review and moderate reports and safety events.'}`
+        : `${name} will lose staff privileges.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Confirm', style: 'default', onPress: withError(() => onSetRole(next)) },
+      ],
+    );
+  };
+
+  const confirmSuspend = (reason: string) => {
+    Alert.alert(
+      `Suspend ${name}?`,
+      'Suspending removes pilot access immediately. You can reactivate them later.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Suspend',
+          style: 'destructive',
+          onPress: withError(() => onSuspend(reason)),
+        },
+      ],
+    );
+  };
+
+  const confirmReactivate = (reason: string) => {
+    Alert.alert(`Reactivate ${name}?`, `${name} will regain pilot access.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Reactivate', style: 'default', onPress: withError(() => onReactivate(reason)) },
+    ]);
+  };
+
+  const confirmApprove = (reason: string) => {
+    Alert.alert(`Approve ${name}?`, `${name} will be admitted to the closed pilot.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Approve', style: 'default', onPress: withError(() => onApprove(reason)) },
+    ]);
+  };
 
   return (
-    <Card
-      title={user.fullName ?? 'Unknown user'}
-      subtitle={
-        isSelf
-          ? 'You (your own role cannot be changed)'
-          : `${user.fullName ? user.fullName : 'Unknown user'}`
-      }
-    >
+    <Card title={user.fullName ?? 'Unknown user'}>
       <View style={styles.badges}>
         {rowBadge(
           user.role === 'admin' ? 'accent' : user.role === 'moderator' ? 'warning' : 'neutral',
           adminRoleLabel(user.role),
         )}
         {rowBadge(accountStatusTone(user.accountStatus), accountStatusLabel(user.accountStatus))}
-        {identityBadge}
-        <VerificationStatusBadge
-          status={user.driverVerificationComplete ? 'verified' : 'unverified'}
-        />
+        <VerificationStatusBadge status={user.verificationStatus} />
+        {rowBadge(
+          user.driverVerificationComplete ? 'success' : 'neutral',
+          user.driverVerificationComplete ? 'Driver items complete' : 'Driver items incomplete',
+        )}
       </View>
       <Text style={styles.hint}>
         Driver items: {user.driverVerificationComplete ? 'complete' : 'incomplete'} · Role hint:{' '}
         {user.roleHint ?? '—'}
       </Text>
 
-      {canAct ? (
+      {canManage ? (
         <View style={styles.actions}>
           {user.accountStatus === 'invited' ? (
             <AdminReasonAction
@@ -137,7 +191,7 @@ function AdminUserCard({
               variant="primary"
               reasonPlaceholder="Note (optional)"
               loading={approveLoading}
-              onSubmit={onApprove}
+              onSubmit={confirmApprove}
             />
           ) : null}
 
@@ -149,14 +203,14 @@ function AdminUserCard({
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('moderator')}
+                  onPress={() => confirmRoleChange('moderator')}
                 />
                 <Button
                   label="Make admin"
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('admin')}
+                  onPress={() => confirmRoleChange('admin')}
                 />
               </>
             ) : user.role === 'moderator' ? (
@@ -166,14 +220,14 @@ function AdminUserCard({
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('admin')}
+                  onPress={() => confirmRoleChange('admin')}
                 />
                 <Button
                   label="Demote to user"
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('user')}
+                  onPress={() => confirmRoleChange('user')}
                 />
               </>
             ) : (
@@ -183,14 +237,14 @@ function AdminUserCard({
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('moderator')}
+                  onPress={() => confirmRoleChange('moderator')}
                 />
                 <Button
                   label="Demote to user"
                   variant="secondary"
                   size="sm"
                   loading={setRoleLoading}
-                  onPress={() => onSetRole('user')}
+                  onPress={() => confirmRoleChange('user')}
                 />
               </>
             )}
@@ -202,7 +256,7 @@ function AdminUserCard({
               variant="primary"
               reasonPlaceholder="Reason (optional)"
               loading={reactivateLoading}
-              onSubmit={onReactivate}
+              onSubmit={confirmReactivate}
             />
           ) : user.accountStatus === 'active' || user.accountStatus === 'invited' ? (
             <AdminReasonAction
@@ -210,13 +264,13 @@ function AdminUserCard({
               variant="danger"
               reasonPlaceholder="Reason (optional)"
               loading={suspendLoading}
-              onSubmit={onSuspend}
+              onSubmit={confirmSuspend}
             />
           ) : null}
         </View>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
     </Card>
   );
 }

@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { SelectedLocationCard } from '@/components/location/SelectedLocationCard';
 import { Input } from '@/components/ui/Input';
+import { ScrollView } from 'react-native';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -109,7 +110,7 @@ export function LocationAutocomplete({
       ) : null}
 
       {showSuggestions ? (
-        <View style={styles.list}>
+        <ScrollView style={styles.list}>
           {predictions.map((item) => (
             <Pressable
               key={item.placeId}
@@ -124,7 +125,7 @@ export function LocationAutocomplete({
               ) : null}
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       ) : null}
     </View>
   );
@@ -146,7 +147,8 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   list: {
-    maxHeight: 220,
+    maxHeight: 260,
+    width: '100%',
   },
   suggestion: {
     padding: spacing.md,

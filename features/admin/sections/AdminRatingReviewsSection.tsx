@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -11,16 +12,47 @@ import { useAdminRatingReports, useAdminResolveRatingReport } from '@/hooks/use-
 import { errorText, rowBadge } from '@/features/admin/shared';
 
 export function AdminRatingReviewsSection() {
-  const { data: reports, isLoading } = useAdminRatingReports();
+  const { data: reports, isLoading, isError, error, refetch } = useAdminRatingReports();
   const resolve = useAdminResolveRatingReport();
 
   if (isLoading) {
     return <LoadingState message="Loading rating reviews…" />;
   }
 
+  if (isError) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load rating reviews. Check your connection and try again.'
+        }
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
   if (!reports?.length) {
     return <EmptyState title="No rating reviews" description="No rating reports exist yet." />;
   }
+
+  const confirmResolve = (reportId: string, status: 'dismissed' | 'removed') => {
+    const removing = status === 'removed';
+    Alert.alert(
+      removing ? 'Remove this rating?' : 'Dismiss this rating report?',
+      removing
+        ? 'The rating will be permanently removed from the user profile.'
+        : 'The report will be closed as dismissed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: removing ? 'Remove' : 'Dismiss',
+          style: removing ? 'destructive' : 'default',
+          onPress: () => void resolve.mutateAsync({ reportId, status }).catch(() => {}),
+        },
+      ],
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -58,23 +90,23 @@ export function AdminRatingReviewsSection() {
                 variant="secondary"
                 size="sm"
                 loading={resolve.isPending}
-                onPress={() =>
-                  void resolve.mutateAsync({ reportId: report.reportId, status: 'dismissed' })
-                }
+                onPress={() => confirmResolve(report.reportId, 'dismissed')}
               />
               <Button
                 label="Remove rating"
                 variant="danger"
                 size="sm"
                 loading={resolve.isPending}
-                onPress={() =>
-                  void resolve.mutateAsync({ reportId: report.reportId, status: 'removed' })
-                }
+                onPress={() => confirmResolve(report.reportId, 'removed')}
               />
             </View>
           ) : null}
 
-          {resolve.isError ? <Text style={styles.error}>{errorText(resolve.error)}</Text> : null}
+          {resolve.isError ? (
+            <Text style={styles.error} accessibilityRole="alert">
+              {errorText(resolve.error)}
+            </Text>
+          ) : null}
         </Card>
       ))}
     </View>

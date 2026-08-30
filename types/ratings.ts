@@ -48,4 +48,7 @@ export type RateRideParams = {
   rideLabel: string;
   /** True when the rater is the driver of the ride (affects copy only). */
   isDriver: boolean;
+  /** Present when editing: the user's current score and comment for prefill. */
+  currentScore?: RatingScore | null;
+  currentComment?: string | null;
 };

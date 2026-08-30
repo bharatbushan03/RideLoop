@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/ui/Badge';
 import {
-  governmentIdVerifiedLabel,
+  identityReviewLabel,
   identityStatusMessage,
 } from '@/components/verification/VerificationStatusBadge';
 import { colors } from '@/constants/colors';
@@ -47,12 +47,12 @@ export function VerificationBanner({
           }
         />
         <Text style={styles.text}>{identityStatusMessage(identityStatus)}</Text>
-        <Text style={styles.govId}>{governmentIdVerifiedLabel(isGovernmentIdVerified)}</Text>
+        <Text style={styles.govId}>{identityReviewLabel(isGovernmentIdVerified)}</Text>
       </View>
 
       <Text style={styles.disclaimer}>
         Signing in with a code confirms you control this contact method. It does not verify your
-        government ID. RideLoop never shows &quot;verified&quot; unless the backend confirms it.
+        identity. RideLoop never shows &quot;verified&quot; unless the backend confirms it.
       </Text>
     </View>
   );

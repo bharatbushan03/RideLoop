@@ -1,18 +1,21 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import {
   useDevMarkDriverVerification,
   useDriverVerification,
   useVerificationStatus,
 } from '@/hooks/use-verification';
-import type { DriverVerificationItemStatus } from '@/types/verification';
+import { DriverVerificationModal } from '@/features/verification/DriverVerificationModal';
+import type { DriverVerificationItem, DriverVerificationItemStatus } from '@/types/verification';
 import { driverVerificationItemLabel, driverVerificationStatusLabel } from '@/utils/verification';
 
 type DriverVerificationPanelProps = {
@@ -22,173 +25,271 @@ type DriverVerificationPanelProps = {
 export function DriverVerificationPanel({
   onOpenIdentityVerification,
 }: DriverVerificationPanelProps) {
-  const { data: identity, isLoading: identityLoading } = useVerificationStatus();
-  const { data: driver, isLoading: driverLoading } = useDriverVerification();
+  const {
+    data: identity,
+    isLoading: identityLoading,
+    isError: identityError,
+    refetch: refetchIdentity,
+  } = useVerificationStatus();
+  const {
+    data: driver,
+    isLoading: driverLoading,
+    isError: driverError,
+    refetch: refetchDriver,
+  } = useDriverVerification();
   const devMark = useDevMarkDriverVerification();
 
-  if (identityLoading || driverLoading || !identity || !driver) {
+  const [activeModalItem, setActiveModalItem] = useState<DriverVerificationItem | null>(null);
+
+  if (identityLoading || driverLoading) {
     return <LoadingState message="Loading driver verification…" />;
+  }
+
+  if (identityError || driverError || !identity || !driver) {
+    return (
+      <ErrorState
+        message={
+          identityError
+            ? 'Could not load verification status. Check your connection and try again.'
+            : driverError
+              ? 'Could not load driver verification. Check your connection and try again.'
+              : !identity
+                ? 'Verification data not available.'
+                : !driver
+                  ? 'Driver verification data not available.'
+                  : 'Unknown verification error.'
+        }
+        onRetry={() => {
+          void refetchIdentity();
+          void refetchDriver();
+        }}
+      />
+    );
   }
 
   const completeCount =
     (identity.status === 'verified' ? 1 : 0) +
     driver.items.filter((item) => item.status === 'verified').length;
   const totalCount = driver.items.length + 1;
+  const progressPercent = Math.round((completeCount / totalCount) * 100);
   const identityNeeded = identity.status !== 'verified';
   const devMarkError = devMark.isError ? errorMessage(devMark.error) : null;
 
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
-        Driver verification
+        Driver Verification
       </Text>
 
-      <Card title="Publishing requirement">
-        {driver.required ? (
-          <>
-            <Text style={styles.body}>
-              The pilot requires complete driver verification before you can publish rides. Complete{' '}
-              {totalCount} items to unlock publishing.
+      {/* Progress & Overview Card */}
+      <Card title="Verification Progress">
+        <Text style={styles.body}>
+          {driver.required
+            ? 'To publish and offer rides in RideLoop, complete all required verification steps below. Our safety team reviews all documents to ensure rider and driver safety.'
+            : 'Driver verification is optional but highly recommended to build trust and earn the Verified Driver badge.'}
+        </Text>
+
+        <View style={styles.progressContainer}>
+          <View style={styles.progressBarBackground}>
+            <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+          </View>
+          <View style={styles.progressStats}>
+            <Text style={styles.progressLabel}>
+              {completeCount} of {totalCount} items completed ({progressPercent}%)
             </Text>
             {driver.complete ? (
-              <View style={styles.badgeRow}>
-                <Badge label="All set" tone="success" />
-              </View>
+              <Badge label="Full Verified Driver" tone="success" />
             ) : (
-              <View style={styles.badgeRow}>
-                <Badge label={`${completeCount} of ${totalCount} complete`} tone="warning" />
-              </View>
+              <Badge label="Verification In Progress" tone="warning" />
             )}
-          </>
-        ) : (
-          <Text style={styles.body}>
-            The pilot has disabled the publishing requirement — any active account can publish
-            rides. This page still shows your verification status.
-          </Text>
-        )}
+          </View>
+        </View>
       </Card>
 
-      <Card title="Required items">
-        <VerificationRow
-          label="Identity"
-          status={identity.status}
-          action={
-            identityNeeded && onOpenIdentityVerification ? (
+      {/* Verification Items Card */}
+      <Card title="Verification Documents & Checks">
+        {/* Identity Item */}
+        <View style={styles.itemCard}>
+          <View style={styles.itemHeader}>
+            <View style={styles.itemInfo}>
+              <Text style={styles.itemTitle}>1. Government Identity</Text>
+              <Text style={styles.itemDescription}>
+                Basic account identity confirmation for all RideLoop members.
+              </Text>
+            </View>
+            <DriverItemBadge status={identity.status} />
+          </View>
+          {identityNeeded && onOpenIdentityVerification ? (
+            <View style={styles.itemAction}>
               <Button
-                label="Open identity verification"
-                variant="ghost"
+                label="Verify Identity"
+                variant="secondary"
                 size="sm"
                 onPress={onOpenIdentityVerification}
               />
-            ) : null
-          }
-        />
-        {driver.items.map((item) => {
-          const pendingAction =
-            devMark.isPending &&
-            devMark.variables?.verificationType === item.type &&
-            devMark.variables.status !== 'unverified';
-          const resetting =
-            devMark.isPending &&
-            devMark.variables?.verificationType === item.type &&
-            devMark.variables.status === 'unverified';
+            </View>
+          ) : null}
+        </View>
+
+        {/* 4 Driver Specific Verification Items */}
+        {driver.items.map((item, index) => {
+          const itemIndex = index + 2;
+          const isVerified = item.status === 'verified';
+          const isPending = item.status === 'pending';
+          const isRejected = item.status === 'rejected';
 
           return (
-            <VerificationRow
-              key={item.type}
-              label={driverVerificationItemLabel(item.type)}
-              status={item.status}
-              devMock={item.isDevMock}
-              action={
-                __DEV__ ? (
-                  <View style={styles.devActions}>
-                    {item.status === 'verified' ? (
-                      <Button
-                        label="Reset (dev only)"
-                        variant="ghost"
-                        size="sm"
-                        loading={resetting}
-                        disabled={devMark.isPending}
-                        onPress={() =>
-                          void devMark.mutateAsync({
-                            verificationType: item.type,
-                            status: 'unverified',
-                          })
-                        }
-                      />
-                    ) : (
-                      <Button
-                        label="Mock verify (dev only)"
-                        variant="ghost"
-                        size="sm"
-                        loading={pendingAction}
-                        disabled={devMark.isPending}
-                        onPress={() =>
-                          void devMark.mutateAsync({
-                            verificationType: item.type,
-                            status: 'verified',
-                          })
-                        }
-                      />
-                    )}
-                    {item.status === 'rejected' || item.status === 'expired' ? (
-                      <Button
-                        label="Mock pending (dev only)"
-                        variant="ghost"
-                        size="sm"
-                        disabled={devMark.isPending}
-                        onPress={() =>
-                          void devMark.mutateAsync({
-                            verificationType: item.type,
-                            status: 'pending',
-                          })
-                        }
-                      />
+            <View key={item.type} style={styles.itemCard}>
+              <View style={styles.itemHeader}>
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemTitle}>
+                    {itemIndex}. {driverVerificationItemLabel(item.type)}
+                  </Text>
+                  <Text style={styles.itemDescription}>{getItemSummary(item)}</Text>
+                </View>
+                <DriverItemBadge status={item.status} />
+              </View>
+
+              {/* Document Thumbnail Preview if uploaded */}
+              {item.documentUrl ? (
+                <View style={styles.thumbnailRow}>
+                  <Image source={{ uri: item.documentUrl }} style={styles.thumbnail} />
+                  <View style={styles.thumbnailInfo}>
+                    <Text style={styles.thumbnailLabel}>Document Uploaded</Text>
+                    {item.verifiedAt ? (
+                      <Text style={styles.thumbnailMeta}>
+                        Verified on {new Date(item.verifiedAt).toLocaleDateString()}
+                      </Text>
+                    ) : null}
+                    {item.expiresAt ? (
+                      <Text style={styles.thumbnailMeta}>
+                        Valid until {new Date(item.expiresAt).toLocaleDateString()}
+                      </Text>
                     ) : null}
                   </View>
-                ) : null
-              }
-            />
+                </View>
+              ) : null}
+
+              {/* Rejection Notes */}
+              {isRejected && item.notes ? (
+                <View style={styles.rejectionBox}>
+                  <Text style={styles.rejectionTitle}>Reviewer Feedback:</Text>
+                  <Text style={styles.rejectionText}>{item.notes}</Text>
+                </View>
+              ) : null}
+
+              {/* User Action Button */}
+              <View style={styles.itemAction}>
+                {isVerified ? (
+                  <Button
+                    label="View / Update"
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => setActiveModalItem(item)}
+                  />
+                ) : isPending ? (
+                  <View style={styles.pendingActionRow}>
+                    <Text style={styles.pendingSubText}>Awaiting safety team review</Text>
+                    <Button
+                      label="Update"
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => setActiveModalItem(item)}
+                    />
+                  </View>
+                ) : isRejected ? (
+                  <Button
+                    label="Update & Resubmit"
+                    variant="danger"
+                    size="sm"
+                    onPress={() => setActiveModalItem(item)}
+                  />
+                ) : (
+                  <Button
+                    label="Upload & Verify"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => setActiveModalItem(item)}
+                  />
+                )}
+              </View>
+            </View>
           );
         })}
+
         {devMarkError ? <Text style={styles.error}>{devMarkError}</Text> : null}
       </Card>
 
+      {/* Dev Only Section for Local Debugging */}
       {__DEV__ ? (
         <Card
-          title="Development mode"
-          subtitle="Mock buttons create DEVELOPMENT ONLY records — never a real verification. The app and database clearly mark them as such, and the pilot can disable them via the DEV_MOCK_VERIFICATION_ENABLED config."
-        />
+          title="Development Tools"
+          subtitle="Quickly toggle verification states for testing in development builds."
+        >
+          <View style={styles.devActions}>
+            {driver.items.map((item) => (
+              <Button
+                key={`dev-${item.type}`}
+                label={
+                  item.status === 'verified'
+                    ? `Reset ${driverVerificationItemLabel(item.type).slice(0, 10)}`
+                    : `Mock ${driverVerificationItemLabel(item.type).slice(0, 10)}`
+                }
+                variant="ghost"
+                size="sm"
+                loading={devMark.isPending && devMark.variables?.verificationType === item.type}
+                disabled={devMark.isPending}
+                onPress={() =>
+                  void devMark.mutateAsync({
+                    verificationType: item.type,
+                    status: item.status === 'verified' ? 'unverified' : 'verified',
+                  })
+                }
+              />
+            ))}
+          </View>
+        </Card>
       ) : null}
 
       <Card
-        title="Privacy"
-        subtitle="Your verification details are private. Other users only ever see a generic verified badge — never which documents you submitted, your notes, or provider details."
+        title="Privacy & Security"
+        subtitle="Your documents and personal information are encrypted and never shared with other users. Only verified status badges are shown publicly."
+      />
+
+      {/* Verification Upload Modal */}
+      <DriverVerificationModal
+        visible={Boolean(activeModalItem)}
+        item={activeModalItem}
+        onClose={() => setActiveModalItem(null)}
+        onSuccess={() => {
+          void refetchDriver();
+          void refetchIdentity();
+        }}
       />
     </View>
   );
 }
 
-type VerificationRowProps = {
-  label: string;
-  status: DriverVerificationItemStatus;
-  devMock?: boolean;
-  action?: React.ReactNode;
-};
-
-function VerificationRow({ label, status, devMock = false, action }: VerificationRowProps) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.rowHeader}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        <DriverItemBadge status={status} />
-      </View>
-      {devMock ? (
-        <Text style={styles.devTag}>DEVELOPMENT ONLY — not a real verification</Text>
-      ) : null}
-      {action ? <View style={styles.rowAction}>{action}</View> : null}
-    </View>
-  );
+function getItemSummary(item: DriverVerificationItem): string {
+  if (item.status === 'verified') {
+    return 'Document verified and approved.';
+  }
+  if (item.status === 'pending') {
+    return 'Submitted for administrative safety review.';
+  }
+  if (item.status === 'rejected') {
+    return 'Action required: Document rejected. Please re-upload.';
+  }
+  switch (item.type) {
+    case 'driving_license':
+      return 'Official driving licence front & back.';
+    case 'vehicle':
+      return 'Vehicle make, model, registration number & RC document.';
+    case 'insurance':
+      return 'Valid comprehensive or third-party insurance certificate.';
+    case 'background_check':
+      return 'Driver safety declaration and emergency contact.';
+  }
 }
 
 function DriverItemBadge({ status }: { status: DriverVerificationItemStatus }) {
@@ -196,12 +297,13 @@ function DriverItemBadge({ status }: { status: DriverVerificationItemStatus }) {
     case 'verified':
       return <Badge label={driverVerificationStatusLabel(status)} tone="success" />;
     case 'pending':
-      return <Badge label={driverVerificationStatusLabel(status)} tone="warning" />;
+      return <Badge label="Pending Review" tone="warning" />;
     case 'rejected':
+      return <Badge label="Action Required" tone="error" />;
     case 'expired':
-      return <Badge label={driverVerificationStatusLabel(status)} tone="accent" />;
+      return <Badge label="Expired" tone="accent" />;
     default:
-      return <Badge label={driverVerificationStatusLabel(status)} tone="neutral" />;
+      return <Badge label="Not Started" tone="neutral" />;
   }
 }
 
@@ -214,7 +316,7 @@ function errorMessage(error: unknown): string {
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xl,
+    gap: spacing.lg,
   },
   title: {
     fontFamily: typography.fontFamily.display,
@@ -227,42 +329,129 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
   },
-  badgeRow: {
+  progressContainer: {
     marginTop: spacing.md,
-  },
-  row: {
     gap: spacing.sm,
   },
-  rowHeader: {
+  progressBarBackground: {
+    height: 8,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface.border,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: colors.brand.primary,
+    borderRadius: radius.full,
+  },
+  progressStats: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
   },
-  rowLabel: {
-    flexShrink: 1,
+  progressLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
+  itemCard: {
+    backgroundColor: colors.surface.backgroundElevated,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    padding: spacing.md,
+    marginTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  itemHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  itemInfo: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  itemTitle: {
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.md,
     color: colors.text.primary,
   },
-  rowAction: {
-    marginTop: spacing.xs,
+  itemDescription: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+    lineHeight: typography.size.xs * typography.lineHeight.normal,
+  },
+  thumbnailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface.background,
+    padding: spacing.xs,
+    borderRadius: radius.md,
+  },
+  thumbnail: {
+    width: 60,
+    height: 44,
+    borderRadius: radius.sm,
+    resizeMode: 'cover',
+  },
+  thumbnailInfo: {
+    flex: 1,
+  },
+  thumbnailLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.primary,
+  },
+  thumbnailMeta: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: 10,
+    color: colors.text.tertiary,
+  },
+  rejectionBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: colors.state.error,
+    padding: spacing.sm,
+    borderRadius: radius.sm,
+  },
+  rejectionTitle: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+    color: colors.state.error,
+  },
+  rejectionText: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.primary,
+    marginTop: spacing.xxs,
+  },
+  itemAction: {
+    alignSelf: 'flex-end',
+  },
+  pendingActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pendingSubText: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
   },
   devActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-  },
-  devTag: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.state.warning,
-    textTransform: 'uppercase',
-    letterSpacing: typography.letterSpacing.wide,
+    marginTop: spacing.xs,
   },
   error: {
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.state.error,
+    marginTop: spacing.sm,
   },
 });

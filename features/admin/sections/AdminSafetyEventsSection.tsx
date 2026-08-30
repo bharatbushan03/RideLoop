@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -11,11 +12,24 @@ import { AdminReasonAction, errorText, rowBadge } from '@/features/admin/shared'
 import type { AdminSafetyEvent } from '@/types/admin';
 
 export function AdminSafetyEventsSection() {
-  const { data: events, isLoading } = useAdminSafetyEvents();
+  const { data: events, isLoading, isError, error } = useAdminSafetyEvents();
   const acknowledge = useAdminAcknowledgeSafetyEvent();
 
   if (isLoading) {
     return <LoadingState message="Loading safety events…" />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load safety events. Check your connection and try again.'
+        }
+        onRetry={() => {}}
+      />
+    );
   }
 
   if (!events?.length) {

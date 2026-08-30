@@ -9,6 +9,7 @@ import {
   fetchDriverVerificationRequired,
   fetchOwnVerificationStatus,
   rpcDevMarkDriverVerification,
+  rpcSubmitDriverVerification,
 } from '@/services/verification/db';
 import { getVerificationProvider } from '@/services/verification/index';
 import type {
@@ -17,6 +18,7 @@ import type {
   DriverVerificationState,
   IdentityVerificationState,
   PendingVerificationReview,
+  SubmitDriverVerificationPayload,
   VerificationStatus,
 } from '@/types/verification';
 import { DRIVER_VERIFICATION_ITEM_TYPES } from '@/types/verification';
@@ -138,6 +140,9 @@ export function useDriverVerification() {
             status: 'not_started',
             provider: null,
             isDevMock: false,
+            documentUrl: null,
+            documentUrlBack: null,
+            metadata: undefined,
             notes: null,
             verifiedAt: null,
             expiresAt: null,
@@ -148,6 +153,9 @@ export function useDriverVerification() {
           status: row.status,
           provider: row.provider,
           isDevMock: row.is_dev_mock,
+          documentUrl: row.document_url ?? null,
+          documentUrlBack: row.document_url_back ?? null,
+          metadata: row.metadata ?? undefined,
           notes: row.notes,
           verifiedAt: row.verified_at,
           expiresAt: row.expires_at,
@@ -158,6 +166,20 @@ export function useDriverVerification() {
     },
     enabled: Boolean(session?.user.id),
     staleTime: 30_000,
+  });
+}
+
+export function useSubmitDriverVerification() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: SubmitDriverVerificationPayload) => rpcSubmitDriverVerification(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.session });
+      void queryClient.invalidateQueries({ queryKey: ['driver-verifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['verification', 'driver'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'driver-verifications'] });
+    },
   });
 }
 

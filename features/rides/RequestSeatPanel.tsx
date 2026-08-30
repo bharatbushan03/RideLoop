@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DriverAvatar } from '@/components/rides/RideCard';
@@ -12,6 +12,7 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useRequestRide } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
+import { trackEvent } from '@/services/analytics';
 import type { RootStackParamList } from '@/src/navigation';
 import type { RequestSeatParams } from '@/types/rides';
 import { buildRequestSummary } from '@/utils/ride-requests';
@@ -31,6 +32,10 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
   const requestRide = useRequestRide();
 
   const summary = buildRequestSummary(ride, ride.driver, profile);
+
+  useEffect(() => {
+    trackEvent('ride_viewed', { context: 'request' });
+  }, []);
 
   const handleConfirm = async () => {
     setRequestError(null);

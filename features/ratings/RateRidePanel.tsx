@@ -28,9 +28,10 @@ export function RateRidePanel({ params }: RateRidePanelProps) {
   const navigation = useNavigation();
   const submit = useSubmitRating();
   const update = useUpdateRating();
-  const [score, setScore] = useState(0);
-  const [comment, setComment] = useState('');
+  const [score, setScore] = useState(params.currentScore ?? 0);
+  const [comment, setComment] = useState(params.currentComment ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   const isEditing = Boolean(params.ratingId);
   const saving = submit.isPending || update.isPending;
@@ -56,6 +57,7 @@ export function RateRidePanel({ params }: RateRidePanelProps) {
           comment,
         });
       }
+      setSubmitted(true);
       navigation.goBack();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save your rating. Try again.');
@@ -94,7 +96,13 @@ export function RateRidePanel({ params }: RateRidePanelProps) {
           {RATING_EDIT_WINDOW_DAYS} days, then it is locked.
         </Text>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+
+        {submitted ? <Text style={styles.success}>Rating saved.</Text> : null}
 
         <Button
           label={isEditing ? 'Save changes' : 'Submit rating'}
@@ -153,6 +161,12 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.state.error,
+    marginTop: spacing.md,
+  },
+  success: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.state.success,
     marginTop: spacing.md,
   },
   submit: {

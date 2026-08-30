@@ -69,6 +69,7 @@ export function RideCard({
 
   return (
     <Card title={formatRideRoute(ride.start_label, ride.end_label)} subtitle={subtitle}>
+      <Text style={styles.accessibleLabel} accessibilityLabel={driverName} />
       <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
       <RidePricingLine
         seatsAvailable={ride.seats_available}
@@ -83,7 +84,7 @@ export function RideCard({
             <Text style={styles.driverName}>{driverFirstName}</Text>
             {ride.driver?.identity_verified ? (
               <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Verified</Text>
+                <Text style={styles.verifiedPillText}>Identity verified</Text>
               </View>
             ) : null}
           </View>
@@ -212,5 +213,12 @@ const styles = StyleSheet.create({
   action: {
     marginTop: spacing.md,
     alignSelf: 'flex-start',
+  },
+  accessibleLabel: {
+    position: 'absolute',
+    left: -9999,
+    opacity: 0,
+    width: 1,
+    height: 1,
   },
 });

@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { signOut as authSignOut } from '@/services/auth';
+import { setAnalyticsUserId } from '@/services/analytics';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Profile } from '@/types/database';
@@ -25,24 +26,31 @@ type AuthContextValue = {
   isAccountDisabled: boolean;
   authError: AuthError | null;
   clearAuthError: () => void;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: () => Promise<Profile | null>;
+  setProfile: (profile: Profile | null) => void;
   logout: () => Promise<{ ok: true } | { ok: false; error: AuthError }>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .maybeSingle();
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
 
-  if (error) {
-    throw error;
+    if (error) {
+      console.warn('fetchProfile error:', error.message);
+      return null;
+    }
+
+    return data;
+  } catch (err) {
+    console.warn('fetchProfile exception:', err);
+    return null;
   }
-
-  return data;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -52,22 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<AuthError | null>(null);
   const resetAuthFlow = useAuthStore((state) => state.reset);
 
-  const loadProfile = useCallback(async (userId: string) => {
+  const loadProfile = useCallback(async (userId: string): Promise<Profile | null> => {
     try {
       const nextProfile = await fetchProfile(userId);
       setProfile(nextProfile);
 
-      if (!nextProfile) {
-        setAuthError({
-          code: 'profile_not_found',
-          message: 'We could not load your profile. Try signing in again.',
-        });
-        await authSignOut();
-        setSession(null);
-        return;
-      }
-
-      if (isAccountDisabled(nextProfile.account_status)) {
+      if (nextProfile && isAccountDisabled(nextProfile.account_status)) {
         setAuthError({
           code: 'account_disabled',
           message:
@@ -78,17 +76,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await authSignOut();
         setSession(null);
         setProfile(null);
+        return null;
       }
+
+      setAuthError(null);
+      return nextProfile;
     } catch (error) {
-      setAuthError(mapSupabaseAuthError(error));
+      const mapped = mapSupabaseAuthError(error);
+      if (mapped.code === 'profile_not_found') {
+        setProfile(null);
+        setAuthError(null);
+      } else {
+        setAuthError(mapped);
+      }
+      return null;
     }
   }, []);
 
-  const refreshProfile = useCallback(async () => {
-    if (!session?.user.id) {
-      return;
+  const refreshProfile = useCallback(async (): Promise<Profile | null> => {
+    let currentUserId = session?.user.id;
+    if (!currentUserId) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id) {
+        setSession(data.session);
+        currentUserId = data.session.user.id;
+      }
     }
-    await loadProfile(session.user.id);
+    if (!currentUserId) {
+      return null;
+    }
+    return await loadProfile(currentUserId);
   }, [loadProfile, session]);
 
   useEffect(() => {
@@ -99,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       setSession(data.session);
+      setAnalyticsUserId(data.session?.user.id ?? null);
       if (data.session?.user.id) {
         void loadProfile(data.session.user.id).finally(() => {
           if (mounted) {
@@ -110,14 +128,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (!mounted) return;
+
       setSession(nextSession);
+      setAnalyticsUserId(nextSession?.user.id ?? null);
+
       if (nextSession?.user.id) {
-        void loadProfile(nextSession.user.id);
+        setIsLoading(true);
+        await loadProfile(nextSession.user.id);
       } else {
         setProfile(null);
       }
-      setIsLoading(false);
+
+      if (mounted) {
+        setIsLoading(false);
+      }
     });
 
     return () => {
@@ -131,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (result.ok) {
       resetAuthFlow();
       setSession(null);
+      setAnalyticsUserId(null);
       setProfile(null);
       setAuthError(null);
     }
@@ -148,6 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authError,
       clearAuthError: () => setAuthError(null),
       refreshProfile,
+      setProfile,
       logout,
     }),
     [session, profile, isLoading, authError, refreshProfile, logout],

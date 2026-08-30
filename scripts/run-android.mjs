@@ -11,9 +11,7 @@ function readSdkDirFromLocalProperties() {
     return null;
   }
 
-  const match = fs
-    .readFileSync(localPropertiesPath, 'utf8')
-    .match(/^\s*sdk\.dir=(.+)\s*$/m);
+  const match = fs.readFileSync(localPropertiesPath, 'utf8').match(/^\s*sdk\.dir=(.+)\s*$/m);
 
   if (!match) {
     return null;
@@ -35,11 +33,7 @@ function resolveAndroidSdk() {
     return fromLocalProperties;
   }
 
-  const defaultWindowsSdk = path.join(
-    process.env.LOCALAPPDATA ?? '',
-    'Android',
-    'Sdk',
-  );
+  const defaultWindowsSdk = path.join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk');
   if (defaultWindowsSdk && fs.existsSync(defaultWindowsSdk)) {
     return defaultWindowsSdk;
   }

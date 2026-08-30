@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { trackEvent } from '@/services/analytics';
 import type { AppNotification, Ride, RideRequest, SearchRideRow } from '@/types/database';
 import type {
   AcceptedPassenger,
@@ -7,6 +8,7 @@ import type {
   DrivingRideItem,
   RequestedRideItem,
   RideContact,
+  RideCostResult,
   RideDriverSummary,
   RideListItem,
   RideSearchFilters,
@@ -15,6 +17,7 @@ import type {
   UpdateRideInput,
 } from '@/types/rides';
 import { assertValidRideInput } from '@/utils/ride-validation';
+import { calculateDriverRideCost } from './cost-algorithm';
 
 async function fetchDriverSummaries(driverIds: string[]): Promise<Map<string, RideDriverSummary>> {
   const uniqueIds = [...new Set(driverIds.filter(Boolean))];
@@ -74,6 +77,8 @@ export async function searchAvailableRides(
 
   const rows = (data ?? []) as SearchRideRow[];
   const drivers = await fetchDriverSummaries(rows.map((row) => row.driver_id));
+
+  trackEvent('ride_search', { resultCount: rows.length });
 
   return rows.map((row) => {
     const { match_start_km, match_end_km, match_score, ...ride } = row;
@@ -261,6 +266,27 @@ export async function fetchUpcomingRide(userId: string): Promise<UpcomingRide | 
 export async function createRide(userId: string, input: CreateRideInput): Promise<Ride> {
   assertValidRideInput(input);
 
+  const location = {
+    placeId: '',
+    label: '',
+    source: 'user',
+    location: { latitude: input.startLat, longitude: input.startLng }
+  } as any;
+
+  const locationEnd = {
+    placeId: '',
+    label: '',
+    source: 'user',
+    location: { latitude: input.endLat, longitude: input.endLng }
+  } as any;
+
+  const rideCostResult = await calculateDriverRideCost(
+    location,
+    locationEnd,
+    userId,
+    null
+  );
+
   const { data, error } = await supabase
     .from('rides')
     .insert({
@@ -276,6 +302,16 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
       status: 'active',
+      vehicle_make: rideCostResult.vehicleMake,
+      vehicle_model: rideCostResult.vehicleModel,
+      vehicle_plate: rideCostResult.vehiclePlate,
+      avg_distance_km: parseFloat(rideCostResult.distanceKm.toFixed(2)),
+      efficiency_score: rideCostResult.efficiencyScore,
+      distance_routing_method: 'haversine',
+      duration_seconds: rideCostResult.durationSeconds,
+      cost_per_km: !input.isFree && !input.pricePerKm ? parseFloat(rideCostResult.averageDriverCostPerKm.toFixed(2)) : null,
+      estimated_revenue: !input.isFree && !input.pricePerKm ? rideCostResult.estimatedDriverRevenue : null,
+      rating_multiplier: rideCostResult.efficiencyScore,
     })
     .select('*')
     .single();
@@ -284,7 +320,9 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
     throw error;
   }
 
-  return data as Ride;
+  const ride = data as Ride;
+  trackEvent('ride_posted', { seats: input.seatsAvailable, isFree: input.isFree });
+  return ride;
 }
 
 /**
@@ -297,6 +335,27 @@ export async function updateRide(
   input: UpdateRideInput,
 ): Promise<Ride> {
   assertValidRideInput(input);
+
+  const location = {
+    placeId: '',
+    label: '',
+    source: 'user',
+    location: { latitude: input.startLat, longitude: input.startLng }
+  } as any;
+
+  const locationEnd = {
+    placeId: '',
+    label: '',
+    source: 'user',
+    location: { latitude: input.endLat, longitude: input.endLng }
+  } as any;
+
+  const rideCostResult = await calculateDriverRideCost(
+    location,
+    locationEnd,
+    userId,
+    null
+  );
 
   const { data, error } = await supabase
     .from('rides')
@@ -311,6 +370,16 @@ export async function updateRide(
       seats_available: input.seatsAvailable,
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
+      vehicle_make: rideCostResult.vehicleMake,
+      vehicle_model: rideCostResult.vehicleModel,
+      vehicle_plate: rideCostResult.vehiclePlate,
+      avg_distance_km: parseFloat(rideCostResult.distanceKm.toFixed(2)),
+      efficiency_score: rideCostResult.efficiencyScore,
+      distance_routing_method: 'haversine',
+      duration_seconds: rideCostResult.durationSeconds,
+      cost_per_km: !input.isFree && !input.pricePerKm ? parseFloat(rideCostResult.averageDriverCostPerKm.toFixed(2)) : null,
+      estimated_revenue: !input.isFree && !input.pricePerKm ? rideCostResult.estimatedDriverRevenue : null,
+      rating_multiplier: rideCostResult.efficiencyScore,
     })
     .eq('id', rideId)
     .eq('driver_id', userId)
@@ -335,6 +404,7 @@ export async function requestRide(rideId: string): Promise<RideRequest> {
   if (error) {
     throw error;
   }
+  trackEvent('ride_request_created');
   return data as RideRequest;
 }
 
@@ -354,6 +424,7 @@ export async function respondToRideRequest(
   if (error) {
     throw error;
   }
+  trackEvent(decision === 'accepted' ? 'ride_request_accepted' : 'ride_request_rejected');
   return data as RideRequest;
 }
 
@@ -435,6 +506,7 @@ export async function cancelRide(rideId: string): Promise<Ride> {
   if (error) {
     throw error;
   }
+  trackEvent('ride_cancelled', { cancelledBy: 'driver' });
   return data as Ride;
 }
 
@@ -461,6 +533,7 @@ export async function completeRide(rideId: string): Promise<Ride> {
   if (error) {
     throw error;
   }
+  trackEvent('ride_completed');
   return data as Ride;
 }
 

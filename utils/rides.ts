@@ -63,6 +63,8 @@ export function rideStatusLabel(status: RideStatus): string {
   switch (status) {
     case 'active':
       return 'Active';
+    case 'in_progress':
+      return 'In progress';
     case 'completed':
       return 'Completed';
     case 'cancelled':

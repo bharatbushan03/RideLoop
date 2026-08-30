@@ -7,6 +7,8 @@ import SignInScreen from '@/app/(auth)/sign-in';
 import EnterOtpScreen from '@/app/(auth)/enter-otp';
 import CreateProfileScreen from '@/app/(auth)/create-profile';
 
+import { useAuth } from '@/lib/auth-provider';
+
 export type AuthStackParamList = {
   Welcome: undefined;
   SignIn: undefined;
@@ -17,8 +19,14 @@ export type AuthStackParamList = {
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 export function AuthNavigator() {
+  const { session, isProfileComplete } = useAuth();
+
+  // Decide where to land if the user is already signed in but has no profile
+  const initialRoute = session && !isProfileComplete ? 'CreateProfile' : 'Welcome';
+
   return (
     <Stack.Navigator
+      initialRouteName={initialRoute}
       screenOptions={{
         headerShown: true,
         headerBackTitle: 'Back',

@@ -18,29 +18,40 @@ export type InputProps = TextInputProps & {
   helperText?: string;
   errorText?: string;
   containerStyle?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<ViewStyle>;
 };
 
-export const Input = forwardRef<TextInput, InputProps>(function Input(
-  { label, helperText, errorText, containerStyle, style, editable = true, ...rest },
-  ref,
-) {
+export const Input = forwardRef<TextInput, InputProps>(function Input(props, ref) {
+  const {
+    label,
+    helperText,
+    errorText,
+    containerStyle,
+    inputStyle,
+    style,
+    editable = true,
+    ...rest
+  } = props;
   const hasError = Boolean(errorText);
+
+  const inputProps = {
+    ref,
+    placeholderTextColor: colors.text.tertiary,
+    editable,
+    style: [
+      styles.input,
+      hasError && styles.inputError,
+      !editable && styles.inputDisabled,
+      inputStyle,
+      style,
+    ],
+    ...rest,
+  };
 
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
-        ref={ref}
-        placeholderTextColor={colors.text.tertiary}
-        editable={editable}
-        style={[
-          styles.input,
-          hasError && styles.inputError,
-          !editable && styles.inputDisabled,
-          style,
-        ]}
-        {...rest}
-      />
+      <TextInput {...inputProps} />
       {hasError ? (
         <Text style={styles.error}>{errorText}</Text>
       ) : helperText ? (

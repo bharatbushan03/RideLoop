@@ -49,10 +49,7 @@ function expoPayload(row: QueueRow) {
   };
 }
 
-async function claimRow(
-  client: SupabaseClient,
-  id: string,
-): Promise<boolean> {
+async function claimRow(client: SupabaseClient, id: string): Promise<boolean> {
   // Atomically claim by setting sent_at: a concurrent invocation re-evaluates
   // the WHERE clause after this commit and sees sent_at not null → 0 rows.
   // (Crash between claim and send loses that one message — accepted for the
@@ -72,11 +69,7 @@ async function claimRow(
   return Boolean(data);
 }
 
-async function markFailed(
-  client: SupabaseClient,
-  row: QueueRow,
-  message: string,
-): Promise<void> {
+async function markFailed(client: SupabaseClient, row: QueueRow, message: string): Promise<void> {
   const nextAttempts = row.attempts + 1;
   await client
     .from('push_queue')
@@ -96,7 +89,10 @@ async function revokeToken(client: SupabaseClient, token: string): Promise<void>
     .eq('token', token);
 }
 
-async function sendOne(client: SupabaseClient, row: QueueRow): Promise<'sent' | 'skipped' | 'failed'> {
+async function sendOne(
+  client: SupabaseClient,
+  row: QueueRow,
+): Promise<'sent' | 'skipped' | 'failed'> {
   // Claim atomically so overlapping invocations cannot double-send.
   const claimed = await claimRow(client, row.id);
   if (!claimed) {

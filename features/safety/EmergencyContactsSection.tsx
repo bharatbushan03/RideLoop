@@ -22,6 +22,7 @@ import {
   normalizeRelationship,
   validateContactDraft,
 } from '@/utils/safety';
+import { maskContact } from '@/utils/profile';
 
 type DraftState = {
   fullName: string;
@@ -119,7 +120,7 @@ export function EmergencyContactsSection() {
               <View style={styles.contactText}>
                 <Text style={styles.contactName}>{contact.full_name}</Text>
                 <Text style={styles.contactMeta}>
-                  {contact.phone}
+                  {maskContact(contact.phone)}
                   {contact.relationship ? ` · ${contact.relationship}` : ''}
                 </Text>
               </View>

@@ -34,6 +34,9 @@ export const routes = {
   // Driver verification (root stack screen)
   driverVerification: 'DriverVerification' as const,
 
+  // Driver documents upload (root stack screen)
+  driverDocuments: 'DriverDocuments' as const,
+
   // Admin dashboard (root stack screen)
   adminDashboard: 'AdminDashboard' as const,
 } as const;

@@ -27,7 +27,7 @@ import {
 } from '@/hooks/use-rides';
 import { useMyRatings } from '@/hooks/use-ratings';
 import type { RideFlowTabNavigationProp } from '@/src/navigation';
-import type { RateRideParams } from '@/types/ratings';
+import type { RateRideParams, RatingScore } from '@/types/ratings';
 import type {
   AcceptedPassenger,
   DriverRequestItem,
@@ -88,9 +88,10 @@ export function MyRidesPanel() {
   const incomingRequests = incoming.data ?? [];
   const sentRatings = myRatings.data ?? [];
 
-  const isLoading = driving.isLoading || requested.isLoading || incoming.isLoading;
-  const isError = driving.isError || requested.isError || incoming.isError;
-  const error = driving.error ?? requested.error ?? incoming.error;
+  const isLoading =
+    driving.isLoading || requested.isLoading || incoming.isLoading || myRatings.isLoading;
+  const isError = driving.isError || requested.isError || incoming.isError || myRatings.isError;
+  const error = driving.error ?? requested.error ?? incoming.error ?? myRatings.error;
 
   const refetchAll = () => {
     void driving.refetch();
@@ -129,6 +130,13 @@ export function MyRidesPanel() {
       }
       setRevealed((prev) => new Map(prev).set(key, contact));
       showContact(contact);
+    } catch (err) {
+      Alert.alert(
+        'Could not load contact details',
+        err instanceof Error
+          ? err.message
+          : 'Check your connection and try again. Contact details are only shared after acceptance.',
+      );
     } finally {
       setRevealingKey(null);
     }
@@ -196,7 +204,15 @@ export function MyRidesPanel() {
       {
         text: action.confirm,
         style: decision === 'accepted' ? 'default' : 'destructive',
-        onPress: () => void respond.mutateAsync({ requestId: request.id, decision }),
+        onPress: () =>
+          respond
+            .mutateAsync({ requestId: request.id, decision })
+            .catch((err: unknown) =>
+              Alert.alert(
+                `Could not ${decision} the request`,
+                err instanceof Error ? err.message : 'Check your connection and try again.',
+              ),
+            ),
       },
     ]);
   };
@@ -214,13 +230,17 @@ export function MyRidesPanel() {
     );
   }
 
-  const drivingActive = drivingRides.filter((ride) => ride.status === 'active');
+  const drivingActive = drivingRides.filter(
+    (ride) => ride.status === 'active' || ride.status === 'in_progress',
+  );
   const drivingCompleted = drivingRides.filter((ride) => ride.status === 'completed');
   const drivingCancelled = drivingRides.filter((ride) => ride.status === 'cancelled');
 
   const riderPending = requestedRides.filter((item) => item.status === 'pending');
   const riderUpcoming = requestedRides.filter(
-    (item) => item.status === 'accepted' && item.ride.status === 'active',
+    (item) =>
+      item.status === 'accepted' &&
+      (item.ride.status === 'active' || item.ride.status === 'in_progress'),
   );
   const riderCompleted = requestedRides.filter(
     (item) => item.status === 'accepted' && item.ride.status === 'completed',
@@ -274,6 +294,8 @@ export function MyRidesPanel() {
                 rateeName,
                 rideLabel,
                 isDriver,
+                currentScore: existing.score as RatingScore,
+                currentComment: existing.comment ?? '',
               })
             }
           />
@@ -367,11 +389,18 @@ export function MyRidesPanel() {
           onRevealPassengerContact={'passengers' in item ? revealPassenger(item) : undefined}
           revealLoading={revealingKey !== null}
           actions={
-            'passengers' in item
-              ? renderDrivingActions(item)
-              : item.ride.status === 'active'
-                ? renderRiderActions(item)
-                : undefined
+            'passengers' in item ? (
+              renderDrivingActions(item)
+            ) : item.ride.status === 'active' ? (
+              renderRiderActions(item)
+            ) : item.ride.status === 'in_progress' ? (
+              <Button
+                label="Safety"
+                variant="ghost"
+                size="sm"
+                onPress={() => navigation.navigate(routes.safetyCenter, { rideId: item.ride.id })}
+              />
+            ) : undefined
           }
         />
       </View>

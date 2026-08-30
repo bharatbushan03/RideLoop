@@ -1,7 +1,9 @@
 import { supabase } from '@/lib/supabase';
 import type {
   DriverVerificationItemType,
+  DriverVerificationMetadata,
   IdentityVerificationState,
+  SubmitDriverVerificationPayload,
   VerificationProvider,
   VerificationStatus,
 } from '@/types/verification';
@@ -22,6 +24,9 @@ export type DbDriverVerificationItemRow = {
   provider: VerificationProvider;
   provider_session_id: string | null;
   is_dev_mock: boolean;
+  document_url?: string | null;
+  document_url_back?: string | null;
+  metadata?: DriverVerificationMetadata | null;
   notes: string | null;
   verified_at: string | null;
   expires_at: string | null;
@@ -99,6 +104,58 @@ export async function fetchDriverVerificationItems(): Promise<DbDriverVerificati
     throw error;
   }
   return (data ?? []) as DbDriverVerificationItemRow[];
+}
+
+export async function rpcSubmitDriverVerification(
+  payload: SubmitDriverVerificationPayload,
+): Promise<void> {
+  const { error } = await (supabase.rpc as any)('submit_driver_verification', {
+    p_verification_type: payload.verificationType,
+    p_document_url: payload.documentUrl ?? null,
+    p_document_url_back: payload.documentUrlBack ?? null,
+    p_metadata: payload.metadata ?? {},
+    p_notes: payload.notes ?? null,
+  });
+
+  if (!error) {
+    return;
+  }
+
+  const isFunctionNotFound =
+    error.message?.toLowerCase().includes('function') ||
+    error.message?.toLowerCase().includes('schema cache') ||
+    error.code === '42883' ||
+    error.code === 'PGRST202';
+
+  if (isFunctionNotFound) {
+    console.warn(
+      '[rpcSubmitDriverVerification] submit_driver_verification RPC not found. Attempting fallback…',
+    );
+
+    // Baseline fallback: mark pending via dev_mark_driver_verification and update document url
+    try {
+      await supabase.rpc('dev_mark_driver_verification', {
+        p_verification_type: payload.verificationType,
+        p_status: 'pending',
+      });
+
+      if (payload.documentUrl) {
+        await (supabase.rpc as any)('update_driver_verification_document', {
+          p_verification_type: payload.verificationType,
+          p_document_url: payload.documentUrl,
+        });
+      }
+      return;
+    } catch (fallbackErr: any) {
+      console.warn('[rpcSubmitDriverVerification] Fallback failed:', fallbackErr?.message);
+    }
+
+    throw new Error(
+      `Database function 'submit_driver_verification' not found in your Supabase project. Please run the SQL migration in Supabase SQL Editor.`,
+    );
+  }
+
+  throw error;
 }
 
 export async function rpcDevMarkDriverVerification(

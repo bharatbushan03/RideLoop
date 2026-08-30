@@ -1,12 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import {
-  VerificationStatusBadge,
-  governmentIdVerifiedLabel,
   identityStatusMessage,
+  VerificationStatusBadge,
 } from '@/components/verification/VerificationStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -20,11 +20,24 @@ type VerificationPanelProps = {
 };
 
 export function VerificationPanel({ onOpenAdmin, showAdminLink }: VerificationPanelProps) {
-  const { data: verification, isLoading, refetch } = useVerificationStatus();
+  const { data: verification, isLoading, isError, error, refetch } = useVerificationStatus();
   const startVerification = useStartVerification();
 
-  if (isLoading || !verification) {
+  if (isLoading) {
     return <LoadingState message="Loading verification status…" />;
+  }
+
+  if (isError || !verification) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load your verification status. Check your connection and try again.'
+        }
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   const status: VerificationStatus = verification.status;
@@ -40,14 +53,16 @@ export function VerificationPanel({ onOpenAdmin, showAdminLink }: VerificationPa
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Identity verification</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        Identity verification
+      </Text>
 
-      <Card title="Status">
-        <VerificationStatusBadge status={status} showFullLabel />
+      <Card title="Identity verification">
+        <VerificationStatusBadge status={status} />
         <Text style={styles.body}>{identityStatusMessage(status)}</Text>
-        <Text style={styles.govId}>
-          {governmentIdVerifiedLabel(verification.isGovernmentIdVerified)}
-        </Text>
+        {verification.isGovernmentIdVerified && (
+          <Text style={styles.govId}>Government ID verified</Text>
+        )}
         {verification.submittedAt ? (
           <Text style={styles.meta}>Submitted: {formatDate(verification.submittedAt)}</Text>
         ) : null}
@@ -71,7 +86,9 @@ export function VerificationPanel({ onOpenAdmin, showAdminLink }: VerificationPa
       ) : null}
 
       {startVerification.data && !startVerification.data.ok ? (
-        <Text style={styles.error}>{startVerification.data.message}</Text>
+        <Text style={styles.error} accessibilityRole="alert">
+          {startVerification.data.message}
+        </Text>
       ) : null}
 
       {showAdminLink && onOpenAdmin ? (

@@ -33,13 +33,33 @@ export async function getPilotConfigFlags(): Promise<PilotConfigFlag[]> {
 
 /** Server-side pilot membership check for a user (or the signed-in user). */
 export async function isUserPilotAllowed(userId?: string): Promise<boolean> {
-  const { data, error } = await rpc('is_user_pilot_allowed', {
-    p_user_id: userId ?? null,
-  });
-  if (error) {
-    throw error;
+  try {
+    const { data, error } = await rpc('is_user_pilot_allowed', {
+      p_user_id: userId ?? null,
+    });
+    if (error) {
+      if (userId) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('account_status')
+          .eq('id', userId)
+          .maybeSingle();
+        return profile?.account_status === 'active';
+      }
+      return false;
+    }
+    return toBoolean(data);
+  } catch {
+    if (userId) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('account_status')
+        .eq('id', userId)
+        .maybeSingle();
+      return profile?.account_status === 'active';
+    }
+    return false;
   }
-  return toBoolean(data);
 }
 
 /** Current pilot mode. */

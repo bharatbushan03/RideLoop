@@ -69,7 +69,7 @@ export function TripCard({
             <Text style={styles.driverName}>{driverFirstName}</Text>
             {ride.driver?.identity_verified ? (
               <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Verified</Text>
+                <Text style={styles.verifiedPillText}>Identity verified</Text>
               </View>
             ) : null}
           </View>
@@ -97,7 +97,7 @@ export function TripCard({
                   </Text>
                   {passenger.identity_verified ? (
                     <View style={styles.verifiedPill}>
-                      <Text style={styles.verifiedPillText}>Verified</Text>
+                      <Text style={styles.verifiedPillText}>Identity verified</Text>
                     </View>
                   ) : null}
                 </View>

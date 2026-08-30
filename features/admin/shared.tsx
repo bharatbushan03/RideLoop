@@ -29,8 +29,9 @@ export function AdminReasonAction({
   const [reason, setReason] = useState('');
 
   const handlePress = () => {
-    void onSubmit(reason.trim());
-    setReason('');
+    Promise.resolve(onSubmit(reason.trim()))
+      .then(() => setReason(''))
+      .catch(() => {});
   };
 
   return (

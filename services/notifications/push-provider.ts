@@ -79,10 +79,8 @@ export class RNPushNotificationProvider implements PushProvider {
           importance: 4,
           vibrate: true,
         },
-        (created) => {
-          if (!created) {
-            console.warn('Push channel already exists');
-          }
+        () => {
+          // Idempotent on Android: false means the channel already exists.
         },
       );
     }

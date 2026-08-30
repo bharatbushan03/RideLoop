@@ -168,8 +168,15 @@ export function useAdminResolveReport() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ reportId, status }: { reportId: string; status: 'dismissed' | 'actioned' }) =>
-      rpcAdminResolveReport(reportId, status),
+    mutationFn: ({
+      reportId,
+      status,
+      reason,
+    }: {
+      reportId: string;
+      status: 'dismissed' | 'actioned';
+      reason: string;
+    }) => rpcAdminResolveReport(reportId, status, reason),
     onSuccess: () => invalidateAdminData(queryClient),
   });
 }

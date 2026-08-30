@@ -28,16 +28,19 @@ export function MapPreview({ start, end }: MapPreviewProps) {
       : null;
 
   return (
-    <View style={styles.container} accessibilityRole="image">
+    <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.routeLabel}>{formatRideRoute(start.label, end.label)}</Text>
         {mapsService.isMock ? <Badge label="Mock preview" tone="warning" /> : null}
       </View>
 
-      {mapUrl ? (
+      {isError ? (
+        <Text style={styles.error}>Could not estimate route distance.</Text>
+      ) : mapUrl ? (
         <Image
           source={{ uri: mapUrl }}
           style={styles.mapImage}
+          accessibilityRole="image"
           accessibilityLabel={`Route map from ${start.label} to ${end.label}`}
         />
       ) : (
@@ -49,7 +52,7 @@ export function MapPreview({ start, end }: MapPreviewProps) {
           <View style={[styles.mockPin, styles.mockPinEnd]}>
             <Text style={styles.mockPinText}>B</Text>
           </View>
-          <Text style={styles.mockHint}>Static map preview unavailable in mock mode</Text>
+          <Text style={styles.mockHint}>Static map preview unavailable</Text>
         </View>
       )}
 
@@ -67,8 +70,6 @@ export function MapPreview({ start, end }: MapPreviewProps) {
             <Text style={styles.estimateHint}>Driving estimate via OpenStreetMap</Text>
           )}
         </View>
-      ) : isError ? (
-        <Text style={styles.error}>Could not estimate route distance.</Text>
       ) : null}
     </View>
   );
@@ -110,7 +111,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   mockLine: {
-    position: 'absolute',
     width: '60%',
     height: 3,
     backgroundColor: colors.brand.primary,
@@ -118,7 +118,6 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-8deg' }],
   },
   mockPin: {
-    position: 'absolute',
     width: 28,
     height: 28,
     borderRadius: radius.full,

@@ -21,7 +21,7 @@ export function EmptyState({ title, description, actionLabel, onAction }: EmptyS
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
       {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} variant="secondary" style={styles.action} />
+        <Button label={actionLabel} onPress={onAction} variant="primary" fullWidth />
       ) : null}
     </View>
   );
@@ -36,13 +36,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.full,
+    width: 64,
+    height: 64,
+    borderRadius: radius.lg,
     backgroundColor: colors.brand.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   iconGlyph: {
     fontFamily: typography.fontFamily.display,
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    maxWidth: 320,
+    maxWidth: 340,
   },
   action: {
     marginTop: spacing.md,

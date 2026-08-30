@@ -12,8 +12,8 @@ import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type ButtonSize = 'sm' | 'md' | 'lg';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link';
+type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
@@ -21,6 +21,7 @@ export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   size?: ButtonSize;
   loading?: boolean;
   fullWidth?: boolean;
+  asChild?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -32,11 +33,33 @@ export function Button({
   fullWidth = false,
   disabled,
   style,
+  asChild,
   ...rest
 }: ButtonProps) {
   const isDisabled = Boolean(disabled || loading);
 
-  return (
+  return asChild ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      disabled={isDisabled}
+      style={style}
+      {...rest}
+    >
+      {loading ? (
+        <ActivityIndicator
+          size="small"
+          color={
+            variant === 'primary' || variant === 'danger'
+              ? colors.text.inverse
+              : colors.brand.primary
+          }
+        />
+      ) : (
+        <Text style={styles.label}>{label}</Text>
+      )}
+    </Pressable>
+  ) : (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
@@ -74,8 +97,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     borderWidth: 1,
-    borderColor: colors.neutral.transparent,
   },
   primary: {
     backgroundColor: colors.brand.primary,
@@ -93,30 +117,44 @@ const styles = StyleSheet.create({
     backgroundColor: colors.state.error,
     borderColor: colors.state.error,
   },
+  link: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+  },
   size_sm: {
     minHeight: 40,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
   },
   size_md: {
     minHeight: 48,
     paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
   },
   size_lg: {
     minHeight: 56,
     paddingHorizontal: spacing['2xl'],
+    paddingVertical: spacing.sm,
+  },
+  size_xl: {
+    minHeight: 64,
+    paddingHorizontal: spacing['3xl'],
+    paddingVertical: spacing.md,
   },
   fullWidth: {
     width: '100%',
   },
   pressed: {
     opacity: 0.88,
-    transform: [{ scale: 0.985 }],
+    transform: [{ scale: 0.98 }],
   },
   disabled: {
     opacity: 0.5,
   },
   label: {
     fontFamily: typography.fontFamily.sansSemiBold,
+    textTransform: 'uppercase',
+    letterSpacing: typography.letterSpacing.wide,
   },
   label_primary: {
     color: colors.text.inverse,
@@ -130,13 +168,19 @@ const styles = StyleSheet.create({
   label_danger: {
     color: colors.text.inverse,
   },
+  label_link: {
+    color: colors.brand.primary,
+  },
   labelSize_sm: {
-    fontSize: typography.size.sm,
+    fontSize: typography.size.xs,
   },
   labelSize_md: {
-    fontSize: typography.size.md,
+    fontSize: typography.size.sm,
   },
   labelSize_lg: {
+    fontSize: typography.size.md,
+  },
+  labelSize_xl: {
     fontSize: typography.size.lg,
   },
 });

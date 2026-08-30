@@ -182,6 +182,9 @@ export async function fetchAdminDriverVerifications(): Promise<AdminDriverVerifi
     status: row.status as VerificationStatus,
     isDevMock: Boolean(row.is_dev_mock),
     notes: (row.notes as string | null) ?? null,
+    documentUrl: (row.document_url as string | null) ?? null,
+    documentUrlBack: (row.document_url_back as string | null) ?? null,
+    metadata: (row.metadata as Record<string, unknown> | null) ?? undefined,
     verifiedAt: (row.verified_at as string | null) ?? null,
     expiresAt: (row.expires_at as string | null) ?? null,
   }));
@@ -275,11 +278,13 @@ export async function rpcAdminResolveRatingReport(
 export async function rpcAdminResolveReport(
   reportId: string,
   status: 'dismissed' | 'actioned',
+  reason: string,
 ): Promise<void> {
   const { error } = (
     (await supabase.rpc('admin_resolve_report', {
       p_report_id: reportId,
       p_status: status,
+      p_reason: reason,
     })) as any
   ).error;
   if (error) {

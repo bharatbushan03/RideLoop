@@ -13,7 +13,9 @@ const ROOT = path.resolve(__dirname, '..');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
-const expoPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules/expo/package.json'), 'utf8'));
+const expoPkg = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'node_modules/expo/package.json'), 'utf8'),
+);
 
 const sdkMajor = Number(expoPkg.version.split('.')[0]);
 const playStoreMaxSdk = 56;

@@ -7,6 +7,7 @@ import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { AdminAuditLogSection } from '@/features/admin/sections/AdminAuditLogSection';
+import { AdminAnalyticsSection } from '@/features/admin/sections/AdminAnalyticsSection';
 import { AdminInvitationsSection } from '@/features/admin/sections/AdminInvitationsSection';
 import { AdminMetricsSection } from '@/features/admin/sections/AdminMetricsSection';
 import { AdminRatingReviewsSection } from '@/features/admin/sections/AdminRatingReviewsSection';
@@ -24,7 +25,12 @@ type AdminDashboardPanelProps = {
 };
 
 /** Sections only admins may see/act on (backend enforces regardless). */
-const ADMIN_ONLY_SECTIONS: AdminSection[] = ['verifications', 'invitations', 'metrics'];
+const ADMIN_ONLY_SECTIONS: AdminSection[] = [
+  'verifications',
+  'invitations',
+  'metrics',
+  'analytics',
+];
 
 export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
   const isAdmin = role === 'admin';
@@ -60,6 +66,7 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       {section === 'users' ? <AdminUsersSection isAdmin={isAdmin} /> : null}
       {section === 'invitations' && isAdmin ? <AdminInvitationsSection /> : null}
       {section === 'metrics' && isAdmin ? <AdminMetricsSection /> : null}
+      {section === 'analytics' && isAdmin ? <AdminAnalyticsSection /> : null}
       {section === 'verifications' && isAdmin ? <AdminVerificationsSection /> : null}
       {section === 'rides' ? <AdminRidesSection isAdmin={isAdmin} /> : null}
       {section === 'rideRequests' ? <AdminRideRequestsSection /> : null}

@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MapPreview } from '@/components/location';
@@ -11,6 +11,7 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useCreateRide } from '@/hooks/use-rides';
+import { trackEvent } from '@/services/analytics';
 import type { RootStackParamList } from '@/src/navigation';
 import type { RideDraftParams } from '@/types/rides';
 import type { SelectedLocation } from '@/types/location';
@@ -40,6 +41,10 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
     params.endLat,
     params.endLng,
   );
+
+  useEffect(() => {
+    trackEvent('ride_viewed', { context: 'preview' });
+  }, []);
 
   const handlePublish = async () => {
     setError(null);

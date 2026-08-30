@@ -40,7 +40,10 @@ export function ShareTripSection({ context }: ShareTripSectionProps) {
   };
 
   return (
-    <Card title="Share trip" subtitle="Let someone you trust follow along.">
+    <Card
+      title="Share trip"
+      subtitle="Let someone you trust follow along — shares route, departure, and status only."
+    >
       <Button
         label={context ? 'Share this trip' : 'Open from an active trip to share it'}
         variant="secondary"

@@ -1,8 +1,7 @@
-import type { RouteEstimate, SelectedLocation } from '@/types/location';
+import type { SelectedLocation } from '@/types/location';
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
-/** Great-circle distance between two validated points (approximate fallback). */
 export function haversineDistanceMeters(
   start: Pick<SelectedLocation, 'latitude' | 'longitude'>,
   end: Pick<SelectedLocation, 'latitude' | 'longitude'>,

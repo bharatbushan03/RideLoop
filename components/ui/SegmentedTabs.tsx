@@ -39,18 +39,18 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.surface.border,
-    borderRadius: radius.md,
-    padding: 3,
-    gap: 3,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
+    gap: spacing.sm,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
   },
   tabSelected: {
-    backgroundColor: colors.surface.backgroundElevated,
+    backgroundColor: colors.brand.primary,
   },
   label: {
     fontFamily: typography.fontFamily.sansSemiBold,
@@ -58,6 +58,6 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   labelSelected: {
-    color: colors.brand.primary,
+    color: colors.text.inverse,
   },
 });

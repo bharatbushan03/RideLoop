@@ -13,8 +13,10 @@ export function useLocationAutocomplete() {
   const [isResolving, setIsResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sessionTokenRef = useRef(createPlacesSessionToken());
+  const latestQueryRef = useRef('');
 
   const search = useCallback(async (nextQuery: string) => {
+    latestQueryRef.current = nextQuery;
     setQuery(nextQuery);
     setError(null);
 
@@ -32,12 +34,16 @@ export function useLocationAutocomplete() {
     setIsSearching(true);
     try {
       const results = await mapsService.autocomplete(nextQuery, sessionTokenRef.current);
+      if (latestQueryRef.current !== nextQuery) return;
       setPredictions(results);
     } catch (err) {
+      if (latestQueryRef.current !== nextQuery) return;
       setPredictions([]);
       setError(mapsErrorMessage(err));
     } finally {
-      setIsSearching(false);
+      if (latestQueryRef.current === nextQuery) {
+        setIsSearching(false);
+      }
     }
   }, []);
 

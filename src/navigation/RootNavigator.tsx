@@ -32,6 +32,7 @@ import RequestSeatScreen from '@/app/rides/request';
 import RateRideScreen from '@/app/rides/rate';
 import SafetyCenterScreen from '@/app/safety';
 import DriverVerificationScreen from '@/app/driver-verification';
+import DriverDocumentsScreen from '@/app/driver-documents';
 import AdminDashboardScreen from '@/app/admin';
 import PilotAccessScreen from '@/app/pilot-access';
 
@@ -46,6 +47,7 @@ export type RootStackParamList = {
   RateRide: RateRideParams;
   SafetyCenter: SafetyCenterParams;
   DriverVerification: undefined;
+  DriverDocuments: undefined;
   AdminDashboard: undefined;
 };
 
@@ -175,6 +177,19 @@ export function RootNavigator() {
           options={{
             headerShown: true,
             title: 'Driver verification',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
+        <Stack.Screen
+          name="DriverDocuments"
+          component={DriverDocumentsScreen}
+          options={{
+            headerShown: true,
+            title: 'Driver documents',
             headerBackTitle: 'Back',
             headerTintColor: colors.brand.primary,
             headerTitleStyle: {

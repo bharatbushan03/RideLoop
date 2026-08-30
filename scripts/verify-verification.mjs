@@ -42,14 +42,24 @@ async function main() {
   const rider = await signIn(RIDER_EMAIL);
   const driver = await signIn(DRIVER_EMAIL);
 
-  const { data: riderStatus, error: riderStatusError } = await rider.rpc('get_own_verification_status');
+  const { data: riderStatus, error: riderStatusError } = await rider.rpc(
+    'get_own_verification_status',
+  );
   assert(!riderStatusError, `get_own_verification_status failed: ${riderStatusError?.message}`);
   const riderRow = Array.isArray(riderStatus) ? riderStatus[0] : null;
-  assert(riderRow?.status === 'pending', `Expected rider pending, got ${riderRow?.status ?? 'none'}`);
-  assert(riderRow?.is_government_id_verified === false, 'Pending must not be government-ID verified');
+  assert(
+    riderRow?.status === 'pending',
+    `Expected rider pending, got ${riderRow?.status ?? 'none'}`,
+  );
+  assert(
+    riderRow?.is_government_id_verified === false,
+    'Pending must not be government-ID verified',
+  );
   console.log('✓ Rider has pending verification (not gov-ID verified)');
 
-  const { data: pending, error: pendingError } = await driver.rpc('admin_list_pending_verifications');
+  const { data: pending, error: pendingError } = await driver.rpc(
+    'admin_list_pending_verifications',
+  );
   assert(!pendingError, `admin_list_pending_verifications failed: ${pendingError?.message}`);
   assert((pending ?? []).length >= 1, 'Admin should see at least one pending verification');
   const target = pending.find((row) => row.email === RIDER_EMAIL) ?? pending[0];
@@ -72,11 +82,16 @@ async function main() {
   assert(reviewed?.status === 'verified', 'Review should return verified row');
   console.log('✓ Admin approved verification');
 
-  const { data: riderAfter, error: riderAfterError } = await rider.rpc('get_own_verification_status');
+  const { data: riderAfter, error: riderAfterError } = await rider.rpc(
+    'get_own_verification_status',
+  );
   assert(!riderAfterError, riderAfterError?.message);
   const afterRow = Array.isArray(riderAfter) ? riderAfter[0] : null;
   assert(afterRow?.status === 'verified', `Expected verified, got ${afterRow?.status}`);
-  assert(afterRow?.is_government_id_verified === true, 'Verified row should set is_government_id_verified');
+  assert(
+    afterRow?.is_government_id_verified === true,
+    'Verified row should set is_government_id_verified',
+  );
   console.log('✓ Rider status is verified after admin review');
 
   const { data: pubRow, error: pubError } = await rider

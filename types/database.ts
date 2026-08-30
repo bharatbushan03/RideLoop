@@ -103,57 +103,87 @@ export type Database = {
         ];
       };
       rides: {
-        Row: {
-          id: string;
-          driver_id: string;
-          start_lat: number;
-          start_lng: number;
-          start_label: string;
-          end_lat: number;
-          end_lng: number;
-          end_label: string;
-          departure_time: string;
-          seats_available: number;
-          price_per_km: number | null;
-          is_free: boolean;
-          status: RideStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          driver_id: string;
-          start_lat: number;
-          start_lng: number;
-          start_label: string;
-          end_lat: number;
-          end_lng: number;
-          end_label: string;
-          departure_time: string;
-          seats_available: number;
-          price_per_km?: number | null;
-          is_free?: boolean;
-          status?: RideStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          driver_id?: string;
-          start_lat?: number;
-          start_lng?: number;
-          start_label?: string;
-          end_lat?: number;
-          end_lng?: number;
-          end_label?: string;
-          departure_time?: string;
-          seats_available?: number;
-          price_per_km?: number | null;
-          is_free?: boolean;
-          status?: RideStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
+Row: {
+           id: string;
+           driver_id: string;
+           start_lat: number;
+           start_lng: number;
+           start_label: string;
+           end_lat: number;
+           end_lng: number;
+           end_label: string;
+           departure_time: string;
+           seats_available: number;
+           price_per_km: number | null;
+           is_free: boolean;
+           status: RideStatus;
+           created_at: string;
+           updated_at: string;
+           cost_per_km: number | null;
+           estimated_revenue: number | null;
+           vehicle_make: string | null;
+           vehicle_model: string | null;
+           vehicle_plate: string | null;
+           avg_distance_km: number | null;
+           efficiency_score: number | null;
+           distance_routing_method: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+           duration_seconds: number | null;
+           rating_multiplier: number | null;
+         };
+         Insert: {
+           id?: string;
+           driver_id: string;
+           start_lat: number;
+           start_lng: number;
+           start_label: string;
+           end_lat: number;
+           end_lng: number;
+           end_label: string;
+           departure_time: string;
+           seats_available: number;
+           price_per_km?: number | null;
+           is_free?: boolean;
+           status?: RideStatus;
+           created_at?: string;
+           updated_at?: string;
+           cost_per_km?: number | null;
+           estimated_revenue?: number | null;
+           vehicle_make?: string | null;
+           vehicle_model?: string | null;
+           vehicle_plate?: string | null;
+           avg_distance_km?: number | null;
+           efficiency_score?: number | null;
+           distance_routing_method?: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+           duration_seconds?: number | null;
+           rating_multiplier?: number | null;
+         };
+         Update: {
+           id?: string;
+           driver_id?: string;
+           start_lat?: number;
+           start_lng?: number;
+           start_label?: string;
+           end_lat?: number;
+           end_lng?: number;
+           end_label?: string;
+           departure_time?: string;
+           seats_available?: number;
+           price_per_km?: number | null;
+           is_free?: boolean;
+           status?: RideStatus;
+           created_at?: string;
+           updated_at?: string;
+           cost_per_km?: number | null;
+           estimated_revenue?: number | null;
+           vehicle_make?: string | null;
+           vehicle_model?: string | null;
+           vehicle_plate?: string | null;
+           avg_distance_km?: number | null;
+           efficiency_score?: number | null;
+           distance_routing_method?: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+           duration_seconds?: number | null;
+           rating_multiplier?: number | null;
+         };
         Relationships: [
           {
             foreignKeyName: 'rides_driver_id_fkey';
@@ -918,6 +948,38 @@ export type Database = {
           },
         ];
       };
+      analytics_events: {
+        Row: {
+          id: number;
+          event_name: string;
+          user_id: string | null;
+          properties: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          event_name: string;
+          user_id?: string | null;
+          properties?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          event_name?: string;
+          user_id?: string | null;
+          properties?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'analytics_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       public_profiles: {
@@ -1328,6 +1390,13 @@ export type Database = {
           verified_at: string | null;
           expires_at: string | null;
         }[];
+      };
+      admin_pilot_analytics: {
+        Args: {
+          p_from?: string | null;
+          p_to?: string | null;
+        };
+        Returns: Json;
       };
       admin_set_user_role: {
         Args: { p_user_id: string; p_role: AppRole };

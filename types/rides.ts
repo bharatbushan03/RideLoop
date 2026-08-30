@@ -6,7 +6,54 @@ import type {
   RideStatus,
 } from '@/types/database';
 
+export interface RideCostInfo {
+  distanceMeters: number;
+  distanceKm: number;
+  distanceLabel: string;
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
+  baseCostPerKm: number;
+  averageDriverCostPerKm: number;
+  estimatedDriverRevenue: number;
+  efficiencyScore: number;
+  durationSeconds: number | null;
+}
+
 export type RideSortOption = 'departure' | 'route' | 'price' | 'rating';
+
+export interface RideCostInfo {
+  distanceMeters: number;
+  distanceKm: number;
+  distanceLabel: string;
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
+  baseCostPerKm: number;
+  averageDriverCostPerKm: number;
+  estimatedDriverRevenue: number;
+  efficiencyScore: number;
+  durationSeconds: number | null;
+}
+
+export interface RideCostResult extends RideCostInfo {}
+
+export interface CarCostProfile {
+  baseCost: number;
+  avgRating: number | null;
+}
+
+export interface VehicleCostProfile {
+  vehicle_make: string | null;
+  vehicle_model: string | null;
+  vehicle_plate: string | null;
+  rating_avg: number | null;
+  price_per_km: number | null;
+}
+
+export interface SimulatedVehicleData {
+  [make: string]: { baseCost: number; avgRating: number | null };
+}
 
 export type RideSearchFilters = {
   /** ISO datetime — earliest acceptable departure (inclusive) */

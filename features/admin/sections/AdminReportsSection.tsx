@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -11,11 +13,24 @@ import { AdminReasonAction, errorText, rowBadge } from '@/features/admin/shared'
 import type { AdminReport } from '@/types/admin';
 
 export function AdminReportsSection() {
-  const { data: reports, isLoading } = useAdminReports();
+  const { data: reports, isLoading, isError, error, refetch } = useAdminReports();
   const resolve = useAdminResolveReport();
 
   if (isLoading) {
     return <LoadingState message="Loading reports…" />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={
+          error instanceof Error
+            ? error.message
+            : 'Could not load reports. Check your connection and try again.'
+        }
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   if (!reports?.length) {
@@ -29,8 +44,9 @@ export function AdminReportsSection() {
           key={report.reportId}
           report={report}
           resolveLoading={resolve.isPending}
-          error={resolve.isError ? errorText(resolve.error) : null}
-          onResolve={(status) => void resolve.mutateAsync({ reportId: report.reportId, status })}
+          onResolve={(status, reason) =>
+            resolve.mutateAsync({ reportId: report.reportId, status, reason })
+          }
         />
       ))}
     </View>
@@ -40,11 +56,41 @@ export function AdminReportsSection() {
 type AdminReportCardProps = {
   report: AdminReport;
   resolveLoading: boolean;
-  error: string | null;
-  onResolve: (status: 'dismissed' | 'actioned') => void;
+  onResolve: (status: 'dismissed' | 'actioned', reason: string) => Promise<unknown>;
 };
 
-function AdminReportCard({ report, resolveLoading, error, onResolve }: AdminReportCardProps) {
+function AdminReportCard({ report, resolveLoading, onResolve }: AdminReportCardProps) {
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const run = (status: 'dismissed' | 'actioned') => (reason: string) => {
+    setActionError(null);
+    const confirm =
+      status === 'actioned'
+        ? {
+            title: 'Take action on this report?',
+            message: 'Action taken is recorded in the audit log.',
+            confirm: 'Take action',
+            style: 'destructive' as const,
+          }
+        : {
+            title: 'Dismiss this report?',
+            message: 'The report will be closed as dismissed.',
+            confirm: 'Dismiss',
+            style: 'default' as const,
+          };
+
+    Alert.alert(confirm.title, confirm.message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: confirm.confirm,
+        style: confirm.style,
+        onPress: () => {
+          onResolve(status, reason).catch((err: unknown) => setActionError(errorText(err)));
+        },
+      },
+    ]);
+  };
+
   return (
     <Card
       title={`${report.reporterName ?? 'Reporter'} → ${report.reportedUserName ?? 'Reported user'}`}
@@ -77,19 +123,19 @@ function AdminReportCard({ report, resolveLoading, error, onResolve }: AdminRepo
             variant="secondary"
             reasonPlaceholder="Reason (optional)"
             loading={resolveLoading}
-            onSubmit={() => onResolve('dismissed')}
+            onSubmit={run('dismissed')}
           />
           <AdminReasonAction
             label="Take action"
             variant="danger"
             reasonPlaceholder="Action taken (optional)"
             loading={resolveLoading}
-            onSubmit={() => onResolve('actioned')}
+            onSubmit={run('actioned')}
           />
         </View>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
     </Card>
   );
 }

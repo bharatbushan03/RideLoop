@@ -3,16 +3,11 @@ import type { VerificationStatus } from '@/types/verification';
 
 type VerificationStatusBadgeProps = {
   status: VerificationStatus;
-  /** When true, label explicitly states government-ID verification (only when status is verified). */
-  showFullLabel?: boolean;
 };
 
-export function VerificationStatusBadge({
-  status,
-  showFullLabel = false,
-}: VerificationStatusBadgeProps) {
+export function VerificationStatusBadge({ status }: VerificationStatusBadgeProps) {
   const tone = statusTone(status);
-  const label = showFullLabel ? fullLabel(status) : shortLabel(status);
+  const label = labelFor(status);
 
   return <Badge label={label} tone={tone} />;
 }
@@ -20,7 +15,7 @@ export function VerificationStatusBadge({
 export function identityStatusMessage(status: VerificationStatus): string {
   switch (status) {
     case 'verified':
-      return 'Your identity has been verified.';
+      return 'Your identity has been verified through manual pilot review.';
     case 'pending':
       return 'Identity verification is in progress.';
     case 'rejected':
@@ -32,14 +27,18 @@ export function identityStatusMessage(status: VerificationStatus): string {
   }
 }
 
-/** Never claim government-ID verification unless backend status is verified. */
-export function governmentIdVerifiedLabel(isVerified: boolean): string {
+/**
+ * Honest review label. RideLoop does not perform automated government-ID
+ * checks in this build — verification is a manual pilot review, so we never
+ * claim "government ID verified" even when the backend status is verified.
+ */
+export function identityReviewLabel(isVerified: boolean): string {
   return isVerified
-    ? 'Government ID verification confirmed by RideLoop.'
-    : 'Not government-ID verified.';
+    ? 'Verified through manual pilot review — not a government ID check.'
+    : 'Not verified yet.';
 }
 
-function shortLabel(status: VerificationStatus): string {
+function labelFor(status: VerificationStatus): string {
   switch (status) {
     case 'verified':
       return 'Identity verified';
@@ -54,22 +53,9 @@ function shortLabel(status: VerificationStatus): string {
   }
 }
 
-function fullLabel(status: VerificationStatus): string {
-  switch (status) {
-    case 'verified':
-      return 'Government ID verified';
-    case 'pending':
-      return 'Verification pending';
-    case 'rejected':
-      return 'Verification rejected';
-    case 'expired':
-      return 'Verification expired';
-    default:
-      return 'Not verified';
-  }
-}
-
-function statusTone(status: VerificationStatus): 'neutral' | 'accent' | 'success' | 'warning' {
+function statusTone(
+  status: VerificationStatus,
+): 'neutral' | 'accent' | 'success' | 'warning' | 'error' {
   switch (status) {
     case 'verified':
       return 'success';
@@ -77,7 +63,7 @@ function statusTone(status: VerificationStatus): 'neutral' | 'accent' | 'success
       return 'warning';
     case 'rejected':
     case 'expired':
-      return 'accent';
+      return 'error';
     default:
       return 'neutral';
   }

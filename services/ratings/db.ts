@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { trackEvent } from '@/services/analytics';
 import type { Rating, RatingReport } from '@/types/database';
 import type { PublicRatingSummary } from '@/types/ratings';
 import { normalizeRatingComment } from '@/utils/ratings';
@@ -23,6 +24,7 @@ export async function submitRating(
   if (error) {
     throw error;
   }
+  trackEvent('rating_submitted', { score });
   return data as Rating;
 }
 

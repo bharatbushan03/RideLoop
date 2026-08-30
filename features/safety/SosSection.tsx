@@ -57,7 +57,10 @@ export function SosSection({ rideId }: SosSectionProps) {
   };
 
   return (
-    <Card title="SOS" subtitle="For when you feel unsafe. No emergency service is dialed.">
+    <Card
+      title="SOS"
+      subtitle="For when you feel unsafe. No emergency service is dialed. Records a private safety log."
+    >
       <Button
         label="Activate SOS"
         variant="danger"

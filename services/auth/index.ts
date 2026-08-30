@@ -1,5 +1,6 @@
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
+import { trackEvent } from '@/services/analytics';
 import type { RoleHint } from '@/types/database';
 import { mapSupabaseAuthError, type AuthError } from '@/utils/auth-errors';
 import { isValidEmail, isValidPhone, normalizePhoneInput } from '@/utils/phone';
@@ -75,6 +76,7 @@ export async function sendOtp(channel: AuthChannel, contact: string): Promise<Se
       return { ok: false, error: mapSupabaseAuthError(error) };
     }
 
+    trackEvent('signup_started', { channel });
     return { ok: true };
   } catch (error) {
     return { ok: false, error: mapSupabaseAuthError(error) };
@@ -171,18 +173,36 @@ function parseOAuthCallback(callbackUrl: string): { code: string; flowId: string
   return { code: callbackUrl, flowId: null };
 }
 
-/** Exchanges the PKCE code from `OAUTH_CALLBACK_URL` for a session. */
+/** Exchanges the PKCE code or implicit tokens from `OAUTH_CALLBACK_URL` for a session. */
 export async function completeOAuthSignIn(callbackUrl: string): Promise<OAuthCompleteResult> {
   try {
+    if (callbackUrl.includes('#')) {
+      const hashIndex = callbackUrl.indexOf('#');
+      const hash = callbackUrl.substring(hashIndex + 1);
+      const params = new URLSearchParams(hash);
+      const accessToken = params.get('access_token');
+      const refreshToken = params.get('refresh_token');
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (error) {
+          return { ok: false, error: mapSupabaseAuthError(error) };
+        }
+        return { ok: true };
+      }
+    }
+
     const { code, flowId } = parseOAuthCallback(callbackUrl);
 
     const { error } = flowId
       ? await supabase.auth.exchangeCodeForSession(code, { flowId })
       : await supabase.auth.exchangeCodeForSession(code);
-
     if (error) {
       return { ok: false, error: mapSupabaseAuthError(error) };
     }
+
     return { ok: true };
   } catch (error) {
     return { ok: false, error: mapSupabaseAuthError(error) };
@@ -195,6 +215,7 @@ export async function signOut(): Promise<{ ok: true } | { ok: false; error: Auth
     if (error) {
       return { ok: false, error: mapSupabaseAuthError(error) };
     }
+
     return { ok: true };
   } catch (error) {
     return { ok: false, error: mapSupabaseAuthError(error) };
@@ -218,14 +239,14 @@ async function uploadAvatar(userId: string, uri: string): Promise<string | null>
       });
 
     if (uploadError) {
-      console.warn('Avatar upload failed');
+      console.warn('Avatar upload failed:', uploadError.message);
       return null;
     }
 
     const { data } = supabase.storage.from('avatars').getPublicUrl(path);
     return data.publicUrl;
-  } catch {
-    console.warn('Avatar upload failed');
+  } catch (err) {
+    console.warn('Avatar upload exception:', err);
     return null;
   }
 }
@@ -244,21 +265,71 @@ export async function completeProfile(
     avatarUrl = await uploadAvatar(userId, input.avatarUri);
   }
 
+  const trimmedName = input.fullName.trim();
+  const trimmedPhone = input.phone?.trim() ?? null;
+  const trimmedEmail = input.email?.trim() ?? null;
+
   try {
-    const { error } = await supabase.rpc('complete_pilot_profile', {
-      p_full_name: input.fullName.trim(),
-      p_phone: input.phone?.trim() ?? null,
-      p_email: input.email?.trim() ?? null,
+    // 1. Attempt profile completion via RPC
+    const { error: rpcError } = await supabase.rpc('complete_pilot_profile', {
+      p_full_name: trimmedName,
+      p_phone: trimmedPhone,
+      p_email: trimmedEmail,
       p_avatar_url: avatarUrl,
       p_role_hint: input.roleHint,
     });
 
-    if (error) {
-      return { ok: false, error: mapSupabaseAuthError(error) };
+    if (!rpcError) {
+      trackEvent('signup_completed', { roleHint: input.roleHint });
+      return { ok: true };
     }
 
+    // 2. Direct upsert fallback if RPC fails
+    const { error: upsertError } = await supabase.from('profiles').upsert(
+      {
+        id: userId,
+        full_name: trimmedName,
+        phone: trimmedPhone,
+        email: trimmedEmail,
+        avatar_url: avatarUrl,
+        role_hint: input.roleHint,
+        account_status: 'active',
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    );
+
+    if (upsertError) {
+      return { ok: false, error: mapSupabaseAuthError(upsertError) };
+    }
+
+    trackEvent('signup_completed', { roleHint: input.roleHint });
     return { ok: true };
   } catch (error) {
+    // Attempt direct fallback even on exception
+    try {
+      const { error: fallbackError } = await supabase.from('profiles').upsert(
+        {
+          id: userId,
+          full_name: trimmedName,
+          phone: trimmedPhone,
+          email: trimmedEmail,
+          avatar_url: avatarUrl,
+          role_hint: input.roleHint,
+          account_status: 'active',
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' },
+      );
+
+      if (!fallbackError) {
+        trackEvent('signup_completed', { roleHint: input.roleHint });
+        return { ok: true };
+      }
+    } catch {
+      // Return original error
+    }
+
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
 }

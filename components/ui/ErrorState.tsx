@@ -26,7 +26,7 @@ export function ErrorState({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {onRetry ? (
-        <Button label={actionLabel} onPress={onRetry} variant="secondary" style={styles.action} />
+        <Button label={actionLabel} onPress={onRetry} variant="primary" fullWidth />
       ) : null}
     </View>
   );
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    maxWidth: 320,
+    maxWidth: 340,
   },
   action: {
     marginTop: spacing.md,

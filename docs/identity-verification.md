@@ -4,27 +4,27 @@ RideLoop separates **authentication** (contact OTP) from **identity verification
 
 ## Status model
 
-| Status | Meaning |
-|---|---|
-| `unverified` | No verification submitted |
-| `pending` | Submitted; awaiting provider or pilot admin review |
-| `verified` | Backend confirmed — only then may UI say identity is verified |
-| `rejected` | Review failed |
-| `expired` | Previous verification lapsed; user may submit again |
+| Status       | Meaning                                                       |
+| ------------ | ------------------------------------------------------------- |
+| `unverified` | No verification submitted                                     |
+| `pending`    | Submitted; awaiting provider or pilot admin review            |
+| `verified`   | Backend confirmed — only then may UI say identity is verified |
+| `rejected`   | Review failed                                                 |
+| `expired`    | Previous verification lapsed; user may submit again           |
 
 ## What is production-ready
 
-| Component | Status |
-|---|---|
-| Database schema (`identity_verifications`, RLS, RPCs) | Production-ready structure |
-| `profiles.verification_status` sync trigger | Production-ready |
-| Client cannot self-update `verification_status` | Enforced (trigger + RLS) |
-| `public_profiles.identity_verified` boolean | Production-ready (no KYC metadata leaked) |
-| `IdentityVerificationProvider` interface | Production-ready abstraction |
-| Manual pilot provider + admin review RPCs | **Pilot only** — not real KYC |
-| HyperVerge / Onfido / regional providers | **Not implemented** — placeholders only |
-| Document storage | **Not implemented** — by design |
-| Webhook edge function for provider callbacks | **Not implemented** — RPC exists for service role |
+| Component                                             | Status                                            |
+| ----------------------------------------------------- | ------------------------------------------------- |
+| Database schema (`identity_verifications`, RLS, RPCs) | Production-ready structure                        |
+| `profiles.verification_status` sync trigger           | Production-ready                                  |
+| Client cannot self-update `verification_status`       | Enforced (trigger + RLS)                          |
+| `public_profiles.identity_verified` boolean           | Production-ready (no KYC metadata leaked)         |
+| `IdentityVerificationProvider` interface              | Production-ready abstraction                      |
+| Manual pilot provider + admin review RPCs             | **Pilot only** — not real KYC                     |
+| HyperVerge / Onfido / regional providers              | **Not implemented** — placeholders only           |
+| Document storage                                      | **Not implemented** — by design                   |
+| Webhook edge function for provider callbacks          | **Not implemented** — RPC exists for service role |
 
 ## Provider abstraction
 
@@ -32,7 +32,9 @@ RideLoop separates **authentication** (contact OTP) from **identity verification
 interface IdentityVerificationProvider {
   startVerification(): Promise<StartVerificationResult>;
   getVerificationStatus(sessionId: string): Promise<IdentityVerificationState | null>;
-  handleVerificationCallback(payload: VerificationCallbackPayload): Promise<IdentityVerificationState | null>;
+  handleVerificationCallback(
+    payload: VerificationCallbackPayload,
+  ): Promise<IdentityVerificationState | null>;
 }
 ```
 

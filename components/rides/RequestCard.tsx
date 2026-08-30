@@ -31,7 +31,7 @@ export function RequestCard({ request, responding, onAccept, onReject }: Request
             <Text style={styles.riderName}>{riderFirstName}</Text>
             {request.rider?.identity_verified ? (
               <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Verified</Text>
+                <Text style={styles.verifiedPillText}>Identity verified</Text>
               </View>
             ) : null}
           </View>

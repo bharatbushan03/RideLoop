@@ -23,11 +23,13 @@ export type AdminSection =
   | 'auditLog'
   | 'pilot'
   | 'invitations'
-  | 'metrics';
+  | 'metrics'
+  | 'analytics';
 
 export const ADMIN_SECTIONS: { key: AdminSection; label: string }[] = [
   { key: 'users', label: 'Users' },
   { key: 'invitations', label: 'Invitations' },
+  { key: 'analytics', label: 'Analytics' },
   { key: 'metrics', label: 'Metrics' },
   { key: 'pilot', label: 'Pilot' },
   { key: 'verifications', label: 'Verifications' },
@@ -135,10 +137,13 @@ export type AdminDriverVerificationItem = {
   userId: string;
   fullName: string | null;
   email: string | null;
-  verificationType: DriverVerificationType;
-  status: VerificationStatus;
+  verificationType: DriverVerificationType; // 'driving_license' | 'vehicle' | 'insurance' | 'background_check'
+  status: VerificationStatus; // 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired'
   isDevMock: boolean;
   notes: string | null;
+  documentUrl: string | null;
+  documentUrlBack?: string | null;
+  metadata?: Record<string, unknown>;
   verifiedAt: string | null;
   expiresAt: string | null;
 };
