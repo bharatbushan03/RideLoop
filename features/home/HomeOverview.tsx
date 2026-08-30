@@ -2,7 +2,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { RideCard } from '@/components/rides/RideCard';
 import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -10,12 +9,12 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
+
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useUpcomingRide } from '@/hooks/use-rides';
-import { useVerificationStatus } from '@/hooks/use-verification';
 import { useAuth } from '@/lib/auth-provider';
 import { env } from '@/lib/env';
 import type { TabParamList } from '@/src/navigation';
@@ -27,22 +26,23 @@ type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
 
 export function HomeOverview() {
   const navigation = useNavigation<HomeNavigationProp>();
-  const { profile, session } = useAuth();
-  const { data: verification } = useVerificationStatus();
+  const { profile } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
 
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
-  const identityStatus = verification?.status ?? profile?.verification_status ?? 'unverified';
-  const isGovVerified = verification?.isGovernmentIdVerified ?? false;
+  const identityStatus = profile?.verification_status ?? 'unverified';
   const ratingLabel =
     profile && profile.rating_count > 0
       ? `${profile.rating_avg.toFixed(1)} · ${profile.rating_count} rating${profile.rating_count === 1 ? '' : 's'}`
       : 'No ratings yet';
 
+  const roleHint = profile?.role_hint;
+  const professionLabel = roleHint ? roleHintLabel(roleHint) : null;
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.pilot}>{formatPilotLabel(env.pilotName)}</Text>
+        <Text style={styles.pilotLabel}>{formatPilotLabel(env.pilotName)}</Text>
         <Text style={styles.greeting} accessibilityRole="header">
           Hi, {firstName}
         </Text>
@@ -53,25 +53,19 @@ export function HomeOverview() {
         </Text>
       </View>
 
-      <VerificationBanner
-        contactVerified={Boolean(session)}
-        identityStatus={identityStatus}
-        isGovernmentIdVerified={isGovVerified}
-      />
-
-      <View style={styles.quickActions} accessibilityRole="toolbar">
+      <View style={styles.actionBar}>
         <Button
           label="Find a Ride"
           fullWidth
           onPress={() => navigation.navigate(routes.findRide)}
-          style={styles.quickAction}
+          style={styles.actionButton}
         />
         <Button
           label="Offer a Ride"
           variant="secondary"
           fullWidth
           onPress={() => navigation.navigate(routes.offerRide)}
-          style={styles.quickAction}
+          style={styles.actionButtonSecondary}
         />
       </View>
 
@@ -84,7 +78,7 @@ export function HomeOverview() {
             onRetry={() => void refetch()}
           />
         ) : upcoming ? (
-          <View style={styles.upcoming}>
+          <View style={styles.upcomingContent}>
             <Text style={styles.upcomingRole}>
               {upcoming.role === 'driver' ? 'You are driving' : 'You are riding'}
               {upcoming.role === 'rider' ? ` · Request ${upcoming.requestStatus}` : ''}
@@ -110,14 +104,20 @@ export function HomeOverview() {
         )}
       </Card>
 
-      <Card title="Your account">
-        <Text style={styles.accountRow}>Rating: {ratingLabel}</Text>
-        {profile?.pilot_cohort ? (
-          <Text style={styles.accountRow}>Pilot cohort: {profile.pilot_cohort}</Text>
-        ) : null}
-        <View style={styles.accountBadge}>
+      <Card title="Your account" subtitle={`Rating & verification`}>
+        <View style={styles.accountHeader}>
+          <Text style={styles.accountLabel}>Rating: {ratingLabel}</Text>
+          {profile?.pilot_cohort ? (
+            <Text style={styles.accountSubLabel}>Pilot cohort: {profile.pilot_cohort}</Text>
+          ) : null}
+          {professionLabel && (
+            <Text style={styles.accountSubLabel}>Profession: {professionLabel}</Text>
+          )}
+        </View>
+
+        <View style={styles.verificationSection}>
           <VerificationStatusBadge status={identityStatus} />
-          <Text style={styles.accountHint}>
+          <Text style={styles.verificationHint}>
             {identityStatus === 'verified'
               ? 'Identity verified on backend'
               : 'Complete identity verification in Profile'}
@@ -131,11 +131,14 @@ export function HomeOverview() {
 const styles = StyleSheet.create({
   container: {
     gap: spacing.xl,
+    padding: spacing.xl,
+    backgroundColor: colors.surface.background,
   },
   header: {
     gap: spacing.xs,
+    alignItems: 'center',
   },
-  pilot: {
+  pilotLabel: {
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.xs,
     color: colors.brand.primary,
@@ -153,13 +156,23 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
   },
-  quickActions: {
+  actionBar: {
     gap: spacing.sm,
+    marginBottom: spacing.md,
   },
-  quickAction: {
-    minHeight: 52,
+  actionButton: {
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  upcoming: {
+  actionButtonSecondary: {
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+  },
+  upcomingContent: {
     gap: spacing.md,
   },
   upcomingRole: {
@@ -167,17 +180,27 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.secondary,
   },
-  accountRow: {
+  accountHeader: {
+    gap: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  accountLabel: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
-    marginTop: spacing.xs,
   },
-  accountBadge: {
-    marginTop: spacing.md,
+  accountSubLabel: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+    color: colors.text.tertiary,
+  },
+  verificationSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.xs,
+    marginTop: spacing.md,
   },
-  accountHint: {
+  verificationHint: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
     color: colors.text.tertiary,
