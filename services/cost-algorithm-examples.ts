@@ -6,9 +6,25 @@
  */
 
 import { calculateDriverRideCost } from '@/services/rides/cost-algorithm';
-import { formatCostDisplay, formatTotalRideCost } from '@/services/cost-formatter';
+import { formatCostDisplay } from '@/services/cost-formatter';
 import type { CreateRideInput } from '@/types/rides';
 import type { SelectedLocation } from '@/types/location';
+
+const exampleStart: SelectedLocation = {
+  placeId: 'example-start',
+  label: 'Central Station',
+  latitude: 40.7128,
+  longitude: -74.006,
+  source: 'mock',
+};
+
+const exampleEnd: SelectedLocation = {
+  placeId: 'example-end',
+  label: 'JFK Airport Terminal 4',
+  latitude: 40.6413,
+  longitude: -73.7781,
+  source: 'mock',
+};
 
 /**
  * Example 1: Creating a new ride with automatic cost calculation
@@ -48,15 +64,8 @@ async function exampleCreateRideWithCost() {
  * Example 2: Calculating cost without creating a ride
  */
 async function exampleCalculateCostOnly() {
-  const start: SelectedLocation = {
-    latitude: 40.7128,
-    longitude: -74.006,
-  };
-
-  const end: SelectedLocation = {
-    latitude: 40.6413,
-    longitude: -73.7781,
-  };
+  const start = exampleStart;
+  const end = exampleEnd;
 
   const driverId = 'user-uuid-here';
 
@@ -65,7 +74,7 @@ async function exampleCalculateCostOnly() {
       start,
       end,
       driverId,
-      null, // distanceKm will be calculated automatically
+      undefined, // distanceKm will be calculated automatically
     );
 
     console.log('Cost Calculation Result:');
@@ -87,26 +96,19 @@ async function exampleCalculateCostOnly() {
  * Example 3: Displaying cost information to drivers
  */
 async function exampleDisplayDriverCostInfo() {
-  const start: SelectedLocation = {
-    latitude: 40.7128,
-    longitude: -74.006,
-  };
-
-  const end: SelectedLocation = {
-    latitude: 40.6413,
-    longitude: -73.7781,
-  };
+  const start = exampleStart;
+  const end = exampleEnd;
 
   const driverId = 'user-uuid-here';
 
   try {
-    const costResult = await calculateDriverRideCost(start, end, driverId, null);
+    const costResult = await calculateDriverRideCost(start, end, driverId);
 
     const options = {
       includeDistance: true,
       includeVehicleInfo: true,
       includeEfficiency: true,
-      format: 'detailed',
+      format: 'detailed' as const,
     };
 
     const displayInfo = formatCostDisplay(
@@ -121,9 +123,7 @@ async function exampleDisplayDriverCostInfo() {
     );
 
     console.log('Driver Cost Display:');
-    console.log(
-      `  Route: ${displayInfo.distanceLabel} from ${costResult.startLabel || ''} to ${costResult.endLabel || ''}`,
-    );
+    console.log(`  Route: ${displayInfo.distanceLabel} from ${start.label} to ${end.label}`);
     console.log(`  ${displayInfo.costPerKmLabel} per km`);
     console.log(`  ${displayInfo.estimatedRevenueLabel}`);
     console.log(`  Vehicle: ${displayInfo.vehicleInfoLabel}`);
@@ -140,13 +140,19 @@ async function exampleCompareRideCosts() {
   const routes = [
     {
       name: 'Route A',
-      start: { latitude: 40.7128, longitude: -74.006 } as SelectedLocation,
-      end: { latitude: 40.6413, longitude: -73.7781 } as SelectedLocation,
+      start: exampleStart,
+      end: exampleEnd,
     },
     {
       name: 'Route B',
-      start: { latitude: 40.7128, longitude: -74.006 } as SelectedLocation,
-      end: { latitude: 40.6565, longitude: -73.7562 } as SelectedLocation,
+      start: { ...exampleStart, placeId: 'route-b-start' },
+      end: {
+        ...exampleEnd,
+        placeId: 'route-b-end',
+        label: 'Queens Terminal',
+        latitude: 40.6565,
+        longitude: -73.7562,
+      },
     },
   ];
 
@@ -154,7 +160,7 @@ async function exampleCompareRideCosts() {
   const results = [];
 
   for (const route of routes) {
-    const costResult = await calculateDriverRideCost(route.start, route.end, driverId, null);
+    const costResult = await calculateDriverRideCost(route.start, route.end, driverId);
 
     results.push({
       route: route.name,
@@ -177,15 +183,8 @@ async function exampleCompareRideCosts() {
  * Example 5: Using precomputed distance
  */
 async function exampleWithPrecomputedDistance() {
-  const start: SelectedLocation = {
-    latitude: 40.7128,
-    longitude: -74.006,
-  };
-
-  const end: SelectedLocation = {
-    latitude: 40.6413,
-    longitude: -73.7781,
-  };
+  const start = exampleStart;
+  const end = exampleEnd;
 
   const driverId = 'user-uuid-here';
 
@@ -244,18 +243,11 @@ async function exampleUpdateRideWithCost() {
  */
 async function exampleAnalyzePricing() {
   const driverId = 'user-uuid-here';
-  const start: SelectedLocation = {
-    latitude: 40.7128,
-    longitude: -74.006,
-  };
-
-  const end: SelectedLocation = {
-    latitude: 40.6413,
-    longitude: -73.7781,
-  };
+  const start = exampleStart;
+  const end = exampleEnd;
 
   try {
-    const costResult = await calculateDriverRideCost(start, end, driverId, null);
+    const costResult = await calculateDriverRideCost(start, end, driverId);
 
     const standardRates: Record<string, number> = {
       economy: 6,
@@ -264,8 +256,10 @@ async function exampleAnalyzePricing() {
       luxury: 12,
     };
 
-    const vehicleTypes = Object.keys(costResult.vehicleMake?.toLowerCase().split(' ') || []);
-    const applicableRate = standardRates[vehicleTypes[0]] || 8;
+    const vehicleType = Object.keys(standardRates).find((type) =>
+      costResult.vehicleMake?.toLowerCase().includes(type),
+    );
+    const applicableRate = vehicleType ? (standardRates[vehicleType] ?? 8) : 8;
 
     const percentageDiff = (
       ((costResult.averageDriverCostPerKm - applicableRate) / applicableRate) *

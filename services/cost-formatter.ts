@@ -83,7 +83,7 @@ export function formatTotalRideCost(
   };
 }
 
-export function calculateCostPercentage(costPerKm: number, standardRate: number): number {
+export function calculateCostPercentage(costPerKm: number | null, standardRate: number): number {
   if (!costPerKm || standardRate === 0) return 100;
   return ((costPerKm - standardRate) / standardRate) * 100;
 }
@@ -100,7 +100,7 @@ export function getCostStatus(
 }
 
 export function formatEfficiencyScore(score: number): string {
-  const emojis = {
+  const emojis: Record<number, string> = {
     1: '🪨 Very Low',
     2: '🟡 Low',
     3: '🟡 Fair',

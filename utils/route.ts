@@ -1,4 +1,4 @@
-import type { SelectedLocation } from '@/types/location';
+import type { RouteEstimate, SelectedLocation } from '@/types/location';
 
 const EARTH_RADIUS_METERS = 6_371_000;
 

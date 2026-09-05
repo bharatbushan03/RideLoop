@@ -75,7 +75,7 @@ export function HomeOverview() {
         ) : isError ? (
           <ErrorState
             message={error instanceof Error ? error.message : 'Could not load your upcoming ride.'}
-            onRetry={() => void refetch()}
+            onRetry={refetch}
           />
         ) : upcoming ? (
           <View style={styles.upcomingContent}>
@@ -109,6 +109,7 @@ export function HomeOverview() {
       <Card title="Your account" subtitle={`Rating & verification`}>
         <View style={styles.accountHeader}>
           <Text style={styles.accountLabel}>Rating: {ratingLabel}</Text>
+          <VerificationStatusBadge status={identityStatus} />
           {profile?.pilot_cohort ? (
             <Text style={styles.accountSubLabel}>Pilot cohort: {profile.pilot_cohort}</Text>
           ) : null}

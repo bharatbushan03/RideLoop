@@ -84,6 +84,16 @@ export async function searchAvailableRides(
     const { match_start_km, match_end_km, match_score, ...ride } = row;
     return {
       ...ride,
+      cost_per_km: null,
+      estimated_revenue: null,
+      vehicle_make: null,
+      vehicle_model: null,
+      vehicle_plate: null,
+      avg_distance_km: null,
+      efficiency_score: null,
+      distance_routing_method: null,
+      duration_seconds: null,
+      rating_multiplier: null,
       driver: drivers.get(ride.driver_id) ?? null,
       match: {
         startKm: match_start_km,
