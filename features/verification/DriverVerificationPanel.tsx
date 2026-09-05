@@ -254,10 +254,12 @@ function getItemSummary(item: DriverVerificationItem): string {
       return 'Official driving licence front & back.';
     case 'vehicle':
       return 'Vehicle make, model, registration number & RC document.';
-case 'insurance':
-       return 'Valid comprehensive or third-party insurance certificate.';
-   }
- }
+    case 'insurance':
+      return 'Valid comprehensive or third-party insurance certificate.';
+    case 'background_check':
+      return 'Background verification certificate from authorized provider.';
+  }
+}
 
 function DriverItemBadge({ status }: { status: DriverVerificationItemStatus }) {
   switch (status) {
@@ -315,6 +317,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    maxWidth: '100%',
   },
   progressLabel: {
     fontFamily: typography.fontFamily.sansMedium,

@@ -114,7 +114,7 @@ begin
       when p_end_lat is null or p_end_lng is null then null
       else public.distance_km(r.end_lat, r.end_lng, p_end_lat, p_end_lng)
     end as match_end_km,
-    greatest(
+    least(
       case
         when p_start_lat is null or p_start_lng is null then 0.0
         else public.distance_km(r.start_lat, r.start_lng, p_start_lat, p_start_lng)

@@ -81,7 +81,9 @@ export function HomeOverview() {
           <View style={styles.upcomingContent}>
             <Text style={styles.upcomingRole}>
               {upcoming.role === 'driver' ? 'You are driving' : 'You are riding'}
-              {upcoming.role === 'rider' ? ` · Request ${upcoming.requestStatus}` : ''}
+              {upcoming.role === 'rider' && upcoming.requestStatus
+                ? ` · Request ${upcoming.requestStatus}`
+                : ''}
             </Text>
             <RideCard
               ride={upcoming.ride}
@@ -113,15 +115,6 @@ export function HomeOverview() {
           {professionLabel && (
             <Text style={styles.accountSubLabel}>Profession: {professionLabel}</Text>
           )}
-        </View>
-
-        <View style={styles.verificationSection}>
-          <VerificationStatusBadge status={identityStatus} />
-          <Text style={styles.verificationHint}>
-            {identityStatus === 'verified'
-              ? 'Identity verified on backend'
-              : 'Complete identity verification in Profile'}
-          </Text>
         </View>
       </Card>
     </View>

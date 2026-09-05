@@ -218,7 +218,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: -9999,
     opacity: 0,
-    width: 1,
-    height: 1,
   },
 });

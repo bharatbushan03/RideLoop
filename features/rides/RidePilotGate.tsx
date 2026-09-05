@@ -114,6 +114,8 @@ function labelFor(type: 'identity' | DriverVerificationItemType): string {
       return 'vehicle';
     case 'insurance':
       return 'insurance';
+    case 'background_check':
+      return 'background check';
   }
 }
 

@@ -27,6 +27,11 @@ set public = true,
     allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 -- Storage policies for driver-documents bucket
+drop policy if exists "driver_documents_select_own_or_admin" on storage.objects;
+drop policy if exists "driver_documents_insert_own" on storage.objects;
+drop policy if exists "driver_documents_update_own" on storage.objects;
+drop policy if exists "driver_documents_delete_own" on storage.objects;
+
 create policy "driver_documents_select_own_or_admin"
   on storage.objects
   for select

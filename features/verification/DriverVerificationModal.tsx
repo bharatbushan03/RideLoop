@@ -1,14 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  Alert,
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 import { Button } from '@/components/ui/Button';
@@ -24,6 +15,7 @@ import type {
   DrivingLicenseMetadata,
   InsuranceMetadata,
   VehicleMetadata,
+  BackgroundCheckMetadata,
 } from '@/types/verification';
 import { driverVerificationItemLabel } from '@/utils/verification';
 
@@ -70,6 +62,12 @@ export function DriverVerificationModal({
   const [policyNumber, setPolicyNumber] = useState('');
   const [insuranceExpiry, setInsuranceExpiry] = useState('');
 
+  // Background Check fields
+  const [checkType, setCheckType] = useState('');
+  const [jurisdiction, setJurisdiction] = useState('');
+  const [completedDate, setCompletedDate] = useState('');
+  const [referenceNumber, setReferenceNumber] = useState('');
+
   // Populate existing data when modal opens
   useEffect(() => {
     if (!item) return;
@@ -97,6 +95,12 @@ export function DriverVerificationModal({
       setInsurerName(ins.provider ?? '');
       setPolicyNumber(ins.policyNumber ?? '');
       setInsuranceExpiry(ins.expiryDate ?? '');
+    } else if (item.type === 'background_check') {
+      const bg = meta as BackgroundCheckMetadata;
+      setCheckType(bg.checkType ?? '');
+      setJurisdiction(bg.jurisdiction ?? '');
+      setCompletedDate(bg.completedDate ?? '');
+      setReferenceNumber(bg.referenceNumber ?? '');
     }
   }, [item, profile]);
 
@@ -213,6 +217,15 @@ export function DriverVerificationModal({
         setErrorMessage('Please upload a copy of your Insurance document.');
         return;
       }
+    } else if (item.type === 'background_check') {
+      if (!referenceNumber.trim()) {
+        setErrorMessage('Please enter the background check reference number.');
+        return;
+      }
+      if (!docUrl) {
+        setErrorMessage('Please upload your background check document or certificate.');
+        return;
+      }
     }
 
     // Prepare metadata
@@ -237,6 +250,13 @@ export function DriverVerificationModal({
         provider: insurerName.trim(),
         policyNumber: policyNumber.trim().toUpperCase(),
         expiryDate: insuranceExpiry.trim(),
+      };
+    } else if (item.type === 'background_check') {
+      metadata = {
+        checkType: checkType.trim(),
+        jurisdiction: jurisdiction.trim(),
+        completedDate: completedDate.trim(),
+        referenceNumber: referenceNumber.trim().toUpperCase(),
       };
     }
 
@@ -286,9 +306,11 @@ export function DriverVerificationModal({
                 'Submit your official driving licence. Ensure all text and your photo are clearly legible.'}
               {item.type === 'vehicle' &&
                 'Enter your vehicle details and upload the Registration Certificate (RC) for safety validation.'}
-{item.type === 'insurance' &&
-        'Provide valid active motor vehicle third-party or comprehensive insurance.'}
-    </Text>
+              {item.type === 'insurance' &&
+                'Provide valid active motor vehicle third-party or comprehensive insurance.'}
+              {item.type === 'background_check' &&
+                'Submit your background check document or certificate from an authorized verification provider.'}
+            </Text>
 
             {/* FORM PER ITEM TYPE */}
 
@@ -524,6 +546,77 @@ export function DriverVerificationModal({
                       {uploadingImage ? 'Uploading document…' : 'Upload Insurance Policy Copy'}
                     </Text>
                     <Text style={styles.uploadSub}>Valid active policy document photo</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {/* 4. BACKGROUND CHECK */}
+            {item.type === 'background_check' && (
+              <View style={styles.formGroup}>
+                <Input
+                  label="Check Type"
+                  placeholder="e.g. Criminal Record Check, Police Verification"
+                  value={checkType}
+                  onChangeText={setCheckType}
+                />
+                <Input
+                  label="Jurisdiction / Issuing Authority"
+                  placeholder="e.g. Local Police Station, State Authority"
+                  value={jurisdiction}
+                  onChangeText={setJurisdiction}
+                />
+                <Input
+                  label="Reference Number"
+                  placeholder="e.g. BGC-2024-123456"
+                  value={referenceNumber}
+                  onChangeText={setReferenceNumber}
+                  autoCapitalize="characters"
+                />
+                <Input
+                  label="Completed Date"
+                  placeholder="YYYY-MM-DD"
+                  value={completedDate}
+                  onChangeText={setCompletedDate}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={10}
+                />
+
+                <Text style={styles.fieldLabel}>Background Check Document / Certificate *</Text>
+                {docUrl ? (
+                  <View style={styles.imagePreviewBox}>
+                    <Image source={{ uri: docUrl }} style={styles.imagePreview} />
+                    <View style={styles.imageActions}>
+                      <Button
+                        label="Change"
+                        variant="secondary"
+                        size="sm"
+                        loading={uploadingImage}
+                        onPress={() => handlePickImage('front')}
+                      />
+                      <Button
+                        label="Remove"
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => setDocUrl(null)}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={styles.uploadBox}
+                    onPress={() => handlePickImage('front')}
+                    disabled={uploadingImage}
+                  >
+                    <Text style={styles.uploadIcon}>🔍</Text>
+                    <Text style={styles.uploadTitle}>
+                      {uploadingImage
+                        ? 'Uploading document…'
+                        : 'Upload Background Check Certificate'}
+                    </Text>
+                    <Text style={styles.uploadSub}>
+                      Clear photo of background verification document
+                    </Text>
                   </Pressable>
                 )}
               </View>

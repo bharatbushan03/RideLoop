@@ -40,8 +40,7 @@ begin
   set document_url = p_document_url,
       updated_at = timezone('utc', now())
   where user_id = auth.uid()
-    and verification_type = p_verification_type;
-
+    and verification_type = p_verification_type
   returning * into row;
 
   return row;

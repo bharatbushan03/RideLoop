@@ -1,3 +1,5 @@
+import 'react-native-url-polyfill/auto';
+
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { env } from '@/lib/env';

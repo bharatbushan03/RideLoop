@@ -7,10 +7,6 @@ interface CarCostProfile {
   avgRating: number | null;
 }
 
-interface SimulatedVehicleData {
-  [make: string]: { baseCost: number; avgRating: number | null };
-}
-
 const VEHICLE_COST_PROFILES: Record<string, CarCostProfile> = {
   small: { baseCost: 4, avgRating: 4.5 },
   economy: { baseCost: 6, avgRating: 4.3 },
@@ -32,12 +28,13 @@ async function analyzeVehicleMake(make: string | null): Promise<number> {
   }
 
   const normalizedMake = make.toLowerCase().trim();
-  const vehicleProfile = Object.keys(VEHICLE_COST_PROFILES).reduce(
-    (found, name) => normalizedMake.includes(name) ? name : found,
-    Object.keys(VEHICLE_COST_PROFILES)[0],
+  const vehicleProfile = Object.keys(VEHICLE_COST_PROFILES).find((name) =>
+    normalizedMake.includes(name),
   );
 
-  return VEHICLE_COST_PROFILES[vehicleProfile]?.baseCost || DEFAULT_COST_PER_KM;
+  return vehicleProfile
+    ? (VEHICLE_COST_PROFILES[vehicleProfile]?.baseCost ?? DEFAULT_COST_PER_KM)
+    : DEFAULT_COST_PER_KM;
 }
 
 async function calculateVehicleEfficiency(
@@ -62,15 +59,13 @@ async function calculateVehicleEfficiency(
       return { avgCostPerKm: baseCost, ratingMultiplier };
     }
 
-    const successfulRides = recentRides.data.filter(
-      (ride): ride is { price_per_km: number } => ride.price_per_km !== null,
-    );
+    const successfulRides = recentRides.data.filter((ride) => ride.price_per_km !== null);
 
     if (successfulRides.length === 0) {
       return { avgCostPerKm: await analyzeVehicleMake(null), ratingMultiplier: 1 };
     }
 
-    const totalRevenue = successfulRides.reduce((sum, ride) => sum + ride.price_per_km, 0);
+    const totalRevenue = successfulRides.reduce((sum, ride) => sum + (ride.price_per_km ?? 0), 0);
     const avgCostPerKm = totalRevenue / successfulRides.length;
 
     const driverRating = await supabase
@@ -102,18 +97,16 @@ export async function calculateDriverRideCost(
     : haversineDistanceMeters(start, end);
   const tripDistanceKm = distanceMeters / 1000;
 
-  const estimatedDurationSeconds = isDistancePrecomputed
-    ? (tripDistanceKm / 40) * 3600
-    : null;
+  const estimatedDurationSeconds = isDistancePrecomputed ? (tripDistanceKm / 40) * 3600 : null;
 
   const supabase = (await import('@/lib/supabase')).getSupabaseClient();
-  const profiles = await supabase
+  const { data: driverProfile, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select('vehicle_make, vehicle_model, vehicle_plate')
     .eq('id', driverId)
     .maybeSingle();
 
-  if (!profiles) {
+  if (error || !driverProfile) {
     const baseCost = await analyzeVehicleMake(null);
     const averageCostPerKm = baseCost;
 
@@ -132,13 +125,8 @@ export async function calculateDriverRideCost(
     };
   }
 
-  const driverProfile = profiles;
-
   const baseCost = await analyzeVehicleMake(driverProfile.vehicle_make);
-  const { ratingMultiplier } = await calculateVehicleEfficiency(
-    tripDistanceKm,
-    driverId,
-  );
+  const { ratingMultiplier } = await calculateVehicleEfficiency(tripDistanceKm, driverId);
 
   const averageCostPerKm = baseCost * ratingMultiplier;
 

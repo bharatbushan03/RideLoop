@@ -16,7 +16,7 @@ export const RIDE_SEARCH = {
     { label: '±4 hours', minutes: 240 },
     { label: 'Any time that day', minutes: null },
   ] as const,
-  defaultTimeWindowMinutes: 60,
+  defaultTimeWindowMinutes: null,
   sortOptions: [
     { value: 'departure', label: 'Closest departure' },
     { value: 'route', label: 'Closest route' },

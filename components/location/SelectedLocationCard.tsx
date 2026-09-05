@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   marker: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: radius.full,
     backgroundColor: colors.brand.primarySoft,
     alignItems: 'center',

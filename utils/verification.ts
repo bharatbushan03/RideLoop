@@ -7,6 +7,7 @@ const ITEM_LABELS: Record<DriverVerificationItemType, string> = {
   driving_license: 'Driving license',
   vehicle: 'Vehicle',
   insurance: 'Insurance',
+  background_check: 'Background check',
 };
 
 export function driverVerificationItemLabel(type: DriverVerificationItemType): string {

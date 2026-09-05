@@ -427,7 +427,6 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.xs,
     color: colors.text.tertiary,
-    width: 140,
   },
   metaVal: {
     flex: 1,

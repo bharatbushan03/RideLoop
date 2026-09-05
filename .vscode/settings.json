@@ -1,0 +1,8 @@
+{
+  "mssql.intelliSense.enableErrorChecking": false,
+  "mssql.autoDisableNonTSqlLanguageService": true,
+  "files.associations": {
+    "**/supabase/migrations/**/*.sql": "plaintext",
+    "**/supabase/functions/**/*.sql": "plaintext"
+  }
+}

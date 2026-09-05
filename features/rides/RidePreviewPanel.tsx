@@ -62,8 +62,10 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
         pricePerKm: params.pricePerKm,
       });
       navigation.replace(routes.rideSuccess, { ride, isUpdate: false });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not publish the ride.');
+    } catch (err: any) {
+      console.error('Ride publish error:', err);
+      const errorMsg = err?.message || err?.error?.message || 'Could not publish the ride.';
+      setError(errorMsg);
     }
   };
 

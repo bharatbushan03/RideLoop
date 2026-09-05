@@ -28,7 +28,7 @@ export function AdminReportsSection() {
             ? error.message
             : 'Could not load reports. Check your connection and try again.'
         }
-        onRetry={() => void refetch()}
+        onRetry={() => refetch()}
       />
     );
   }

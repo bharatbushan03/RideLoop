@@ -8,7 +8,6 @@ import type {
   DrivingRideItem,
   RequestedRideItem,
   RideContact,
-  RideCostResult,
   RideDriverSummary,
   RideListItem,
   RideSearchFilters,
@@ -17,7 +16,6 @@ import type {
   UpdateRideInput,
 } from '@/types/rides';
 import { assertValidRideInput } from '@/utils/ride-validation';
-import { calculateDriverRideCost } from './cost-algorithm';
 
 async function fetchDriverSummaries(driverIds: string[]): Promise<Map<string, RideDriverSummary>> {
   const uniqueIds = [...new Set(driverIds.filter(Boolean))];
@@ -58,6 +56,8 @@ function attachDrivers(rides: Ride[], drivers: Map<string, RideDriverSummary>): 
 export async function searchAvailableRides(
   filters: RideSearchFilters,
 ): Promise<RideSearchResult[]> {
+  const verificationConfig = await supabase.rpc('driver_verification_required');
+
   const { data, error } = await supabase.rpc('search_rides', {
     p_start_lat: filters.startLat,
     p_start_lng: filters.startLng,
@@ -67,7 +67,7 @@ export async function searchAvailableRides(
     p_end_radius_km: filters.endRadiusKm,
     p_departure_from: filters.departureFrom,
     p_departure_to: filters.departureTo,
-    p_verified_driver_only: true,
+    p_verified_driver_only: verificationConfig.error ? true : Boolean(verificationConfig.data),
     p_sort: filters.sortBy,
   });
 
@@ -266,27 +266,6 @@ export async function fetchUpcomingRide(userId: string): Promise<UpcomingRide | 
 export async function createRide(userId: string, input: CreateRideInput): Promise<Ride> {
   assertValidRideInput(input);
 
-  const location = {
-    placeId: '',
-    label: '',
-    source: 'user',
-    location: { latitude: input.startLat, longitude: input.startLng }
-  } as any;
-
-  const locationEnd = {
-    placeId: '',
-    label: '',
-    source: 'user',
-    location: { latitude: input.endLat, longitude: input.endLng }
-  } as any;
-
-  const rideCostResult = await calculateDriverRideCost(
-    location,
-    locationEnd,
-    userId,
-    null
-  );
-
   const { data, error } = await supabase
     .from('rides')
     .insert({
@@ -302,21 +281,24 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
       status: 'active',
-      vehicle_make: rideCostResult.vehicleMake,
-      vehicle_model: rideCostResult.vehicleModel,
-      vehicle_plate: rideCostResult.vehiclePlate,
-      avg_distance_km: parseFloat(rideCostResult.distanceKm.toFixed(2)),
-      efficiency_score: rideCostResult.efficiencyScore,
-      distance_routing_method: 'haversine',
-      duration_seconds: rideCostResult.durationSeconds,
-      cost_per_km: !input.isFree && !input.pricePerKm ? parseFloat(rideCostResult.averageDriverCostPerKm.toFixed(2)) : null,
-      estimated_revenue: !input.isFree && !input.pricePerKm ? rideCostResult.estimatedDriverRevenue : null,
-      rating_multiplier: rideCostResult.efficiencyScore,
     })
     .select('*')
     .single();
 
   if (error) {
+    console.error('Database error creating ride:', error);
+    // Provide helpful error messages for common issues
+    if (error.message?.includes('Driver verification is required')) {
+      throw new Error(
+        'Complete driver verification (license, vehicle, insurance, background check) before publishing rides.',
+      );
+    }
+    if (error.message?.includes('Departure time must be in the future')) {
+      throw new Error('Departure time must be in the future. Please select a later time.');
+    }
+    if (error.message?.includes('Seats available must be at least 1')) {
+      throw new Error('Number of seats must be at least 1.');
+    }
     throw error;
   }
 
@@ -336,27 +318,6 @@ export async function updateRide(
 ): Promise<Ride> {
   assertValidRideInput(input);
 
-  const location = {
-    placeId: '',
-    label: '',
-    source: 'user',
-    location: { latitude: input.startLat, longitude: input.startLng }
-  } as any;
-
-  const locationEnd = {
-    placeId: '',
-    label: '',
-    source: 'user',
-    location: { latitude: input.endLat, longitude: input.endLng }
-  } as any;
-
-  const rideCostResult = await calculateDriverRideCost(
-    location,
-    locationEnd,
-    userId,
-    null
-  );
-
   const { data, error } = await supabase
     .from('rides')
     .update({
@@ -370,16 +331,6 @@ export async function updateRide(
       seats_available: input.seatsAvailable,
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
-      vehicle_make: rideCostResult.vehicleMake,
-      vehicle_model: rideCostResult.vehicleModel,
-      vehicle_plate: rideCostResult.vehiclePlate,
-      avg_distance_km: parseFloat(rideCostResult.distanceKm.toFixed(2)),
-      efficiency_score: rideCostResult.efficiencyScore,
-      distance_routing_method: 'haversine',
-      duration_seconds: rideCostResult.durationSeconds,
-      cost_per_km: !input.isFree && !input.pricePerKm ? parseFloat(rideCostResult.averageDriverCostPerKm.toFixed(2)) : null,
-      estimated_revenue: !input.isFree && !input.pricePerKm ? rideCostResult.estimatedDriverRevenue : null,
-      rating_multiplier: rideCostResult.efficiencyScore,
     })
     .eq('id', rideId)
     .eq('driver_id', userId)

@@ -39,17 +39,13 @@ export function formatCostDisplay(
   const distanceKm = distanceMeters / 1000;
   const kmLabel = costPerKm ? `₹${costPerKm.toFixed(2)}/km` : 'Free';
   const revenueLabel = estimatedRevenue ? `Estimated: ₹${estimatedRevenue.toFixed(2)}` : '';
-  const vehicleLabel = displayOptions.includeVehicleInfo && vehicleMake
-    ? `${vehicleMake}`
-    : '';
-  const efficiencyLabel = displayOptions.includeEfficiency && efficiencyScore
-    ? `Efficiency: ${efficiencyScore}/10`
-    : '';
+  const vehicleLabel = displayOptions.includeVehicleInfo && vehicleMake ? `${vehicleMake}` : '';
+  const efficiencyLabel =
+    displayOptions.includeEfficiency && efficiencyScore ? `Efficiency: ${efficiencyScore}/10` : '';
 
   const result: CostDisplayInfo = {
-    distanceLabel: distanceKm < 1
-      ? `${Math.round(distanceKm * 1000)} m`
-      : `${distanceKm.toFixed(1)} km`,
+    distanceLabel:
+      distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`,
     costPerKmLabel: kmLabel,
     estimatedRevenueLabel: revenueLabel,
     vehicleInfoLabel: vehicleLabel,
@@ -87,15 +83,15 @@ export function formatTotalRideCost(
   };
 }
 
-export function calculateCostPercentage(
-  costPerKm: number,
-  standardRate: number,
-): number {
+export function calculateCostPercentage(costPerKm: number, standardRate: number): number {
   if (!costPerKm || standardRate === 0) return 100;
   return ((costPerKm - standardRate) / standardRate) * 100;
 }
 
-export function getCostStatus(costPerKm: number | null, standardRate: number): 'low' | 'fair' | 'high' {
+export function getCostStatus(
+  costPerKm: number | null,
+  standardRate: number,
+): 'low' | 'fair' | 'high' {
   const percentage = calculateCostPercentage(costPerKm, standardRate);
 
   if (percentage < -10) return 'low';

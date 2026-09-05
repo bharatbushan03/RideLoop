@@ -44,7 +44,9 @@ export function ReportBlockSection({
   }
 
   const name = firstName(counterpartName) ?? 'this user';
-  const isBlocked = (blocksQuery.data ?? []).some((block) => block.blocked_id === counterpartId);
+  const isBlocked = (blocksQuery.data ?? []).some(
+    (blockItem) => blockItem.blocked_id === counterpartId,
+  );
 
   const submitReport = async () => {
     setReportError(null);
@@ -52,11 +54,16 @@ export function ReportBlockSection({
       setReportError('Pick a reason first.');
       return;
     }
+    if (selectedReason === 'other' && !details.trim()) {
+      setReportError('Please add details for the "other" reason.');
+      return;
+    }
+    const trimmedDetails = details.trim() || null;
     try {
       await reportUser.mutateAsync({
         userId: counterpartId,
         reason: selectedReason,
-        details: details.trim() || null,
+        details: trimmedDetails,
         rideId,
       });
       setSelectedReason(null);
