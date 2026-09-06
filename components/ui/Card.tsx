@@ -25,7 +25,7 @@ export function Card({
   return (
     <View style={[styles.card, padded && styles.padded, { elevation: elev }, style]}>
       {title ? <Text style={styles.title}>{title}</Text> : null}
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={styles.subtitle} numberOfLines={2} ellipsizeMode="tail">{subtitle}</Text> : null}
       {children}
     </View>
   );
@@ -54,7 +54,5 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.secondary,
     lineHeight: typography.size.sm * typography.lineHeight.normal,
-    numberOfLines: 2,
-    ellipsizeMode: 'tail' as const,
   },
 });
