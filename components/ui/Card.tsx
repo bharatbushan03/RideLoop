@@ -54,5 +54,7 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.secondary,
     lineHeight: typography.size.sm * typography.lineHeight.normal,
+    numberOfLines: 2,
+    ellipsizeMode: 'tail' as const,
   },
 });

@@ -80,6 +80,7 @@ const styles = StyleSheet.create({
     fontSize: typography.size['2xl'],
     color: colors.text.inverse,
     lineHeight: typography.size['2xl'] * typography.lineHeight.snug,
+    maxWidth: '80%',
   },
   actions: {
     marginTop: 'auto',

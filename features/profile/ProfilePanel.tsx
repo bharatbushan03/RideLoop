@@ -380,6 +380,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.displayMedium,
     fontSize: typography.size.xl,
     color: colors.text.primary,
+    maxWidth: '80%',
   },
   meta: {
     fontFamily: typography.fontFamily.sans,

@@ -279,6 +279,7 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
+    maxWidth: '90%',
   },
   avatarPicker: {
     width: 96,
