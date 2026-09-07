@@ -1,9 +1,4 @@
-import MapView, {
-  Marker,
-  PROVIDER_GOOGLE,
-  type MapPressEvent,
-  type Region,
-} from 'react-native-maps';
+import MapView, { PROVIDER_GOOGLE, type MapPressEvent, type Region } from 'react-native-maps';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 
@@ -97,12 +92,13 @@ export function MapLocationPicker({
         style={styles.map}
         initialRegion={region}
         onPress={handleMapPress}
-      >
-        {start ? <Marker coordinate={start} title="Start" pinColor={colors.brand.primary} /> : null}
-        {destination ? (
-          <Marker coordinate={destination} title="Destination" pinColor={colors.state.success} />
-        ) : null}
-      </MapView>
+      />
+      <View style={styles.selectionSummary} accessibilityLiveRegion="polite">
+        <Text style={styles.selectionText}>A: {start?.label ?? 'Tap the map to choose start'}</Text>
+        <Text style={styles.selectionText}>
+          B: {destination?.label ?? 'Tap the map to choose destination'}
+        </Text>
+      </View>
       {isResolving ? (
         <ActivityIndicator style={styles.loading} color={colors.brand.primary} />
       ) : null}
@@ -143,6 +139,19 @@ const styles = StyleSheet.create({
   },
   pointTextActive: { color: colors.brand.primary },
   map: { height: 280, borderRadius: radius.md },
+  selectionSummary: {
+    gap: spacing.xxs,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.backgroundElevated,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+  },
+  selectionText: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
   loading: { position: 'absolute', alignSelf: 'center', top: 150 },
   error: {
     fontFamily: typography.fontFamily.sans,
