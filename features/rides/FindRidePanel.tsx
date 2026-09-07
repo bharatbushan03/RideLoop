@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LocationAutocomplete } from '@/components/location';
+import { LocationAutocomplete, MapLocationPicker } from '@/components/location';
 import { RideCard } from '@/components/rides/RideCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -61,6 +61,7 @@ export function FindRidePanel() {
   const [sortBy, setSortBy] = useState<RideSortOption>(RIDE_SEARCH.defaultSort);
   const [errors, setErrors] = useState<SearchDraftErrors>({});
   const [searchEnabled, setSearchEnabled] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   const filters = useMemo(
     () =>
@@ -123,6 +124,27 @@ export function FindRidePanel() {
       </Text>
 
       <Card title="Your trip">
+        <Button
+          label="Choose start and destination on map"
+          variant="secondary"
+          fullWidth
+          onPress={() => setShowMap(true)}
+        />
+        {showMap ? (
+          <MapLocationPicker
+            start={start}
+            destination={end}
+            onStartChange={(location) => {
+              setStart(location);
+              clearFieldError('start');
+            }}
+            onDestinationChange={(location) => {
+              setEnd(location);
+              clearFieldError('end');
+            }}
+            onClose={() => setShowMap(false)}
+          />
+        ) : null}
         <LocationAutocomplete
           label="Start"
           placeholder="Where are you leaving from?"

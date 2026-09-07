@@ -23,6 +23,10 @@ class UnconfiguredMapsProvider implements MapsService {
     return null;
   }
 
+  async reverseGeocode(): Promise<never> {
+    throw new Error('Maps is not configured.');
+  }
+
   async resolveLocation(): Promise<never> {
     throw new Error(
       'Maps is not configured. Enable EXPO_PUBLIC_MAPS_USE_MOCK=true for local development.',

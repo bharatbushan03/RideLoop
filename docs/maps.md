@@ -67,6 +67,23 @@ Mock predictions are labeled **"MOCK — development only"**. Mock coordinates u
 
 Displayed in `MapPreview` for Offer Ride.
 
+## Interactive map selection
+
+`MapLocationPicker` is available from both **Find Ride** and **Offer Ride**. Choose **A** or
+**B**, tap the map, and the selected coordinate is reverse-geocoded into the same validated
+`SelectedLocation` used by autocomplete. Autocomplete remains available when a precise address is
+preferred.
+
+The picker uses `react-native-maps`. Android builds read the Google Maps SDK key from the Gradle
+property `GOOGLE_MAPS_API_KEY`; keep it out of source control and pass it at build time:
+
+```powershell
+cd android
+./gradlew assembleDebug -PGOOGLE_MAPS_API_KEY=$env:GOOGLE_MAPS_API_KEY
+```
+
+The existing OpenStreetMap and OSRM services still provide geocoding and route estimates.
+
 ## Components
 
 ### `LocationAutocomplete`

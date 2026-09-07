@@ -200,6 +200,28 @@ export class OpenStreetMapProvider implements MapsService {
     };
   }
 
+  async reverseGeocode(latitude: number, longitude: number): Promise<SelectedLocation> {
+    const result = await this.fetchNominatim<NominatimResult>('/reverse', {
+      lat: String(latitude),
+      lon: String(longitude),
+      zoom: '18',
+    });
+
+    if (!result.display_name) {
+      throw new MapsApiError('zero_results', 'Could not identify that map location.');
+    }
+
+    return toSelectedLocation(
+      {
+        placeId: `osm-${result.osm_type}-${result.osm_id}`,
+        label: this.formatAddress(result),
+        latitude: parseFloat(result.lat),
+        longitude: parseFloat(result.lon),
+      },
+      'geocode',
+    );
+  }
+
   async resolveLocation(label: string, placeId?: string): Promise<SelectedLocation> {
     const trimmed = label.trim();
     if (!trimmed) {

@@ -148,6 +148,18 @@ export class MockMapsProvider implements MapsService {
     return { latitude: 37.7749, longitude: -122.4194 };
   }
 
+  async reverseGeocode(latitude: number, longitude: number): Promise<SelectedLocation> {
+    return toSelectedLocation(
+      {
+        placeId: `mock-map-${latitude.toFixed(5)}-${longitude.toFixed(5)}`,
+        label: `Map pin (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`,
+        latitude,
+        longitude,
+      },
+      'mock',
+    );
+  }
+
   async resolveLocation(label: string, placeId?: string): Promise<SelectedLocation> {
     const trimmed = label.trim();
     if (!trimmed) {

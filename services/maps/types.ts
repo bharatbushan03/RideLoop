@@ -13,6 +13,8 @@ export type MapsService = {
   getPlaceDetails(placeId: string, sessionToken?: string): Promise<PlaceDetails | null>;
   geocode(address: string): Promise<LatLng | null>;
 
+  reverseGeocode(latitude: number, longitude: number): Promise<SelectedLocation>;
+
   /** Resolve a user selection to validated coordinates. */
   resolveLocation(label: string, placeId?: string): Promise<SelectedLocation>;
 

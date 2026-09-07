@@ -2,7 +2,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LocationAutocomplete, MapPreview } from '@/components/location';
+import { LocationAutocomplete, MapLocationPicker, MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -39,6 +39,7 @@ export function OfferRidePanel() {
   const [isFree, setIsFree] = useState(false);
   const [priceInput, setPriceInput] = useState('');
   const [errors, setErrors] = useState<RideDraftErrors>({});
+  const [showMap, setShowMap] = useState(false);
 
   const resetForm = useCallback(() => {
     setStart(null);
@@ -136,6 +137,27 @@ export function OfferRidePanel() {
         ) : (
           <>
             <Card title="Route (A → B)">
+              <Button
+                label="Choose start and destination on map"
+                variant="secondary"
+                fullWidth
+                onPress={() => setShowMap(true)}
+              />
+              {showMap ? (
+                <MapLocationPicker
+                  start={start}
+                  destination={destination}
+                  onStartChange={(location) => {
+                    setStart(location);
+                    clearError('start');
+                  }}
+                  onDestinationChange={(location) => {
+                    setDestination(location);
+                    clearError('end');
+                  }}
+                  onClose={() => setShowMap(false)}
+                />
+              ) : null}
               <LocationAutocomplete
                 label="Start"
                 placeholder="Where you leave from"
