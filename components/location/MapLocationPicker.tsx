@@ -30,10 +30,10 @@ type MapLocationPickerProps = {
 };
 
 const DEFAULT_REGION: Region = {
-  latitude: 37.7749,
-  longitude: -122.4194,
-  latitudeDelta: 0.18,
-  longitudeDelta: 0.18,
+  latitude: 34.0837,
+  longitude: 74.7973,
+  latitudeDelta: 0.16,
+  longitudeDelta: 0.16,
 };
 
 export function MapLocationPicker({
@@ -48,12 +48,23 @@ export function MapLocationPicker({
   const [isResolving, setIsResolving] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
+  const [selectedCoordinate, setSelectedCoordinate] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
     : DEFAULT_REGION;
 
   const selectCoordinate = async (latitude: number, longitude: number) => {
+    setSelectedCoordinate({ latitude, longitude });
+    mapRef.current?.animateToRegion({
+      latitude,
+      longitude,
+      latitudeDelta: 0.02,
+      longitudeDelta: 0.02,
+    });
     setIsResolving(true);
     setError(null);
     try {
@@ -80,11 +91,6 @@ export function MapLocationPicker({
     }
 
     setIsLocating(false);
-    mapRef.current?.animateToRegion({
-      ...nativeEvent.coordinate,
-      latitudeDelta: 0.02,
-      longitudeDelta: 0.02,
-    });
     void selectCoordinate(nativeEvent.coordinate.latitude, nativeEvent.coordinate.longitude);
   };
 
@@ -150,16 +156,24 @@ export function MapLocationPicker({
           {isLocating ? 'Finding your location...' : 'Use my current location'}
         </Text>
       </Pressable>
-      <MapView
-        ref={mapRef}
-        provider={PROVIDER_GOOGLE}
-        style={styles.map}
-        initialRegion={region}
-        onPress={handleMapPress}
-        showsUserLocation={locationEnabled}
-        showsMyLocationButton={locationEnabled}
-        onUserLocationChange={handleUserLocationChange}
-      />
+      <View style={styles.mapContainer}>
+        <MapView
+          ref={mapRef}
+          provider={PROVIDER_GOOGLE}
+          style={styles.map}
+          initialRegion={region}
+          onPress={handleMapPress}
+          showsUserLocation={locationEnabled}
+          showsMyLocationButton={locationEnabled}
+          onUserLocationChange={handleUserLocationChange}
+        />
+        {selectedCoordinate ? (
+          <View pointerEvents="none" style={styles.pinOverlay}>
+            <View style={styles.pinHead} />
+            <View style={styles.pinStem} />
+          </View>
+        ) : null}
+      </View>
       <View style={styles.selectionSummary} accessibilityLiveRegion="polite">
         <Text style={styles.selectionText}>A: {start?.label ?? 'Tap the map to choose start'}</Text>
         <Text style={styles.selectionText}>
@@ -216,7 +230,30 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.brand.primary,
   },
-  map: { height: 280, borderRadius: radius.md },
+  mapContainer: { height: 280, borderRadius: radius.md, overflow: 'hidden' },
+  map: { ...StyleSheet.absoluteFillObject },
+  pinOverlay: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    alignItems: 'center',
+    transform: [{ translateX: -10 }, { translateY: -24 }],
+  },
+  pinHead: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.state.error,
+    borderWidth: 3,
+    borderColor: colors.text.inverse,
+    elevation: 4,
+  },
+  pinStem: {
+    width: 3,
+    height: 14,
+    marginTop: -2,
+    backgroundColor: colors.state.error,
+  },
   selectionSummary: {
     gap: spacing.xxs,
     padding: spacing.sm,
