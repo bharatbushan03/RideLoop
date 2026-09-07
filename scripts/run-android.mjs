@@ -2,8 +2,10 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+dotenv.config({ path: path.join(rootDir, '.env') });
 
 function readSdkDirFromLocalProperties() {
   const localPropertiesPath = path.join(rootDir, 'android', 'local.properties');
@@ -70,6 +72,8 @@ if (!fs.existsSync(adbPath)) {
 
 const env = {
   ...process.env,
+  ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY:
+    process.env.GOOGLE_MAPS_API_KEY ?? process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '',
   ANDROID_HOME: androidSdk,
   ANDROID_SDK_ROOT: androidSdk,
   PATH: prependPath(process.env.PATH, platformTools, emulator),

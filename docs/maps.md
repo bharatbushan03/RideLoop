@@ -74,8 +74,9 @@ Displayed in `MapPreview` for Offer Ride.
 `SelectedLocation` used by autocomplete. Autocomplete remains available when a precise address is
 preferred.
 
-The picker uses `react-native-maps`. Android builds read the Google Maps SDK key from the Gradle
-property `GOOGLE_MAPS_API_KEY`; keep it out of source control and pass it at build time:
+The picker uses Google Maps through `react-native-maps`. Android builds read the Google Maps SDK
+key from `GOOGLE_MAPS_API_KEY` or `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env` when using
+`npm run android`. Keep the key out of source control. For a direct Gradle build, pass it explicitly:
 
 ```powershell
 cd android

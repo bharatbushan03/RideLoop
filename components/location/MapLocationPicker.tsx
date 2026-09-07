@@ -1,4 +1,9 @@
-import MapView, { Marker, type MapPressEvent, type Region } from 'react-native-maps';
+import MapView, {
+  Marker,
+  PROVIDER_GOOGLE,
+  type MapPressEvent,
+  type Region,
+} from 'react-native-maps';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
 
@@ -87,7 +92,12 @@ export function MapLocationPicker({
           </Text>
         </Pressable>
       </View>
-      <MapView style={styles.map} initialRegion={region} onPress={handleMapPress}>
+      <MapView
+        provider={PROVIDER_GOOGLE}
+        style={styles.map}
+        initialRegion={region}
+        onPress={handleMapPress}
+      >
         {start ? <Marker coordinate={start} title="Start" pinColor={colors.brand.primary} /> : null}
         {destination ? (
           <Marker coordinate={destination} title="Destination" pinColor={colors.state.success} />
