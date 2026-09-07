@@ -1,6 +1,19 @@
-import MapView, { PROVIDER_GOOGLE, type MapPressEvent, type Region } from 'react-native-maps';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useState } from 'react';
+import MapView, {
+  PROVIDER_GOOGLE,
+  type MapPressEvent,
+  type Region,
+  type UserLocationChangeEvent,
+} from 'react-native-maps';
+import {
+  ActivityIndicator,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useRef, useState } from 'react';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -30,21 +43,21 @@ export function MapLocationPicker({
   onDestinationChange,
   onClose,
 }: MapLocationPickerProps) {
+  const mapRef = useRef<MapView>(null);
   const [activePoint, setActivePoint] = useState<'start' | 'destination'>('start');
   const [isResolving, setIsResolving] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationEnabled, setLocationEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
     : DEFAULT_REGION;
 
-  const handleMapPress = async ({ nativeEvent }: MapPressEvent) => {
+  const selectCoordinate = async (latitude: number, longitude: number) => {
     setIsResolving(true);
     setError(null);
     try {
-      const location = await mapsService.reverseGeocode(
-        nativeEvent.coordinate.latitude,
-        nativeEvent.coordinate.longitude,
-      );
+      const location = await mapsService.reverseGeocode(latitude, longitude);
       if (activePoint === 'start') {
         onStartChange(location);
       } else {
@@ -55,6 +68,45 @@ export function MapLocationPicker({
     } finally {
       setIsResolving(false);
     }
+  };
+
+  const handleMapPress = ({ nativeEvent }: MapPressEvent) => {
+    void selectCoordinate(nativeEvent.coordinate.latitude, nativeEvent.coordinate.longitude);
+  };
+
+  const handleUserLocationChange = ({ nativeEvent }: UserLocationChangeEvent) => {
+    if (!isLocating || !nativeEvent.coordinate) {
+      return;
+    }
+
+    setIsLocating(false);
+    mapRef.current?.animateToRegion({
+      ...nativeEvent.coordinate,
+      latitudeDelta: 0.02,
+      longitudeDelta: 0.02,
+    });
+    void selectCoordinate(nativeEvent.coordinate.latitude, nativeEvent.coordinate.longitude);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setError(null);
+    if (Platform.OS === 'android') {
+      const permission = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION!,
+        {
+          title: 'Use your location',
+          message: 'RideLoop uses your location to set the trip point on the map.',
+          buttonPositive: 'Allow',
+        },
+      );
+      if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+        setError('Location permission is required to use your current location.');
+        return;
+      }
+    }
+
+    setLocationEnabled(true);
+    setIsLocating(true);
   };
 
   return (
@@ -87,11 +139,26 @@ export function MapLocationPicker({
           </Text>
         </Pressable>
       </View>
+      <Pressable
+        onPress={() => void handleUseCurrentLocation()}
+        disabled={isLocating}
+        accessibilityRole="button"
+        accessibilityLabel="Use my current location"
+        style={styles.locationButton}
+      >
+        <Text style={styles.locationButtonText}>
+          {isLocating ? 'Finding your location...' : 'Use my current location'}
+        </Text>
+      </Pressable>
       <MapView
+        ref={mapRef}
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={region}
         onPress={handleMapPress}
+        showsUserLocation={locationEnabled}
+        showsMyLocationButton={locationEnabled}
+        onUserLocationChange={handleUserLocationChange}
       />
       <View style={styles.selectionSummary} accessibilityLiveRegion="polite">
         <Text style={styles.selectionText}>A: {start?.label ?? 'Tap the map to choose start'}</Text>
@@ -138,6 +205,17 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   pointTextActive: { color: colors.brand.primary },
+  locationButton: {
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand.primarySoft,
+    alignItems: 'center',
+  },
+  locationButtonText: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+  },
   map: { height: 280, borderRadius: radius.md },
   selectionSummary: {
     gap: spacing.xxs,

@@ -74,6 +74,10 @@ Displayed in `MapPreview` for Offer Ride.
 `SelectedLocation` used by autocomplete. Autocomplete remains available when a precise address is
 preferred.
 
+Use **Use my current location** to request device permission, center the map on the phone, and
+assign the current position to the active A or B field. Android location permission is requested
+only after the user taps that button.
+
 The picker uses Google Maps through `react-native-maps`. Android builds read the Google Maps SDK
 key from `GOOGLE_MAPS_API_KEY` or `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env` when using
 `npm run android`. Keep the key out of source control. For a direct Gradle build, pass it explicitly:
