@@ -14,6 +14,7 @@ export const routes = {
   profile: 'Profile' as const,
   /** @deprecated Use routes.profile */
   account: 'Account' as const,
+  editProfile: 'EditProfile' as const,
   verification: 'Verification' as const,
   adminReview: 'AdminReview' as const,
 

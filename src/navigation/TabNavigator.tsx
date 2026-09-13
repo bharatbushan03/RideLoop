@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { colors } from '@/constants/colors';
+import { tabBarStyle } from '@/constants/tab-bar';
 import { typography } from '@/constants/typography';
 
 // Import tab screens
@@ -45,8 +46,8 @@ export function TabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: colors.brand.primary,
         tabBarInactiveTintColor: colors.text.tertiary,
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarStyle: styles.tabBar,
+        tabBarShowLabel: false,
+        tabBarStyle,
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -124,16 +125,5 @@ const styles = StyleSheet.create({
   icon: {
     fontSize: 18,
     fontFamily: typography.fontFamily.sansSemiBold,
-  },
-  tabLabel: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: 11,
-  },
-  tabBar: {
-    backgroundColor: colors.surface.backgroundElevated,
-    borderTopColor: colors.surface.border,
-    minHeight: 68,
-    paddingTop: 6,
-    paddingBottom: 6,
   },
 });

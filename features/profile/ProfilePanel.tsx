@@ -1,12 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Alert, Image, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { StarRating } from '@/components/ui/StarRating';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
@@ -20,11 +19,9 @@ import {
 } from '@/hooks/use-notifications';
 import { usePublicRatings, useReportRating } from '@/hooks/use-ratings';
 import { useVerificationStatus } from '@/hooks/use-verification';
-import { useAdminRole } from '@/hooks/use-admin';
 import { useAuth } from '@/lib/auth-provider';
 import type { RideFlowTabNavigationProp } from '@/src/navigation';
 import { PREFERENCE_LABELS } from '@/types/notifications';
-import { permissionStatusLabel } from '@/utils/notifications';
 import { roleHintLabel } from '@/utils/profile';
 import { firstName } from '@/utils/rides';
 import { normalizeReportReason } from '@/utils/ratings';
@@ -33,12 +30,55 @@ const APP_VERSION = '1.0.0'; // You can import from package.json if needed
 
 type ProfilePanelNavigationProp = RideFlowTabNavigationProp<'Profile'>;
 
+function SectionHeading({
+  title,
+  action,
+  badge,
+}: {
+  title: string;
+  action?: string;
+  badge?: string;
+}) {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action ? <Text style={styles.sectionAction}>{action} ›</Text> : null}
+      {badge ? <Text style={styles.sectionBadge}>{badge}</Text> : null}
+    </View>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+  badge,
+  last = false,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  badge: string;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.infoRow, last && styles.infoRowLast]}>
+      <Text style={styles.infoIcon}>{icon}</Text>
+      <View style={styles.infoBody}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={styles.infoValue} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Text style={styles.infoBadge}>{badge}</Text>
+    </View>
+  );
+}
+
 export function ProfilePanel() {
   const navigation = useNavigation<ProfilePanelNavigationProp>();
   const { profile, session, logout } = useAuth();
   const { data: verification } = useVerificationStatus();
-  const { data: role } = useAdminRole();
-  const isStaff = role === 'admin' || role === 'moderator';
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -56,11 +96,6 @@ export function ProfilePanel() {
   const contactVerified = Boolean(session);
   const identityStatus = verification?.status ?? profile?.verification_status ?? 'unverified';
   const isGovVerified = verification?.isGovernmentIdVerified ?? false;
-  const ratingLabel =
-    profile && profile.rating_count > 0
-      ? `${profile.rating_avg.toFixed(1)} average · ${profile.rating_count} rating${profile.rating_count === 1 ? '' : 's'}`
-      : 'No ratings yet';
-
   const handleTogglePreference = (key: keyof typeof PREFERENCE_LABELS, value: boolean) => {
     if (!prefs) {
       return;
@@ -174,158 +209,257 @@ export function ProfilePanel() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title} accessibilityRole="header">
-        Profile
-      </Text>
-
-      <View style={styles.header}>
-        {profile?.avatar_url ? (
-          <Image
-            source={{ uri: profile.avatar_url }}
-            style={styles.avatar}
-            accessibilityLabel="Profile photo"
-          />
-        ) : (
-          <View style={styles.avatarFallback}>
-            <Text style={styles.avatarInitial}>
-              {(profile?.full_name ?? 'R').slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
-        )}
-        <View style={styles.headerText}>
-          <Text style={styles.name}>{profile?.full_name ?? 'RideLoop member'}</Text>
-          <Text style={styles.meta}>
-            {profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Pilot member'}
+      <View style={styles.topBar}>
+        <View>
+          <Text style={styles.brand}>RideLoop</Text>
+          <Text style={styles.topBarMeta}>Profile</Text>
+        </View>
+        <View style={styles.topBarActions}>
+          <Text style={styles.bell} accessibilityLabel="Notifications">
+            ♧
           </Text>
-          <VerificationStatusBadge status={identityStatus} />
+          {profile?.avatar_url ? (
+            <Image source={{ uri: profile.avatar_url }} style={styles.topAvatar} />
+          ) : (
+            <View style={styles.topAvatarFallback}>
+              <Text style={styles.avatarInitial}>{(profile?.full_name ?? 'R')[0]}</Text>
+            </View>
+          )}
         </View>
       </View>
 
-      <Card title="Personal information">
-        {profile?.email ? <Text style={styles.row}>Email: {profile.email}</Text> : null}
-        {profile?.phone ? <Text style={styles.row}>Phone: {profile.phone}</Text> : null}
-        {profile?.pilot_cohort ? (
-          <Text style={styles.row}>Pilot cohort: {profile.pilot_cohort}</Text>
-        ) : null}
+      <Card style={styles.heroCard}>
+        <View style={styles.heroHeader}>
+          {profile?.avatar_url ? (
+            <Image
+              source={{ uri: profile.avatar_url }}
+              style={styles.avatar}
+              accessibilityLabel="Profile photo"
+            />
+          ) : (
+            <View style={styles.avatarFallback}>
+              <Text style={styles.avatarInitial}>
+                {(profile?.full_name ?? 'R').slice(0, 1).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View style={styles.headerText}>
+            <View style={styles.nameLine}>
+              <Text style={styles.name} numberOfLines={1}>
+                {profile?.full_name ?? 'RideLoop member'}
+              </Text>
+              <Text style={styles.verifiedDot}>✓</Text>
+            </View>
+            <Text style={styles.ratingLine}>
+              ★ {profile?.rating_avg?.toFixed(1) ?? '0.0'}{' '}
+              <Text style={styles.meta}>({profile?.rating_count ?? 0} ratings)</Text>
+            </Text>
+            <Text style={styles.meta} numberOfLines={1}>
+              {profile?.rating_count ?? 0} completed rides ·{' '}
+              {profile?.pilot_cohort ?? 'RideLoop member'}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            onPress={() => navigation.navigate(routes.editProfile)}
+            style={styles.iconButton}
+          >
+            <Text style={styles.iconGlyph}>⚙</Text>
+          </Pressable>
+        </View>
+        <View style={styles.heroFooter}>
+          <Text style={styles.cohortPill}>▦ {profile?.pilot_cohort ?? 'Closed pilot'}</Text>
+          <Pressable
+            onPress={() => navigation.navigate(routes.editProfile)}
+            style={styles.editButton}
+          >
+            <Text style={styles.editButtonText}>✎ Edit Profile</Text>
+          </Pressable>
+        </View>
       </Card>
 
-      <Card title="Verification">
+      <SectionHeading title="Personal Information" action="Edit" />
+      <Card style={styles.moduleCard}>
+        <InfoRow
+          icon="♙"
+          label="Full Name"
+          value={profile?.full_name ?? 'Not added'}
+          badge="Legal Match"
+        />
+        <InfoRow
+          icon="⌕"
+          label="Mobile Phone"
+          value={profile?.phone ?? 'Not added'}
+          badge="Masked"
+        />
+        <InfoRow
+          icon="✉"
+          label="Primary Email"
+          value={profile?.email ?? 'Not added'}
+          badge="Verified"
+          last
+        />
+      </Card>
+
+      <SectionHeading
+        title="Verification & Trust"
+        badge={identityStatus === 'verified' ? 'Active' : 'In progress'}
+      />
+      <Card style={styles.moduleCard}>
+        <Text style={styles.moduleDescription}>
+          Verified users help build high-trust peer carpooling on every RideLoop corridor.
+        </Text>
         <VerificationBanner
           contactVerified={contactVerified}
           identityStatus={identityStatus}
           isGovernmentIdVerified={isGovVerified}
         />
         <Button
-          label="Manage identity verification"
+          label="View verification details"
           variant="secondary"
           fullWidth
           onPress={() => navigation.navigate(routes.verification)}
           style={styles.cardAction}
         />
-        {isStaff ? (
-          <Button
-            label="Admin dashboard"
-            variant="ghost"
-            fullWidth
-            onPress={() => navigation.navigate(routes.adminDashboard)}
-            style={styles.cardAction}
-          />
-        ) : null}
-        <Button
-          label="Driver verification"
-          variant="ghost"
-          fullWidth
-          onPress={() => navigation.navigate(routes.driverVerification)}
-          style={styles.cardAction}
-        />
       </Card>
 
-      <Card title="Ratings">
-        <Text style={styles.row}>{ratingLabel}</Text>
+      <SectionHeading
+        title="How I use RideLoop"
+        badge={profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Rider'}
+      />
+      <Card style={styles.moduleCard}>
+        <View style={styles.segmentedControl}>
+          {(['rider', 'driver', 'both'] as const).map((role) => (
+            <View
+              key={role}
+              style={[styles.segment, profile?.role_hint === role && styles.segmentActive]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  profile?.role_hint === role && styles.segmentTextActive,
+                ]}
+              >
+                {role === 'rider' ? 'Rider' : role === 'driver' ? 'Driver' : 'Both'}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <Text style={styles.moduleDescription}>
+          Book open seats or offer empty car seats on your scheduled commute routes.
+        </Text>
+      </Card>
+
+      {profile?.role_hint !== 'rider' ? (
+        <>
+          <SectionHeading title="Driver Information" badge="Active driver" />
+          <Card style={styles.moduleCard}>
+            <InfoRow
+              icon="▣"
+              label="Registered Vehicle"
+              value={
+                [profile?.vehicle_make, profile?.vehicle_model].filter(Boolean).join(' ') ||
+                'Vehicle not added'
+              }
+              badge="Verified"
+            />
+            <InfoRow
+              icon="▤"
+              label="Vehicle Plate"
+              value={profile?.vehicle_plate ?? 'Not added'}
+              badge="Private"
+              last
+            />
+            <Button
+              label="Manage driver verification"
+              variant="secondary"
+              fullWidth
+              onPress={() => navigation.navigate(routes.driverVerification)}
+              style={styles.cardAction}
+            />
+          </Card>
+        </>
+      ) : null}
+
+      <SectionHeading title="Ratings & Feedback" badge={`${profile?.rating_count ?? 0} ratings`} />
+      <Card style={styles.moduleCard}>
+        <View style={styles.ratingSummary}>
+          <Text style={styles.ratingValue}>{profile?.rating_avg?.toFixed(1) ?? '0.0'}</Text>
+          <View>
+            <StarRating value={profile?.rating_avg ?? 0} size={16} readonly />
+            <Text style={styles.meta}>out of 5.0</Text>
+          </View>
+        </View>
         {receivedRatings.length > 0 ? (
           <View style={styles.ratingList}>
             {receivedRatings.map((rating) => renderRatingSummary(rating))}
           </View>
-        ) : null}
-        <Text style={styles.hint}>
-          Ratings come from completed pilot rides. You can report an inappropriate review — a pilot
-          admin will review it.
-        </Text>
+        ) : (
+          <Text style={styles.hint}>Complete a ride to start building your community rating.</Text>
+        )}
       </Card>
 
-      <Card title="Notifications">
-        <View style={styles.pushRow}>
-          <View style={styles.pushRowText}>
-            <Text style={styles.rowLabel}>Push notifications</Text>
-            <Text style={styles.hint}>
-              Status: {permissionStatusLabel(permissionStatus)}. In-app updates always appear on My
-              Rides.
-            </Text>
+      <SectionHeading title="Preferences" />
+      <Card style={styles.moduleCard}>
+        <View style={styles.preferenceRow}>
+          <View style={styles.preferenceText}>
+            <Text style={styles.rowLabel}>Notifications</Text>
+            <Text style={styles.hint}>Ride requests and pickup alerts</Text>
           </View>
           {permissionStatus === 'granted' ? (
-            <Text style={styles.pushEnabled} accessibilityRole="text">
-              Enabled
-            </Text>
+            <Text style={styles.pushEnabled}>Enabled</Text>
           ) : permissionStatus === 'denied' ? (
             <Button
               label="Open settings"
               variant="secondary"
+              size="sm"
               onPress={() => void openSettings()}
-              style={styles.pushAction}
             />
           ) : (
             <Button
               label="Enable"
               variant="secondary"
+              size="sm"
               onPress={() => enablePush.mutate()}
               loading={enablePush.isPending}
-              style={styles.pushAction}
             />
           )}
         </View>
-        {permissionStatus === 'denied' ? (
-          <Text style={styles.hint}>
-            Push is disabled for RIDELOOP in your device settings. You can still see updates in the
-            app.
-          </Text>
-        ) : null}
-        {prefs ? (
-          <View style={styles.toggleList}>
-            {(Object.keys(PREFERENCE_LABELS) as (keyof typeof PREFERENCE_LABELS)[]).map((key) => (
+        {prefs
+          ? (Object.keys(PREFERENCE_LABELS) as (keyof typeof PREFERENCE_LABELS)[]).map((key) => (
               <View key={key} style={styles.toggleRow}>
                 <Text style={styles.rowLabel}>{PREFERENCE_LABELS[key]}</Text>
                 <Switch
                   value={prefs[key]}
                   onValueChange={(value) => handleTogglePreference(key, value)}
-                  trackColor={{ true: colors.brand.primary, false: colors.surface.border }}
-                  thumbColor={colors.surface.background}
+                  trackColor={{ true: colors.brand.accent, false: colors.surface.borderStrong }}
+                  thumbColor={colors.surface.backgroundElevated}
                   accessibilityLabel={PREFERENCE_LABELS[key]}
                 />
               </View>
-            ))}
-          </View>
-        ) : null}
+            ))
+          : null}
       </Card>
 
-      <Card title="Safety">
-        <Text style={styles.hint}>
-          Emergency contacts, SOS, trip sharing, safety information, and the tools to report or
-          block another user.
-        </Text>
+      <SectionHeading title="Privacy & Safety" />
+      <Card style={styles.safetyCard}>
+        <Text style={styles.safetyIcon}>♢</Text>
+        <View style={styles.preferenceText}>
+          <Text style={styles.rowLabel}>Safety Center</Text>
+          <Text style={styles.hint}>SOS, trusted contacts, and trip sharing</Text>
+        </View>
         <Button
-          label="Open Safety Center"
+          label="Open"
           variant="secondary"
-          fullWidth
+          size="sm"
           onPress={() => navigation.navigate(routes.safetyCenter, {})}
-          style={styles.cardAction}
         />
       </Card>
 
-      <Card title="Settings">
-        <Text style={styles.row}>App version: {APP_VERSION}</Text>
-        <Text style={styles.row}>Build: closed pilot</Text>
-        <Text style={styles.hint}>Corridor preferences will live here later.</Text>
-      </Card>
+      <Text style={styles.privacyNote}>
+        🔒 Private documents and phone numbers are never shown publicly.
+      </Text>
 
       {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
 
@@ -336,13 +470,276 @@ export function ProfilePanel() {
         loading={loggingOut}
         onPress={() => void handleLogout()}
       />
+      <Text style={styles.version}>RideLoop v{APP_VERSION} · Closed pilot</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xl,
+    gap: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
+  brand: {
+    fontFamily: typography.fontFamily.displayMedium,
+    fontSize: typography.size.xl,
+    color: colors.brand.primary,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  topBarMeta: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  bell: {
+    fontSize: 24,
+    color: colors.text.primary,
+  },
+  topAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+  },
+  topAvatarFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCard: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  heroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  verifiedDot: {
+    color: colors.text.inverse,
+    backgroundColor: colors.brand.accent,
+    borderRadius: radius.full,
+    width: 18,
+    height: 18,
+    textAlign: 'center',
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size.xs,
+  },
+  ratingLine: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.state.warning,
+    marginTop: spacing.xs,
+  },
+  iconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconGlyph: {
+    fontSize: 20,
+    color: colors.text.secondary,
+  },
+  heroFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.surface.border,
+    paddingTop: spacing.md,
+  },
+  cohortPill: {
+    flex: 1,
+    overflow: 'hidden',
+    backgroundColor: colors.surface.background,
+    color: colors.brand.primaryMuted,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+  },
+  editButton: {
+    backgroundColor: colors.surface.backgroundElevated,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  editButtonText: {
+    color: colors.brand.primaryMuted,
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+  },
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.sm,
+  },
+  sectionTitle: {
+    flex: 1,
+    fontFamily: typography.fontFamily.displayMedium,
+    fontSize: typography.size.lg,
+    color: colors.text.primary,
+  },
+  sectionAction: {
+    color: colors.brand.primaryMuted,
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+  },
+  sectionBadge: {
+    color: colors.text.success,
+    backgroundColor: colors.state.successSoft,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+  },
+  moduleCard: {
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  moduleDescription: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+    lineHeight: typography.size.xs * typography.lineHeight.relaxed,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.md,
+    marginBottom: spacing.xs,
+  },
+  infoRowLast: {
+    marginBottom: 0,
+  },
+  infoIcon: {
+    width: 28,
+    textAlign: 'center',
+    color: colors.text.secondary,
+    fontSize: typography.size.lg,
+  },
+  infoBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  infoLabel: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
+  },
+  infoValue: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.primary,
+    marginTop: spacing.xxs,
+  },
+  infoBadge: {
+    color: colors.text.success,
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: 10,
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.md,
+  },
+  segment: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm,
+  },
+  segmentActive: {
+    backgroundColor: colors.surface.card,
+    elevation: 1,
+  },
+  segmentText: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
+  },
+  segmentTextActive: {
+    color: colors.brand.primary,
+    fontFamily: typography.fontFamily.sansSemiBold,
+  },
+  ratingSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.md,
+  },
+  ratingValue: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size['3xl'],
+    color: colors.brand.primary,
+  },
+  preferenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  preferenceText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  safetyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.state.errorSoft,
+  },
+  safetyIcon: {
+    color: colors.state.error,
+    fontSize: 26,
+  },
+  privacyNote: {
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    color: colors.text.secondary,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    lineHeight: typography.size.xs * typography.lineHeight.relaxed,
+  },
+  version: {
+    textAlign: 'center',
+    color: colors.text.tertiary,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: 10,
   },
   title: {
     fontFamily: typography.fontFamily.display,

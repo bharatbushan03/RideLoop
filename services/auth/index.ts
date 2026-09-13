@@ -24,6 +24,10 @@ export type CompleteProfileInput = {
   roleHint: RoleHint;
 };
 
+export type UpdateProfileInput = Omit<CompleteProfileInput, 'avatarUri'> & {
+  avatarUri?: string;
+};
+
 function ensureConfigured(): AuthError | null {
   if (!env.isConfigured) {
     return {
@@ -330,6 +334,39 @@ export async function completeProfile(
       // Return original error
     }
 
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}
+
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileInput,
+): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  const configError = ensureConfigured();
+  if (configError) {
+    return { ok: false, error: configError };
+  }
+
+  try {
+    const avatarUrl = input.avatarUri ? await uploadAvatar(userId, input.avatarUri) : undefined;
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: input.fullName.trim(),
+        phone: input.phone?.trim() || null,
+        email: input.email?.trim() || null,
+        ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+        role_hint: input.roleHint,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+
+    return { ok: true };
+  } catch (error) {
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
 }

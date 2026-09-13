@@ -35,6 +35,7 @@ import DriverVerificationScreen from '@/app/driver-verification';
 import DriverDocumentsScreen from '@/app/driver-documents';
 import AdminDashboardScreen from '@/app/admin';
 import PilotAccessScreen from '@/app/pilot-access';
+import EditProfileScreen from '@/app/edit-profile';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -49,6 +50,7 @@ export type RootStackParamList = {
   DriverVerification: undefined;
   DriverDocuments: undefined;
   AdminDashboard: undefined;
+  EditProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -85,6 +87,19 @@ export function RootNavigator() {
           },
         }}
       >
+        <Stack.Screen
+          name="EditProfile"
+          component={EditProfileScreen}
+          options={{
+            headerShown: true,
+            title: 'Edit profile',
+            headerBackTitle: 'Back',
+            headerTintColor: colors.brand.primary,
+            headerTitleStyle: {
+              fontFamily: 'Outfit_600SemiBold',
+            },
+          }}
+        />
         {!isAuthenticated || !isProfileComplete ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
         ) : canAccessPilot ? (
