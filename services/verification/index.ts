@@ -5,7 +5,7 @@ import { manualVerificationProvider } from '@/services/verification/manual-provi
 
 /**
  * Future: register HyperVergeProvider, OnfidoProvider, etc.
- * Selected via env EXPO_PUBLIC_VERIFICATION_PROVIDER in production.
+ * Selected via env VERIFICATION_PROVIDER in production.
  */
 const providers: Record<VerificationProvider, IdentityVerificationProvider> = {
   manual: manualVerificationProvider,

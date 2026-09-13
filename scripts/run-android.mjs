@@ -73,7 +73,7 @@ if (!fs.existsSync(adbPath)) {
 const env = {
   ...process.env,
   ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY:
-    process.env.GOOGLE_MAPS_API_KEY ?? process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '',
+    process.env.GOOGLE_MAPS_API_KEY ?? process.env.GOOGLE_MAPS_API_KEY ?? '',
   ANDROID_HOME: androidSdk,
   ANDROID_SDK_ROOT: androidSdk,
   PATH: prependPath(process.env.PATH, platformTools, emulator),

@@ -1,8 +1,8 @@
 {
   "name": "RideLoop",
-  "displayName": "RideLoop",
+  "displayName": "RIDELOOP",
   "expo": {
-    "name": "RideLoop",
+    "name": "RIDELOOP",
     "slug": "rideloop",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -88,7 +88,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "RideLoop uses your photo library for optional profile pictures."
+          "photosPermission": "RIDELOOP uses your photo library for optional profile pictures."
         }
       ]
     ],

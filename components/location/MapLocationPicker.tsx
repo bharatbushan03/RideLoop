@@ -1,5 +1,4 @@
 import MapView, {
-  PROVIDER_GOOGLE,
   type MapPressEvent,
   type Region,
   type UserLocationChangeEvent,
@@ -101,7 +100,7 @@ export function MapLocationPicker({
         PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION!,
         {
           title: 'Use your location',
-          message: 'RideLoop uses your location to set the trip point on the map.',
+          message: 'RIDELOOP uses your location to set the trip point on the map.',
           buttonPositive: 'Allow',
         },
       );
@@ -159,7 +158,6 @@ export function MapLocationPicker({
       <View style={styles.mapContainer}>
         <MapView
           ref={mapRef}
-          provider={PROVIDER_GOOGLE}
           style={styles.map}
           initialRegion={region}
           onPress={handleMapPress}

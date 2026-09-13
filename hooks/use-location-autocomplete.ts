@@ -27,7 +27,7 @@ export function useLocationAutocomplete() {
 
     if (!mapsService.isConfigured()) {
       setPredictions([]);
-      setError(mapsService.isMock ? null : 'OpenStreetMap is available. Maps services are ready.');
+      setError(mapsService.isMock ? null : 'Google Maps is not configured.');
       return;
     }
 

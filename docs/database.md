@@ -118,8 +118,8 @@ Clients cannot update/delete ratings or change another user’s `rating_*`, `ver
 Point `.env` at local Supabase after `supabase start`:
 
 ```bash
-EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from supabase start>
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=<anon key from supabase start>
 ```
 
 TypeScript types live in `types/database.ts` and should stay aligned with these migrations.

@@ -16,7 +16,7 @@ const OPTIONS: RoleHint[] = ['driver', 'rider', 'both'];
 export function RoleHintSelector({ value, onChange }: RoleHintSelectorProps) {
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>How do you plan to use RideLoop?</Text>
+      <Text style={styles.label}>How do you plan to use RIDELOOP?</Text>
       <View style={styles.options}>
         {OPTIONS.map((option) => {
           const selected = value === option;

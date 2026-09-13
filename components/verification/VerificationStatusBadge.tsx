@@ -28,7 +28,7 @@ export function identityStatusMessage(status: VerificationStatus): string {
 }
 
 /**
- * Honest review label. RideLoop does not perform automated government-ID
+ * Honest review label. RIDELOOP does not perform automated government-ID
  * checks in this build — verification is a manual pilot review, so we never
  * claim "government ID verified" even when the backend status is verified.
  */

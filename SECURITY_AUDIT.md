@@ -21,7 +21,7 @@
 
 ### 1. Supabase Anon Key Exposed to Client
 
-- **Finding:** `EXPO_PUBLIC_SUPABASE_ANON_KEY` is available to the entire client bundle. While RLS restricts what the anon key can access, any compromised client session inherits the anon key's permissions.
+- **Finding:** `SUPABASE_ANON_KEY` is available to the entire client bundle. While RLS restricts what the anon key can access, any compromised client session inherits the anon key's permissions.
 - **Severity:** High
 - **Risk:** If the client is compromised (JS bundle theft, debug menu, screen recording), the attacker has an authenticated Supabase session with the same permissions as the app. The anon key can perform any operation allowed by RLS policies (read profiles, rides, ride_requests, ratings; insert ride_requests, ratings).
 - **Fix:** Ensure all sensitive operations go through security-definer RPCs that enforce business logic. Do not rely on RLS alone for authorization. Consider moving sensitive config to service_role-only endpoints.
@@ -185,7 +185,7 @@ Updated `supabase/migrations/20260817090000_admin_system.sql`:
 - Function now returns only: `user_id, full_name, role_hint, role`
 - Added `admin_get_user_details(p_user_id uuid)` for targeted moderation actions that _do_ include phone/email when explicitly needed
 
-**C3: Remove raw PII from seed data**
+### C3: Remove raw PII from seed data
 
 Updated `supabase/seed.sql`:
 
@@ -210,7 +210,7 @@ Updated `supabase/migrations/20260817080000_driver_verification.sql`:
 
 ### High-Fix Fixes
 
-**H1: Reduce rating comment max length and add moderation hint**
+### H1: Reduce rating comment max length and add moderation hint
 
 Updated `supabase/migrations/20260817060000_two_way_ratings.sql`:
 
@@ -225,7 +225,7 @@ No code change needed — the function already has proper RLS checks. Updated th
 
 Already fixed in C4 above.
 
-**H5: Add session expiry feedback on password change**
+### H5: Add session expiry feedback on password change
 
 No code change needed — Supabase handles session invalidation on password reset. Added documentation note.
 
@@ -263,7 +263,7 @@ Updated `supabase/migrations/20260817070000_safety_center.sql`:
 
 - Changed `grant execute on function public.is_blocked(uuid, uuid) to authenticated, anon;` to `grant execute on function public.is_blocked(uuid, uuid) to authenticated;`
 
-**M1: Evaluate realtime need**
+### M1: Evaluate realtime need
 
 No code change needed for this audit. Documented as a review item.
 

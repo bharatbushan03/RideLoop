@@ -1,6 +1,6 @@
-# RideLoop
+# RIDELOOP
 
-Closed-pilot MVP shell for **RideLoop** — a carpool-matching app that connects:
+Closed-pilot MVP shell for **RIDELOOP** — a carpool-matching app that connects:
 
 1. **Drivers** already traveling A → B with spare seats
 2. **Riders** looking for a seat along the same route
@@ -64,14 +64,14 @@ Fill in `.env` with your keys (see below).
 
 | Variable                        | Required           | Description                                                 |
 | ------------------------------- | ------------------ | ----------------------------------------------------------- |
-| `EXPO_PUBLIC_SUPABASE_URL`      | Yes (for live API) | Supabase project URL                                        |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key                                    |
-| `EXPO_PUBLIC_AZURE_MAPS_KEY`    | Production         | Azure Maps subscription key — restrict in Azure Portal      |
-| `EXPO_PUBLIC_MAPS_USE_MOCK`     | Optional           | `true` to use mock provider in dev (disabled in production) |
-| `EXPO_PUBLIC_APP_ENV`           | Optional           | `development` \| `staging` \| `production`                  |
-| `EXPO_PUBLIC_PILOT_NAME`        | Optional           | Pilot badge label                                           |
+| `SUPABASE_URL`                  | Yes (for live API) | Supabase project URL                                        |
+| `SUPABASE_ANON_KEY`             | Yes (for live API) | Supabase anon/public key                                    |
+| `AZURE_MAPS_KEY`                | Production         | Azure Maps subscription key — restrict in Azure Portal      |
+| `MAPS_USE_MOCK`                 | Optional           | `true` to use mock provider in dev (disabled in production) |
+| `APP_ENV`                       | Optional           | `development` \| `staging` \| `production`                  |
+| `PILOT_NAME`                    | Optional           | Pilot badge label                                           |
 
-Expo only exposes variables prefixed with `EXPO_PUBLIC_` to the client bundle. Restart Metro after changing `.env`.
+Client variables are loaded from `.env` and inlined at build time. Restart Metro after changing `.env`.
 
 The app boots with placeholder Supabase values so the shell can run before credentials are ready. Profile/API calls stay inactive until real keys are set.
 
@@ -120,7 +120,7 @@ Do **not** run `supabase/seed.sql` against production.
 
 Core tables: `profiles`, `rides`, `ride_requests`, `ratings`, plus `public_profiles` view.
 
-4. Keep Auth invite-only for the closed pilot (disable open sign-ups in Supabase Auth settings).
+1. Keep Auth invite-only for the closed pilot (disable open sign-ups in Supabase Auth settings).
 
 ## Run
 
@@ -215,7 +215,7 @@ Phone/email OTP via Supabase Auth with Expo Router guards.
 | Create Profile | `/(auth)/create-profile` | Name, contact, role hint, optional photo |
 | Account        | `/(tabs)/account`        | Status, verification banners, logout     |
 
-**Authentication vs identity verification**
+### Authentication vs identity verification
 
 - OTP confirms contact ownership: _"Your contact information has been verified."_
 - Identity verification is separate (`verification_status` on profile): _"Your identity has been verified."_

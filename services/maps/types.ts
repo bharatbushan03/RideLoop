@@ -1,7 +1,7 @@
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
 import type { MapPreviewOptions, RouteEstimate, SelectedLocation } from '@/types/location';
 
-export type MapsProviderKind = 'openstreetmap' | 'mock' | 'none';
+export type MapsProviderKind = 'google' | 'osm' | 'mock' | 'none';
 
 export type MapsService = {
   readonly providerKind: MapsProviderKind;

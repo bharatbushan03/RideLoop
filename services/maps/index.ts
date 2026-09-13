@@ -1,6 +1,7 @@
 import { env } from '@/lib/env';
+import { GoogleMapsProvider } from '@/services/maps/google-provider';
+import { OSMMapsProvider } from '@/services/maps/osm-provider';
 import { MockMapsProvider } from '@/services/maps/mock-provider';
-import { OpenStreetMapProvider } from '@/services/maps/openstreetmap-provider';
 import type { MapsService } from '@/services/maps/types';
 
 class UnconfiguredMapsProvider implements MapsService {
@@ -29,7 +30,7 @@ class UnconfiguredMapsProvider implements MapsService {
 
   async resolveLocation(): Promise<never> {
     throw new Error(
-      'Maps is not configured. Enable EXPO_PUBLIC_MAPS_USE_MOCK=true for local development.',
+      'Maps is not configured. Enable MAPS_USE_MOCK=true for local development.',
     );
   }
 
@@ -42,22 +43,18 @@ class UnconfiguredMapsProvider implements MapsService {
   }
 }
 
-function shouldUseMockProvider(): boolean {
-  if (env.appEnv === 'production') {
-    return false;
-  }
-  return env.mapsUseMock;
-}
-
 function createMapsService(): MapsService {
-  if (shouldUseMockProvider()) {
+  if (env.mapsUseMock) {
     return new MockMapsProvider();
   }
 
-  // OpenStreetMap doesn't require API keys, so always use it in production
-  const osm = new OpenStreetMapProvider();
-  if (osm.isConfigured()) {
-    return osm;
+  if (env.mapsUseOsm || !env.googleMapsApiKey) {
+    return new OSMMapsProvider();
+  }
+
+  const google = new GoogleMapsProvider();
+  if (google.isConfigured()) {
+    return google;
   }
 
   return new UnconfiguredMapsProvider();
@@ -67,7 +64,9 @@ export const mapsService: MapsService = createMapsService();
 
 export function getMapsProviderLabel(): string {
   switch (mapsService.providerKind) {
-    case 'openstreetmap':
+    case 'google':
+      return 'Google Maps';
+    case 'osm':
       return 'OpenStreetMap';
     case 'mock':
       return 'Mock (development only)';
@@ -77,4 +76,6 @@ export function getMapsProviderLabel(): string {
 }
 
 export type { MapsService } from '@/services/maps/types';
-export { MockMapsProvider, OpenStreetMapProvider };
+export { GoogleMapsProvider };
+export { OSMMapsProvider };
+export { MockMapsProvider };

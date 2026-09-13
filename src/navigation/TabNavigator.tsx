@@ -132,6 +132,8 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: colors.surface.backgroundElevated,
     borderTopColor: colors.surface.border,
-    minHeight: 56,
+    minHeight: 68,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
 });

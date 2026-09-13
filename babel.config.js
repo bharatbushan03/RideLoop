@@ -1,12 +1,12 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
-// Load EXPO_PUBLIC_* vars from .env and inline them at build time.
+// Load client vars from .env and inline them at build time.
 // React Native CLI's Metro does not inline these automatically (unlike Expo's preset).
 const envFile = path.resolve(__dirname, '.env');
 const parsedEnv = dotenv.config({ path: envFile, quiet: true }).parsed ?? {};
 
-function inlineExpoPublicEnv() {
+function inlineClientEnv() {
   function isProcessEnv(node) {
     return (
       node?.type === 'MemberExpression' &&
@@ -18,14 +18,14 @@ function inlineExpoPublicEnv() {
   }
 
   return {
-    name: 'inline-expo-public-env',
+    name: 'inline-client-env',
     visitor: {
       MemberExpression(nodePath) {
         const node = nodePath.node;
         if (
           isProcessEnv(node.object) &&
           node.property.type === 'Identifier' &&
-          node.property.name.startsWith('EXPO_PUBLIC_')
+          Object.prototype.hasOwnProperty.call(parsedEnv, node.property.name)
         ) {
           const value = parsedEnv[node.property.name];
           if (value !== undefined) {
@@ -40,7 +40,7 @@ function inlineExpoPublicEnv() {
 module.exports = {
   presets: ['module:metro-react-native-babel-preset'],
   plugins: [
-    inlineExpoPublicEnv,
+    inlineClientEnv,
     [
       'module-resolver',
       {

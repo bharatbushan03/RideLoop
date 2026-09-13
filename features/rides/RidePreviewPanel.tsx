@@ -109,7 +109,7 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
           • Departure must stay in the future — you can edit the ride after publishing.
         </Text>
         <Text style={styles.note}>
-          • Riders pay drivers directly; RideLoop does not process payments.
+          • Riders pay drivers directly; RIDELOOP does not process payments.
         </Text>
         <Text style={styles.note}>• Your phone number and email are never shown to riders.</Text>
       </Card>

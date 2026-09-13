@@ -1,5 +1,5 @@
 export function formatPilotLabel(pilotName: string): string {
-  return pilotName.trim().length > 0 ? pilotName.trim() : 'RideLoop Closed Pilot';
+  return pilotName.trim().length > 0 ? pilotName.trim() : 'RIDELOOP Closed Pilot';
 }
 
 export function initialsFromName(name: string | null | undefined): string {

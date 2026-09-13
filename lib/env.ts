@@ -1,6 +1,6 @@
 /**
  * Typed environment access for RideLoop.
- * Only EXPO_PUBLIC_* variables are available in the client bundle.
+ * Client environment variables are loaded from .env and inlined by Babel.
  */
 
 export type AppEnv = 'development' | 'staging' | 'production';
@@ -21,22 +21,21 @@ function optionalEnv(value: string | undefined, fallback: string): string {
   return value.trim();
 }
 
-const rawAppEnv = optionalEnv(process.env.EXPO_PUBLIC_APP_ENV, 'development');
+const rawAppEnv = optionalEnv(process.env.APP_ENV, 'development');
 
 export const env = {
-  supabaseUrl: optionalEnv(
-    process.env.EXPO_PUBLIC_SUPABASE_URL,
-    'https://your-project-ref.supabase.co',
-  ),
-  supabaseAnonKey: optionalEnv(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY, 'your-anon-key'),
-  /** OpenStreetMap doesn't require API keys */
-  mapsUseMock: optionalEnv(process.env.EXPO_PUBLIC_MAPS_USE_MOCK, 'false') === 'true',
+  supabaseUrl: optionalEnv(process.env.SUPABASE_URL, 'https://your-project-ref.supabase.co'),
+  supabaseAnonKey: optionalEnv(process.env.SUPABASE_ANON_KEY, 'your-anon-key'),
+  googleMapsApiKey: optionalEnv(process.env.GOOGLE_MAPS_API_KEY, ''),
+  googlePlacesApiKey: optionalEnv(process.env.GOOGLE_PLACES_API_KEY, ''),
+  mapsUseOsm: optionalEnv(process.env.MAPS_USE_OSM, 'false') === 'true',
+  mapsUseMock: optionalEnv(process.env.MAPS_USE_MOCK, 'false') === 'true',
   appEnv: rawAppEnv as AppEnv,
-  pilotName: optionalEnv(process.env.EXPO_PUBLIC_PILOT_NAME, 'RideLoop Closed Pilot'),
+  pilotName: optionalEnv(process.env.PILOT_NAME, 'RideLoop Closed Pilot'),
   isDev: rawAppEnv === 'development',
   isConfigured: (() => {
-    const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-    const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+    const url = process.env.SUPABASE_URL ?? '';
+    const key = process.env.SUPABASE_ANON_KEY ?? '';
     return (
       url.length > 0 &&
       !url.includes('your-project-ref') &&
@@ -47,27 +46,26 @@ export const env = {
   /** Pilot configuration flags (read from Supabase pilot_config table at runtime).
    *  These are the default values applied when the pilot_config table is seeded.
    *  Admins can override via the admin panel or RPC functions. */
-  requireIdVerification:
-    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_ID_VERIFICATION, 'true') === 'true',
+  requireIdVerification: optionalEnv(process.env.REQUIRE_ID_VERIFICATION, 'true') === 'true',
   requireDriverVerification:
-    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_DRIVER_VERIFICATION, 'true') === 'true',
+    optionalEnv(process.env.REQUIRE_DRIVER_VERIFICATION, 'true') === 'true',
   requireVehicleVerification:
-    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_VEHICLE_VERIFICATION, 'false') === 'true',
+    optionalEnv(process.env.REQUIRE_VEHICLE_VERIFICATION, 'false') === 'true',
   requireInsuranceVerification:
-    optionalEnv(process.env.EXPO_PUBLIC_REQUIRE_INSURANCE_VERIFICATION, 'false') === 'true',
-  enablePayments: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_PAYMENTS, 'false') === 'true',
-  enableChat: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_CHAT, 'false') === 'true',
-  enablePublicSignup: optionalEnv(process.env.EXPO_PUBLIC_ENABLE_PUBLIC_SIGNUP, 'false') === 'true',
+    optionalEnv(process.env.REQUIRE_INSURANCE_VERIFICATION, 'false') === 'true',
+  enablePayments: optionalEnv(process.env.ENABLE_PAYMENTS, 'false') === 'true',
+  enableChat: optionalEnv(process.env.ENABLE_CHAT, 'false') === 'true',
+  enablePublicSignup: optionalEnv(process.env.ENABLE_PUBLIC_SIGNUP, 'false') === 'true',
 } as const;
 
 /** Strict check used when a live Supabase connection is required. */
 export function assertSupabaseConfigured(): void {
-  requireEnv('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL);
-  requireEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
+  requireEnv('SUPABASE_URL', process.env.SUPABASE_URL);
+  requireEnv('SUPABASE_ANON_KEY', process.env.SUPABASE_ANON_KEY);
 
   if (!env.isConfigured) {
     throw new Error(
-      'Supabase is not configured. Update EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env.',
+      'Supabase is not configured. Update SUPABASE_URL and SUPABASE_ANON_KEY in .env.',
     );
   }
 }

@@ -1,6 +1,8 @@
 # RideLoop Launch Readiness Audit
 
-_Closed-pilot pre-launch audit — TypeScript, React Native CLI, Supabase Postgres with RLS_
+## Closed-pilot pre-launch audit
+
+TypeScript, React Native CLI, Supabase Postgres with RLS
 
 **Current state**: Closed pilot (SDK 57, RN 0.86.2, New Architecture enabled)
 **Distinction**: CLOSED PILOT READY vs PUBLIC LAUNCH READY
@@ -54,15 +56,15 @@ _Closed-pilot pre-launch audit — TypeScript, React Native CLI, Supabase Postgr
 
 ## 3. Security
 
-| Aspect                                         | Status    | Notes                                                                                                                                                                                                                           |
-| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase anon key exposure                     | 🟡 YELLOW | `EXPO_PUBLIC_SUPABASE_ANON_KEY` available to client. RLS restricts access, but compromised client inherits anon key permissions. All sensitive ops go through security-definer RPCs. ✅ Fix documented in SECURITY_AUDIT.md C1. |
-| `protect_profile_private_fields` trigger race  | 🔴 RED    | **Critical**: `complete_pilot_profile()` performs `set_config` toggle before/after profile update. Race condition could allow self-elevation of `account_status` or `verification_status`. Fix pending (SECURITY_AUDIT.md C1).  |
-| `pilot_config` accessible by authenticated     | 🟡 YELLOW | ✅ Fixed in audit: grant select revoked from authenticated, now service_role only. Config `pilot_config_bool()` defaults to fail-closed (`true` when key missing).                                                              |
-| Realtime enabled                               | 🟡 YELLOW | `realtime.enabled = true` in config.toml. App may not subscribe. Risk: if RLS misconfigured, realtime could leak data. Recommend disabling if not used, or auditing subscriptions.                                              |
-| Input sanitization in `complete_pilot_profile` | 🟡 YELLOW | Phone/email stored as plain text with no format validation. Could store strings that break UI/downstream. Fix pending (SECURITY_AUDIT.md M3).                                                                                   |
-| Blocks table RLS                               | 🟡 YELLOW | `is_blocked()` grants execute to `anon`. Allows social graph enumeration. Revoke anon grant (SECURITY_AUDIT.md M4).                                                                                                             |
-| Audit logging                                  | 🟢 GREEN  | `admin_audit_logs` written only by security-definer RPC `log_admin_action()`. Clients cannot forge entries.                                                                                                                     |
+| Aspect                                         | Status    | Notes                                                                                                                                                                                                                          |
+| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Supabase anon key exposure                     | 🟡 YELLOW | `SUPABASE_ANON_KEY` available to client. RLS restricts access, but compromised client inherits anon key permissions. All sensitive ops go through security-definer RPCs. ✅ Fix documented in SECURITY_AUDIT.md C1.            |
+| `protect_profile_private_fields` trigger race  | 🔴 RED    | **Critical**: `complete_pilot_profile()` performs `set_config` toggle before/after profile update. Race condition could allow self-elevation of `account_status` or `verification_status`. Fix pending (SECURITY_AUDIT.md C1). |
+| `pilot_config` accessible by authenticated     | 🟡 YELLOW | ✅ Fixed in audit: grant select revoked from authenticated, now service_role only. Config `pilot_config_bool()` defaults to fail-closed (`true` when key missing).                                                             |
+| Realtime enabled                               | 🟡 YELLOW | `realtime.enabled = true` in config.toml. App may not subscribe. Risk: if RLS misconfigured, realtime could leak data. Recommend disabling if not used, or auditing subscriptions.                                             |
+| Input sanitization in `complete_pilot_profile` | 🟡 YELLOW | Phone/email stored as plain text with no format validation. Could store strings that break UI/downstream. Fix pending (SECURITY_AUDIT.md M3).                                                                                  |
+| Blocks table RLS                               | 🟡 YELLOW | `is_blocked()` grants execute to `anon`. Allows social graph enumeration. Revoke anon grant (SECURITY_AUDIT.md M4).                                                                                                            |
+| Audit logging                                  | 🟢 GREEN  | `admin_audit_logs` written only by security-definer RPC `log_admin_action()`. Clients cannot forge entries.                                                                                                                    |
 
 **Verdict**: 🔴 RED for critical trigger race condition. 🟡 YELLOW for several PII/social-graph leaks. Must fix before public launch.
 
@@ -330,18 +332,18 @@ _Closed-pilot pre-launch audit — TypeScript, React Native CLI, Supabase Postgr
 
 ## 20. Deployment
 
-| Aspect                     | Status    | Notes                                                                                                                                                                                                          |
-| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EAS configuration          | 🟡 YELLOW | `eas.json` with dev build profiles: `development`, `preview`, `production`. ✅                                                                                                                                 |
-| Dev builds                 | 🟡 YELLOW | `npm run cli:run-android` — local build with `expo run:android` (no EAS account needed). `npm run dev:run-android` — EAS cloud dev build (requires account). ✅ Both paths documented.                         |
-| iOS builds                 | 🟡 YELLOW | `npm run cli:run-ios` — local build requires Mac + Xcode 15.0+. `npm run dev:run-ios` — EAS cloud. ⚠️ **Constraint**: Mac required for iOS CLI builds.                                                         |
-| Environment variables      | 🟡 YELLOW | `.env` with `EXPO_PUBLIC_*` prefix required. ⚠️ **Critical**: Restart Metro (`Ctrl+C` + `npm start`) after changing `.env`. `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` must be configured. |
-| App icons / splash screens | 🟡 YELLOW | `app.json` references. ⚠️ **Requires**: verify assets are set for both stores.                                                                                                                                 |
-| Store listings             | 🟡 YELLOW | No store listing assets in repo. ⚠️ **Requires**: create screenshots, descriptions, privacy policy URL for both App Store and Play Store.                                                                      |
-| OAuth redirect URIs        | 🟡 YELLOW | `rideloop://auth/callback` in `eas.json`. ✅ Supabase OAuth config matches.                                                                                                                                    |
-| Expo Go compatibility      | 🟡 YELLOW | ⚠️ **Note**: SDK 57 Expo Go cannot run SDK 57 apps. Pilot must use native builds (`expo run:android`) or Expo Go SDK 57.                                                                                       |
-| Release notes / changelog  | 🟡 YELLOW | ⚠️ **Requires**: generate release notes for store uploads.                                                                                                                                                     |
-| Rollback plan              | 🟡 YELLOW | ⚠️ **Requires**: documented procedure if dev build has critical bug.                                                                                                                                           |
+| Aspect                     | Status    | Notes                                                                                                                                                                                  |
+| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EAS configuration          | 🟡 YELLOW | `eas.json` with dev build profiles: `development`, `preview`, `production`. ✅                                                                                                         |
+| Dev builds                 | 🟡 YELLOW | `npm run cli:run-android` — local build with `expo run:android` (no EAS account needed). `npm run dev:run-android` — EAS cloud dev build (requires account). ✅ Both paths documented. |
+| iOS builds                 | 🟡 YELLOW | `npm run cli:run-ios` — local build requires Mac + Xcode 15.0+. `npm run dev:run-ios` — EAS cloud. ⚠️ **Constraint**: Mac required for iOS CLI builds.                                 |
+| Environment variables      | 🟡 YELLOW | `.env` values are inlined at build time. ⚠️ **Critical**: Restart Metro (`Ctrl+C` + `npm start`) after changing `.env`. `SUPABASE_URL` and `SUPABASE_ANON_KEY` must be configured.     |
+| App icons / splash screens | 🟡 YELLOW | `app.json` references. ⚠️ **Requires**: verify assets are set for both stores.                                                                                                         |
+| Store listings             | 🟡 YELLOW | No store listing assets in repo. ⚠️ **Requires**: create screenshots, descriptions, privacy policy URL for both App Store and Play Store.                                              |
+| OAuth redirect URIs        | 🟡 YELLOW | `rideloop://auth/callback` in `eas.json`. ✅ Supabase OAuth config matches.                                                                                                            |
+| Expo Go compatibility      | 🟡 YELLOW | ⚠️ **Note**: SDK 57 Expo Go cannot run SDK 57 apps. Pilot must use native builds (`expo run:android`) or Expo Go SDK 57.                                                               |
+| Release notes / changelog  | 🟡 YELLOW | ⚠️ **Requires**: generate release notes for store uploads.                                                                                                                             |
+| Rollback plan              | 🟡 YELLOW | ⚠️ **Requires**: documented procedure if dev build has critical bug.                                                                                                                   |
 
 **Verdict**: 🟡 YELLOW — Deployment infrastructure is documented and functional for Android. iOS requires Mac. Needs store listing preparation and release process documentation.
 

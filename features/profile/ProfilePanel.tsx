@@ -285,7 +285,7 @@ export function ProfilePanel() {
         </View>
         {permissionStatus === 'denied' ? (
           <Text style={styles.hint}>
-            Push is disabled for RideLoop in your device settings. You can still see updates in the
+            Push is disabled for RIDELOOP in your device settings. You can still see updates in the
             app.
           </Text>
         ) : null}

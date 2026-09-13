@@ -106,8 +106,8 @@ const styles = StyleSheet.create({
     borderColor: colors.brand.primary,
   },
   secondary: {
-    backgroundColor: colors.brand.primarySoft,
-    borderColor: colors.surface.border,
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
   },
   ghost: {
     backgroundColor: colors.neutral.transparent,

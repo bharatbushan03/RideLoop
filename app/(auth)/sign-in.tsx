@@ -83,7 +83,7 @@ export default function SignInScreen() {
     <Screen scroll>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Sign in to RideLoop</Text>
+          <Text style={styles.title}>Sign in to RIDELOOP</Text>
           <Text style={styles.subtitle}>
             Enter your email to receive a secure one-time code, or continue with Google.
           </Text>

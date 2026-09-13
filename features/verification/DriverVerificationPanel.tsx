@@ -83,7 +83,7 @@ export function DriverVerificationPanel({
 
       {/* Progress & Overview Card */}
       <Card title="Verification Progress">
-        <Text style={styles.body}>
+        <Text style={styles.body} numberOfLines={3} ellipsizeMode="tail">
           {driver.required
             ? 'To publish and offer rides in RideLoop, complete all required verification steps below. Our safety team reviews all documents to ensure rider and driver safety.'
             : 'Driver verification is optional but highly recommended to build trust and earn the Verified Driver badge.'}
@@ -114,7 +114,7 @@ export function DriverVerificationPanel({
             <View style={styles.itemInfo}>
               <Text style={styles.itemTitle}>1. Government Identity</Text>
               <Text style={styles.itemDescription}>
-                Basic account identity confirmation for all RideLoop members.
+                Basic account identity confirmation for all RIDELOOP members.
               </Text>
             </View>
             <DriverItemBadge status={identity.status} />
@@ -297,8 +297,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    numberOfLines: 3,
-    ellipsizeMode: 'tail' as const,
   },
   progressContainer: {
     marginTop: spacing.md,
@@ -319,6 +317,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     maxWidth: '100%',
   },
   progressLabel: {

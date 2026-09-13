@@ -41,7 +41,7 @@ export function buildRequestSummary(
   rider: RiderSummary | null,
 ): RequestSummary {
   const driverName = driver?.full_name ?? 'Driver';
-  const riderName = rider?.full_name ?? 'RideLoop member';
+  const riderName = rider?.full_name ?? 'RIDELOOP member';
 
   return {
     routeLabel: formatRideRoute(ride.start_label, ride.end_label),

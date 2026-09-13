@@ -27,8 +27,8 @@ export default function PilotAccessScreen() {
           title={pendingApproval ? 'Your account is pending approval' : 'Invite-only pilot'}
           subtitle={
             pendingApproval
-              ? 'Your invitation was accepted. A pilot administrator must approve your account before you can use RideLoop — this usually happens within a day.'
-              : 'RideLoop is running as a closed pilot. Only invited and approved users can participate.'
+              ? 'Your invitation was accepted. A pilot administrator must approve your account before you can use RIDELOOP — this usually happens within a day.'
+              : 'RIDELOOP is running as a closed pilot. Only invited and approved users can participate.'
           }
         />
 

@@ -67,7 +67,7 @@ export function MapPreview({ start, end }: MapPreviewProps) {
           {estimate.method === 'haversine' ? (
             <Text style={styles.estimateHint}>Straight-line estimate (A → B)</Text>
           ) : (
-            <Text style={styles.estimateHint}>Driving estimate via OpenStreetMap</Text>
+            <Text style={styles.estimateHint}>Route estimate via OpenStreetMap</Text>
           )}
         </View>
       ) : null}

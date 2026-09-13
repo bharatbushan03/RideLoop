@@ -32,7 +32,7 @@ export function SosSection({ rideId }: SosSectionProps) {
   const handleSos = () => {
     Alert.alert(
       'Activate SOS?',
-      'RideLoop will record a safety event in your private safety log. This app does not call emergency services.',
+      'RIDELOOP will record a safety event in your private safety log. This app does not call emergency services.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

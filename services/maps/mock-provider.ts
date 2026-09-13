@@ -8,7 +8,7 @@ import type { RouteEstimate, SelectedLocation } from '@/types/location';
 /**
  * DEVELOPMENT-ONLY mock maps provider.
  * Returns deterministic Bay Area coordinates for pilot UI work.
- * NEVER enabled when EXPO_PUBLIC_APP_ENV=production.
+ * NEVER enabled when APP_ENV=production.
  */
 const MOCK_PLACES: {
   keywords: string[];
