@@ -300,7 +300,7 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
     // Provide helpful error messages for common issues
     if (error.message?.includes('Driver verification is required')) {
       throw new Error(
-        'Complete driver verification (license, vehicle, insurance, background check) before publishing rides.',
+        'Complete driver verification (license, vehicle, insurance) before publishing rides.',
       );
     }
     if (error.message?.includes('Departure time must be in the future')) {

@@ -20,7 +20,7 @@ SELECT
 FROM public.profiles p
 WHERE p.id = auth.uid();
 
--- 4. Check YOUR driver verification items (license, vehicle, insurance, background_check)
+-- 4. Check YOUR driver verification items (license, vehicle, insurance)
 SELECT 
   dv.verification_type as item,
   dv.status,
@@ -35,12 +35,12 @@ ORDER BY
     WHEN 'driving_license' THEN 1
     WHEN 'vehicle' THEN 2
     WHEN 'insurance' THEN 3
-    WHEN 'background_check' THEN 4
+    WHEN 'background_check' THEN 4 -- legacy records remain visible
   END;
 
 -- 5. Check which items are MISSING or NOT VERIFIED
 WITH required_items AS (
-  SELECT unnest(ARRAY['driving_license', 'vehicle', 'insurance', 'background_check']::text[]) as item_type
+  SELECT unnest(ARRAY['driving_license', 'vehicle', 'insurance']::text[]) as item_type
 ),
 user_items AS (
   SELECT 
@@ -78,7 +78,7 @@ BEGIN
   FROM public.profiles p WHERE p.id = auth.uid();
   
   SELECT COUNT(*) INTO v_missing_count
-  FROM unnest(ARRAY['driving_license', 'vehicle', 'insurance', 'background_check']::text[]) as item
+  FROM unnest(ARRAY['driving_license', 'vehicle', 'insurance']::text[]) as item
   WHERE NOT EXISTS (
     SELECT 1 FROM public.driver_verifications dv
     WHERE dv.user_id = auth.uid()

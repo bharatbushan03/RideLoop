@@ -131,7 +131,7 @@ export function DriverVerificationPanel({
           ) : null}
         </View>
 
-        {/* 4 Driver Specific Verification Items */}
+        {/* Active driver-specific verification items */}
         {driver.items.map((item, index) => {
           const itemIndex = index + 2;
           const isVerified = item.status === 'verified';

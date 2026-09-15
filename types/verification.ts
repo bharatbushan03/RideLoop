@@ -36,7 +36,6 @@ export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = [
   'driving_license',
   'vehicle',
   'insurance',
-  'background_check',
 ];
 
 /** Item status as shown to the user. Missing DB row = Not Started. */

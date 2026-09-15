@@ -21,7 +21,7 @@ type RidePilotGateProps = {
 
 /**
  * Closed-pilot gate: publishing or editing rides requires complete driver verification
- * (verified identity + license + vehicle + insurance + background check) whenever the
+ * (verified identity + license + vehicle + insurance) whenever the
  * pilot's REQUIRE_DRIVER_VERIFICATION policy is on. Renders children otherwise.
  */
 export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotGateProps) {
@@ -88,8 +88,7 @@ export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotG
       <Card title="Closed pilot requirement">
         <Text style={styles.body}>
           Publishing rides requires complete driver verification: a verified identity, driving
-          license, vehicle, insurance, and background check. You have {completeCount} of{' '}
-          {totalCount} complete
+          license, vehicle, and insurance. You have {completeCount} of {totalCount} complete
           {missing.length > 0 ? ` (${missing.map(labelFor).join(', ')} not started)` : ''}.
           {pendingCopy}
         </Text>
@@ -114,8 +113,8 @@ function labelFor(type: 'identity' | DriverVerificationItemType): string {
       return 'vehicle';
     case 'insurance':
       return 'insurance';
-    case 'background_check':
-      return 'background check';
+    default:
+      return 'driver verification item';
   }
 }
 
