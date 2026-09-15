@@ -46,7 +46,12 @@ export function TabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: colors.brand.primary,
         tabBarInactiveTintColor: colors.text.tertiary,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontFamily: typography.fontFamily.sansMedium,
+          fontSize: typography.size.xxs,
+          marginTop: 1,
+        },
         tabBarStyle,
         tabBarHideOnKeyboard: true,
       }}

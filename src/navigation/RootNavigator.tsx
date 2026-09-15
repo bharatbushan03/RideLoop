@@ -1,7 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { colors } from '@/constants/colors';
+import { theme } from '@/constants/theme';
 import { LoadingState } from '@/components/ui/LoadingState';
 import {
   usePushRegistration,
@@ -83,23 +83,10 @@ export function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: {
-            backgroundColor: colors.surface.background,
+            backgroundColor: theme.colors.background.DEFAULT,
           },
         }}
       >
-        <Stack.Screen
-          name="EditProfile"
-          component={EditProfileScreen}
-          options={{
-            headerShown: true,
-            title: 'Edit profile',
-            headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
-            headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
-            },
-          }}
-        />
         {!isAuthenticated || !isProfileComplete ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
         ) : canAccessPilot ? (
@@ -108,15 +95,34 @@ export function RootNavigator() {
           <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
         )}
         <Stack.Screen
+          name="EditProfile"
+          component={EditProfileScreen}
+          options={{
+            headerShown: true,
+            title: 'Edit profile',
+            headerBackTitle: 'Back',
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
+            headerTitleStyle: {
+              ...theme.typography.headline.sm,
+            },
+          }}
+        />
+        <Stack.Screen
           name="RidePreview"
           component={RidePreviewScreen}
           options={{
             headerShown: true,
             title: 'Preview ride',
             headerBackTitle: 'Edit',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -128,9 +134,12 @@ export function RootNavigator() {
             title: 'Ride published',
             headerBackVisible: false,
             gestureEnabled: false,
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -141,9 +150,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Edit ride',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -154,9 +166,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Request a seat',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -167,9 +182,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Rate your trip',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -180,9 +198,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Safety Center',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -193,9 +214,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Driver verification',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -206,9 +230,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Driver documents',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />
@@ -219,9 +246,12 @@ export function RootNavigator() {
             headerShown: true,
             title: 'Admin dashboard',
             headerBackTitle: 'Back',
-            headerTintColor: colors.brand.primary,
+            headerTintColor: theme.colors.primary.DEFAULT,
+            headerStyle: {
+              backgroundColor: theme.colors.surface.containerLowest,
+            },
             headerTitleStyle: {
-              fontFamily: 'Outfit_600SemiBold',
+              ...theme.typography.headline.sm,
             },
           }}
         />

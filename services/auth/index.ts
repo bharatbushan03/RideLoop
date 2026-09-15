@@ -71,7 +71,7 @@ export async function sendOtp(channel: AuthChannel, contact: string): Promise<Se
       channel === 'email'
         ? {
             email: contact.trim(),
-            options: { emailRedirectTo: OAUTH_CALLBACK_URL, shouldCreateUser: true },
+            options: { shouldCreateUser: true },
           }
         : { phone: normalizePhoneInput(contact), options: { shouldCreateUser: true } };
 

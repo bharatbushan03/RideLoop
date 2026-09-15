@@ -17,7 +17,6 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useSearchRides } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
-import { getMapsProviderLabel } from '@/services/maps';
 import type { RideFlowTabNavigationProp } from '@/src/navigation';
 import type { SelectedLocation } from '@/types/location';
 import type { RideSearchResult, RideSortOption } from '@/types/rides';
@@ -116,14 +115,11 @@ export function FindRidePanel() {
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
-        Find Ride
+        Find a Carpool
       </Text>
-      <Text style={styles.subtitle}>
-        Search active rides near your start and destination ({getMapsProviderLabel()}). Matching is
-        approximate — straight-line distance, not exact navigation.
-      </Text>
+      <Text style={styles.subtitle}>Connect with drivers already traveling along your route.</Text>
 
-      <Card title="Your trip">
+      <Card>
         <Button
           label="Choose start and destination on map"
           variant="secondary"

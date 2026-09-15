@@ -1,0 +1,946 @@
+<!doctype html>
+
+<html class="light" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+    <title>Profile | RideLoop</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      @layer base {
+        html,
+        body {
+          width: 100vw;
+          margin: 0;
+          padding: 0;
+        }
+        body {
+          overscroll-behavior: none;
+          font-family: 'Inter', sans-serif;
+        }
+        .pb-safe {
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .pt-safe {
+          padding-top: env(safe-area-inset-top, 0px);
+        }
+        main > :first-child {
+          margin-top: 0 !important;
+        }
+        main > :last-child {
+          margin-bottom: 0 !important;
+        }
+      }
+      ::-webkit-scrollbar {
+        display: none;
+      }
+    </style>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              'secondary-fixed': '#6ffbbe',
+              error: '#ba1a1a',
+              'surface-dim': '#cbdbf5',
+              'surface-container': '#e5eeff',
+              'on-surface': '#0b1c30',
+              'surface-container-low': '#eff4ff',
+              'tertiary-fixed': '#ffddb8',
+              secondary: '#006c49',
+              'on-error': '#ffffff',
+              'primary-fixed-dim': '#b0c9e8',
+              'on-secondary': '#ffffff',
+              'surface-variant': '#d3e4fe',
+              'error-container': '#ffdad6',
+              'surface-container-lowest': '#ffffff',
+              'primary-container': '#0f2942',
+              'on-primary-container': '#7991af',
+              tertiary: '#1f1000',
+              surface: '#f8f9ff',
+              'on-tertiary-fixed-variant': '#653e00',
+              'secondary-fixed-dim': '#4edea3',
+              'on-primary-fixed-variant': '#314863',
+              'on-background': '#0b1c30',
+              'on-primary': '#ffffff',
+              'on-tertiary': '#ffffff',
+              'tertiary-fixed-dim': '#ffb95f',
+              'surface-bright': '#f8f9ff',
+              outline: '#74777e',
+              'on-tertiary-fixed': '#2a1700',
+              background: '#f8f9ff',
+              'inverse-primary': '#b0c9e8',
+              primary: '#001428',
+              'on-surface-variant': '#43474d',
+              'on-error-container': '#93000a',
+              'on-primary-fixed': '#011d35',
+              'primary-fixed': '#d1e4ff',
+              'outline-variant': '#c3c6ce',
+              'on-tertiary-container': '#c77f00',
+              'on-secondary-fixed': '#002113',
+              'inverse-on-surface': '#eaf1ff',
+              'tertiary-container': '#3b2200',
+              'on-secondary-fixed-variant': '#005236',
+              'surface-container-highest': '#d3e4fe',
+              'on-secondary-container': '#00714d',
+              'surface-container-high': '#dce9ff',
+              'secondary-container': '#6cf8bb',
+              'inverse-surface': '#213145',
+              'surface-tint': '#49607c',
+            },
+            borderRadius: { DEFAULT: '0.25rem', lg: '0.5rem', xl: '0.75rem', full: '9999px' },
+            spacing: {
+              'space-sm': '0.5rem',
+              'space-xl': '2rem',
+              margin: '1rem',
+              'space-xs': '0.25rem',
+              gutter: '1rem',
+              'space-md': '1rem',
+              'space-lg': '1.5rem',
+            },
+            fontFamily: {
+              'headline-lg': ['Plus Jakarta Sans'],
+              'headline-md': ['Plus Jakarta Sans'],
+              'body-md': ['Inter'],
+              'headline-xl': ['Plus Jakarta Sans'],
+              'body-lg': ['Inter'],
+              'body-sm': ['Inter'],
+              'label-lg': ['Inter'],
+              'headline-sm': ['Plus Jakarta Sans'],
+              'label-md': ['Inter'],
+              'label-sm': ['Inter'],
+            },
+            fontSize: {
+              'headline-lg': ['24px', { lineHeight: '32px', fontWeight: '700' }],
+              'headline-md': ['20px', { lineHeight: '28px', fontWeight: '600' }],
+              'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+              'headline-xl': ['32px', { lineHeight: '40px', fontWeight: '700' }],
+              'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+              'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+              'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+              'headline-sm': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+              'label-md': ['12px', { lineHeight: '16px', fontWeight: '600' }],
+              'label-sm': ['11px', { lineHeight: '14px', fontWeight: '500' }],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      .material-symbols-filled {
+        font-variation-settings: 'FILL' 1;
+      }
+      .material-symbols-weight-600 {
+        font-variation-settings: 'wght' 600;
+      }
+      .rating-width-833 {
+        width: 83.3%;
+      }
+      .rating-width-125 {
+        width: 12.5%;
+      }
+      .rating-width-42 {
+        width: 4.2%;
+      }
+      .rating-width-82 {
+        width: 82%;
+      }
+      .rating-width-13 {
+        width: 13%;
+      }
+      .rating-width-5 {
+        width: 5%;
+      }
+      .rating-width-0 {
+        width: 0%;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-surface text-on-surface min-h-screen flex flex-col antialiased selection:bg-secondary-container selection:text-on-secondary-container"
+  >
+    <header
+      class="fixed top-0 inset-x-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe"
+    >
+      <div class="h-16 px-margin flex items-center justify-between gap-space-sm">
+        <div class="flex items-center gap-space-sm min-w-0">
+          <img
+            alt="Brand logo. - Primary color: #0f2942
+- Font: plusJakartaSans
+- Mode: light
+- Roundness: rounded-md
+"
+            class="h-8 w-auto object-contain flex-shrink-0"
+            src="https://lh3.googleusercontent.com/aida/AEtjO1X2fIstifpor2CYd3r5c5JwQyS7MXbTbECOuqVYtRhqc05xh8D3HCTgCQA5vQ1uUfE_UBvNc7IoNwYnym1GslJUX_jnal3a9A0_KNbosB6rtyc20wG_y8b2uIAeznNOfv1KdmysqOVQDNv3hGv8kpw7hD7lY_Trr2eOdHbTTgddDoz7gjIGumgl4lf6LPSgwnnIWUnhfmMysFa6N31hJLU7_X3gDFE9i7qak7UkOg5H4Nx0AFBgZ3dOSDY"
+          />
+          <div class="flex flex-col min-w-0">
+            <span
+              class="font-headline-sm text-headline-sm text-primary leading-tight tracking-tight truncate"
+              >RideLoop</span
+            ><span class="font-label-sm text-label-sm text-on-surface-variant truncate"
+              >Profile</span
+            >
+          </div>
+        </div>
+        <div class="flex items-center gap-space-xs">
+          <button
+            aria-label="Notifications"
+            class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+            type="button"
+          >
+            <span class="material-symbols-outlined text-[22px]">notifications</span>
+          </button>
+          <div class="flex items-center justify-center pl-space-xs">
+            <img
+              alt="Profile"
+              class="w-8 h-8 rounded-full object-cover"
+              src="https://lh3.googleusercontent.com/aida/AEtjO1VzHs0BesHkKgmpXc_ZCRnKCNXJrtSKlg7G-VAMJxzO430lTEOhIgwcKQHNx7cim33QYKKUpywIsfb2G-hMKwLKZj9ywxufy8db4EfSqO4O7QhDMfImfAL1q7XSPxHw6H5FmVzqFyBHmHJppKYQCEO5ZWrO9VcqfnWg3pFaKuG57LtBYlOhG9QYATy3fXpmljUeMCRbAGdbbI9a0lPyc0QCKdu_CIDp6u4uFWS4M5oMLZvgIhMG-RZIyvQ"
+            />
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen">
+      <div class="flex flex-col w-full px-margin pb-space-xl space-y-space-md">
+        <!-- Top Hero User Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm relative overflow-hidden"
+        >
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-space-md min-w-0">
+              <div class="relative flex-shrink-0">
+                <img
+                  alt="Rahul Sharma"
+                  class="w-16 h-16 rounded-full object-cover shadow-sm"
+                  src="https://lh3.googleusercontent.com/aida/AEtjO1VzHs0BesHkKgmpXc_ZCRnKCNXJrtSKlg7G-VAMJxzO430lTEOhIgwcKQHNx7cim33QYKKUpywIsfb2G-hMKwLKZj9ywxufy8db4EfSqO4O7QhDMfImfAL1q7XSPxHw6H5FmVzqFyBHmHJppKYQCEO5ZWrO9VcqfnWg3pFaKuG57LtBYlOhG9QYATy3fXpmljUeMCRbAGdbbI9a0lPyc0QCKdu_CIDp6u4uFWS4M5oMLZvgIhMG-RZIyvQ"
+                />
+                <span
+                  class="absolute -bottom-1 -right-1 bg-secondary text-on-secondary rounded-full p-0.5 shadow-sm flex items-center justify-center"
+                >
+                  <span class="material-symbols-outlined text-[14px] material-symbols-filled"
+                    >verified</span
+                  >
+                </span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h1 class="font-headline-sm text-headline-sm text-on-surface truncate">
+                    Rahul Sharma
+                  </h1>
+                  <span
+                    class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm"
+                  >
+                    <span class="material-symbols-outlined text-[13px]">check_circle</span>
+                    <span>Identity Verified</span>
+                  </span>
+                </div>
+                <div class="flex items-center gap-1 mt-0.5">
+                  <span
+                    class="material-symbols-outlined text-on-tertiary-container text-[16px] material-symbols-filled"
+                    >star</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface font-semibold">4.8</span>
+                  <span class="font-body-sm text-body-sm text-on-surface-variant"
+                    >(24 ratings)</span
+                  >
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 truncate">
+                  24 completed rides · Member since Mar 2023
+                </p>
+              </div>
+            </div>
+            <button
+              aria-label="Settings"
+              class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors flex-shrink-0"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-[22px]">settings</span>
+            </button>
+          </div>
+          <div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-sm">
+            <div
+              class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-primary-fixed-variant"
+            >
+              <span class="material-symbols-outlined text-[16px]">domain</span>
+              <span class="font-label-sm text-label-sm">IIT Delhi Alumni · Cyber City</span>
+            </div>
+            <button
+              class="px-3.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-primary-container font-label-md text-label-md transition-colors flex items-center gap-1 flex-shrink-0"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-[16px]">edit</span>
+              <span>Edit Profile</span>
+            </button>
+          </div>
+        </section>
+        <!-- Section 1: Personal Information Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary-container text-[20px]"
+                >badge</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">
+                Personal Information
+              </h2>
+            </div>
+            <button
+              class="text-primary-container font-label-md text-label-md hover:underline flex items-center gap-0.5"
+              type="button"
+            >
+              <span>Edit</span>
+              <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 gap-2 pt-1">
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+                  >person</span
+                >
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">Full Name</span>
+                  <span class="font-label-md text-label-md text-on-surface truncate"
+                    >Rahul Sharma</span
+                  >
+                </div>
+              </div>
+              <span
+                class="font-label-sm text-label-sm text-secondary bg-secondary-fixed/30 px-2 py-0.5 rounded-full"
+                >Legal Match</span
+              >
+            </div>
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+                  >call</span
+                >
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant"
+                    >Mobile Phone</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface tracking-wider font-mono"
+                    >+91 98••• ••210</span
+                  >
+                </div>
+              </div>
+              <span class="font-label-sm text-label-sm text-secondary flex items-center gap-0.5">
+                <span class="material-symbols-outlined text-[14px]">lock</span> Masked
+              </span>
+            </div>
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+                  >mail</span
+                >
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant"
+                    >Primary Email</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface truncate font-mono"
+                    >rahul.s•••••@email.com</span
+                  >
+                </div>
+              </div>
+              <span class="font-label-sm text-label-sm text-secondary flex items-center gap-0.5">
+                <span class="material-symbols-outlined text-[14px]">check_circle</span> Verified
+              </span>
+            </div>
+          </div>
+        </section>
+        <!-- Section 2: Verification & Trust Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-start justify-between gap-space-sm">
+            <div class="flex items-start gap-space-sm">
+              <div
+                class="w-10 h-10 rounded-full bg-secondary-fixed/40 flex items-center justify-center text-secondary flex-shrink-0 mt-0.5"
+              >
+                <span class="material-symbols-outlined text-[24px]">verified_user</span>
+              </div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1.5">
+                  <h2 class="font-headline-sm text-headline-sm text-on-surface">
+                    Verification &amp; Trust
+                  </h2>
+                  <span
+                    class="bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-full font-label-sm text-label-sm"
+                    >Active</span
+                  >
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                  Verified users help build high-trust peer carpooling on northern transit
+                  corridors.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 rounded-lg bg-surface-container-low space-y-2">
+            <div class="flex items-center justify-between text-on-surface">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-secondary text-[18px]"
+                  >check_circle</span
+                >
+                <span class="font-label-md text-label-md">Govt ID &amp; Aadhaar Verification</span>
+              </div>
+              <span class="font-label-sm text-label-sm text-secondary font-semibold">Matched</span>
+            </div>
+            <div class="flex items-center justify-between text-on-surface">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-secondary text-[18px]"
+                  >check_circle</span
+                >
+                <span class="font-label-md text-label-md">Organization Network Validation</span>
+              </div>
+              <span class="font-label-sm text-label-sm text-secondary font-semibold"
+                >Confirmed</span
+              >
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <p class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">shield</span>
+              Secured by RideLoop Trust &amp; Safety Engine
+            </p>
+            <button
+              class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-primary-container font-label-md text-label-md transition-colors flex-shrink-0"
+              type="button"
+            >
+              View Details
+            </button>
+          </div>
+        </section>
+        <!-- Section 3: How I use RideLoop (Role Selector) -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary-container text-[20px]"
+                >swap_horizontal_circle</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">How I use RideLoop</h2>
+            </div>
+            <span
+              class="font-label-sm text-label-sm text-primary-container bg-surface-container px-2.5 py-0.5 rounded-full font-semibold"
+            >
+              Driver &amp; Rider
+            </span>
+          </div>
+          <!-- Segmented Control -->
+          <div
+            aria-label="RideLoop commute mode"
+            class="grid grid-cols-3 p-1 rounded-xl bg-surface-container-high gap-1 text-center"
+            role="radiogroup"
+          >
+            <button
+              aria-checked="false"
+              class="py-2 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all"
+              role="radio"
+              type="button"
+            >
+              Rider Only
+            </button>
+            <button
+              aria-checked="false"
+              class="py-2 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all"
+              role="radio"
+              type="button"
+            >
+              Driver Only
+            </button>
+            <button
+              aria-checked="true"
+              class="py-2 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary-container font-semibold shadow-sm transition-all"
+              role="radio"
+              type="button"
+            >
+              Both
+            </button>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">
+            Allows you to seamlessly book open seats or offer empty car seats on your scheduled
+            daily commute routes.
+          </p>
+        </section>
+        <!-- Section 4: Driver Information Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary-container text-[20px]"
+                >directions_car</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Driver Information</h2>
+            </div>
+            <span
+              class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary bg-secondary-fixed/30 px-2 py-0.5 rounded-full"
+            >
+              <span class="material-symbols-outlined text-[14px]">verified</span> Active Driver
+            </span>
+          </div>
+          <div class="grid grid-cols-1 gap-2 pt-1">
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                  >local_police</span
+                >
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant"
+                    >Driving License Eligibility</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface font-semibold"
+                    >LMV Verified · Zero Incidents</span
+                  >
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-secondary text-[20px]">check_circle</span>
+            </div>
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                  >car_repair</span
+                >
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant"
+                    >Registered Vehicle</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface font-semibold"
+                    >Honda City (PB 01 ••••)</span
+                  >
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-secondary text-[20px]">check_circle</span>
+            </div>
+            <div
+              class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low"
+            >
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                  >health_and_safety</span
+                >
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant"
+                    >Commercial Insurance Coverage</span
+                  >
+                  <span class="font-label-md text-label-md text-on-surface font-semibold"
+                    >Valid till Oct 2026</span
+                  >
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-secondary text-[20px]">check_circle</span>
+            </div>
+          </div>
+          <div class="pt-2 flex items-center justify-between">
+            <span
+              class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1"
+            >
+              <span class="material-symbols-outlined text-[14px]">lock</span>
+              Strict Privacy: No raw documents stored on device
+            </span>
+            <button
+              class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-primary-container font-label-md text-label-md transition-colors flex-shrink-0"
+              type="button"
+            >
+              Manage Vehicle
+            </button>
+          </div>
+        </section>
+        <!-- Section 5: My Rating & Reviews Summary Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span
+                class="material-symbols-outlined text-on-tertiary-container text-[20px] material-symbols-filled"
+                >star</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">
+                Ratings &amp; Feedback
+              </h2>
+            </div>
+            <span class="font-label-md text-label-md text-on-surface-variant"
+              >24 community ratings</span
+            >
+          </div>
+          <div class="flex items-center gap-space-lg">
+            <div
+              class="flex flex-col items-center justify-center p-3 rounded-xl bg-surface-container-low min-w-[90px]"
+            >
+              <span class="font-headline-xl text-headline-xl text-primary-container leading-none"
+                >4.8</span
+              >
+              <div class="flex items-center text-on-tertiary-container mt-1">
+                <span class="material-symbols-outlined text-[16px] material-symbols-filled"
+                  >star</span
+                >
+                <span class="material-symbols-outlined text-[16px] material-symbols-filled"
+                  >star</span
+                >
+                <span class="material-symbols-outlined text-[16px] material-symbols-filled"
+                  >star</span
+                >
+                <span class="material-symbols-outlined text-[16px] material-symbols-filled"
+                  >star</span
+                >
+                <span class="material-symbols-outlined text-[16px] material-symbols-filled"
+                  >star_half</span
+                >
+              </div>
+              <span class="font-label-sm text-label-sm text-on-surface-variant mt-1"
+                >out of 5.0</span
+              >
+            </div>
+            <!-- Horizontal Bar Breakdown -->
+            <div class="flex-1 space-y-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant w-4">5★</span>
+                <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div class="h-full bg-primary-container rounded-full rating-width-82"></div>
+                </div>
+                <span
+                  class="font-label-sm text-label-sm text-on-surface-variant w-8 text-right font-mono"
+                  >82%</span
+                >
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant w-4">4★</span>
+                <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div class="h-full bg-primary-container/80 rounded-full rating-width-13"></div>
+                </div>
+                <span
+                  class="font-label-sm text-label-sm text-on-surface-variant w-8 text-right font-mono"
+                  >13%</span
+                >
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant w-4">3★</span>
+                <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div class="h-full bg-primary-container/60 rounded-full rating-width-5"></div>
+                </div>
+                <span
+                  class="font-label-sm text-label-sm text-on-surface-variant w-8 text-right font-mono"
+                  >5%</span
+                >
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant w-4">2★</span>
+                <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div class="h-full bg-primary-container/30 rounded-full rating-width-0"></div>
+                </div>
+                <span
+                  class="font-label-sm text-label-sm text-on-surface-variant w-8 text-right font-mono"
+                  >0%</span
+                >
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-label-sm text-on-surface-variant w-4">1★</span>
+                <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden">
+                  <div class="h-full bg-primary-container/30 rounded-full rating-width-0"></div>
+                </div>
+                <span
+                  class="font-label-sm text-label-sm text-on-surface-variant w-8 text-right font-mono"
+                  >0%</span
+                >
+              </div>
+            </div>
+          </div>
+          <!-- Compliments Pills -->
+          <div class="flex items-center gap-1.5 flex-wrap pt-1">
+            <span
+              class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center gap-1"
+            >
+              <span>⏱️</span> Punctual (18)
+            </span>
+            <span
+              class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center gap-1"
+            >
+              <span>🚗</span> Smooth Driving (15)
+            </span>
+            <span
+              class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm flex items-center gap-1"
+            >
+              <span>💬</span> Great Conversation (12)
+            </span>
+          </div>
+          <button
+            class="w-full py-2.5 rounded-xl bg-surface-container hover:bg-surface-variant text-primary-container font-label-md text-label-md transition-colors flex items-center justify-center gap-1 font-semibold"
+            type="button"
+          >
+            <span>View All 24 Reviews</span>
+            <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+          </button>
+        </section>
+        <!-- Section 6: Emergency Contact Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-error text-[20px]"
+                >contact_emergency</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Emergency Contact</h2>
+            </div>
+            <span
+              class="font-label-sm text-label-sm text-secondary bg-secondary-fixed/30 px-2 py-0.5 rounded-full font-semibold"
+              >Active SOS</span
+            >
+          </div>
+          <div class="p-3 rounded-lg bg-surface-container-low flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div
+                class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-primary-container font-headline-sm"
+              >
+                A
+              </div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-label-md text-label-md text-on-surface font-semibold"
+                    >Amit Sharma</span
+                  >
+                  <span class="font-label-sm text-label-sm text-on-surface-variant">(Brother)</span>
+                </div>
+                <span class="font-label-sm text-label-sm text-on-surface-variant font-mono mt-0.5"
+                  >+91 ••••••1234</span
+                >
+              </div>
+            </div>
+            <button
+              class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-primary-container font-label-md text-label-md transition-colors"
+              type="button"
+            >
+              Manage
+            </button>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">
+            This trusted contact receives automatic ride tracking link and instant alerts if
+            emergency SOS is triggered during any active loop.
+          </p>
+        </section>
+        <!-- Section 7: Safety Center Card -->
+        <section
+          class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-sm"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-secondary text-[22px]"
+                >health_and_safety</span
+              >
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Safety Center</h2>
+            </div>
+            <span class="font-label-sm text-label-sm text-secondary font-semibold"
+              >24/7 Monitored</span
+            >
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              class="flex flex-col items-start p-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-left transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-primary-container text-[22px]"
+                >share_location</span
+              >
+              <span class="font-label-md text-label-md text-on-surface font-semibold mt-1"
+                >Share Live Trip</span
+              >
+              <span class="font-body-sm text-body-sm text-on-surface-variant"
+                >Real-time GPS link</span
+              >
+            </button>
+            <button
+              class="flex flex-col items-start p-3 rounded-lg bg-error-container/40 hover:bg-error-container/60 text-left transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-error text-[22px]">sos</span>
+              <span class="font-label-md text-label-md text-error font-semibold mt-1"
+                >SOS Emergency</span
+              >
+              <span class="font-body-sm text-body-sm text-error/80">Police &amp; Loop hotline</span>
+            </button>
+            <button
+              class="flex flex-col items-start p-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-left transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-primary-container text-[22px]"
+                >policy</span
+              >
+              <span class="font-label-md text-label-md text-on-surface font-semibold mt-1"
+                >Safety Rules</span
+              >
+              <span class="font-body-sm text-body-sm text-on-surface-variant"
+                >Community standards</span
+              >
+            </button>
+            <button
+              class="flex flex-col items-start p-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-left transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-primary-container text-[22px]">flag</span>
+              <span class="font-label-md text-label-md text-on-surface font-semibold mt-1"
+                >Report Issue</span
+              >
+              <span class="font-body-sm text-body-sm text-on-surface-variant"
+                >Report rider or driver</span
+              >
+            </button>
+          </div>
+        </section>
+        <!-- Section 8: Quick Links & Account Actions -->
+        <section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-1">
+          <a
+            class="flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-surface-container-low transition-colors"
+            href="#"
+          >
+            <div class="flex items-center gap-3 text-on-surface">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                >notifications</span
+              >
+              <span class="font-label-md text-label-md">Notifications &amp; Alerts</span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+              >chevron_right</span
+            >
+          </a>
+          <a
+            class="flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-surface-container-low transition-colors"
+            href="#"
+          >
+            <div class="flex items-center gap-3 text-on-surface">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                >security</span
+              >
+              <span class="font-label-md text-label-md">Privacy &amp; Data Permissions</span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+              >chevron_right</span
+            >
+          </a>
+          <a
+            class="flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-surface-container-low transition-colors"
+            href="#"
+          >
+            <div class="flex items-center gap-3 text-on-surface">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                >help_center</span
+              >
+              <span class="font-label-md text-label-md">Help &amp; Customer Support</span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+              >chevron_right</span
+            >
+          </a>
+          <a
+            class="flex items-center justify-between py-2.5 px-2 rounded-lg hover:bg-surface-container-low transition-colors"
+            href="#"
+          >
+            <div class="flex items-center gap-3 text-on-surface">
+              <span class="material-symbols-outlined text-on-surface-variant text-[20px]"
+                >gavel</span
+              >
+              <span class="font-label-md text-label-md">Terms &amp; Legal Notices</span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[18px]"
+              >chevron_right</span
+            >
+          </a>
+        </section>
+        <!-- Bottom Actions: Log Out & Account Deletion -->
+        <div class="pt-space-xs space-y-space-sm">
+          <button
+            class="w-full h-12 rounded-xl bg-surface-container hover:bg-surface-variant text-primary-container font-label-lg text-label-lg transition-colors flex items-center justify-center gap-2"
+            type="button"
+          >
+            <span class="material-symbols-outlined text-[20px]">logout</span>
+            <span>Log Out of RideLoop</span>
+          </button>
+          <div class="flex flex-col items-center justify-center pt-2 text-center">
+            <button
+              class="font-label-sm text-label-sm text-error/80 hover:text-error hover:underline transition-colors"
+              type="button"
+            >
+              Delete Account &amp; Anonymize Commute History
+            </button>
+            <span class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+              RideLoop v2.4.1 · Encrypted &amp; Community Verified
+            </span>
+          </div>
+        </div>
+      </div>
+    </main>
+    <nav
+      class="fixed bottom-0 inset-x-0 z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-1px_10px_rgba(15,41,66,0.05)]"
+      data-active-classes="text-primary-container font-label-md font-semibold [&amp;&gt;div.active-pill]:w-5 [&amp;&gt;div.active-pill]:bg-primary-container [&amp;&gt;span.material-symbols-outlined]:scale-105"
+    >
+      <div class="flex justify-around items-center h-16 px-space-xs max-w-lg mx-auto">
+        <a
+          class="group flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px] flex-1 py-space-xs text-on-surface-variant transition-all hover:text-on-surface"
+          data-path="home"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] transition-transform">home</span
+          ><span class="font-label-sm text-label-sm tracking-tight">Home</span>
+          <div class="active-pill h-1 w-0 rounded-full transition-all duration-300"></div></a
+        ><a
+          class="group flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px] flex-1 py-space-xs text-on-surface-variant transition-all hover:text-on-surface"
+          data-path="find-ride"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] transition-transform">search</span
+          ><span class="font-label-sm text-label-sm tracking-tight">Find Ride</span>
+          <div class="active-pill h-1 w-0 rounded-full transition-all duration-300"></div></a
+        ><a
+          class="group flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px] flex-1 py-space-xs text-on-surface-variant transition-all hover:text-on-surface"
+          data-path="offer-ride"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] transition-transform">add_circle</span
+          ><span class="font-label-sm text-label-sm tracking-tight">Offer Ride</span>
+          <div class="active-pill h-1 w-0 rounded-full transition-all duration-300"></div></a
+        ><a
+          class="group flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px] flex-1 py-space-xs text-on-surface-variant transition-all hover:text-on-surface"
+          data-path="my-rides"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] transition-transform">commute</span
+          ><span class="font-label-sm text-label-sm tracking-tight">My Rides</span>
+          <div class="active-pill h-1 w-0 rounded-full transition-all duration-300"></div></a
+        ><a
+          aria-current="page"
+          class="group flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[44px] flex-1 py-space-xs transition-all text-primary-container font-label-md font-semibold [&amp;&gt;div.active-pill]:w-5 [&amp;&gt;div.active-pill]:bg-primary-container [&amp;&gt;span.material-symbols-outlined]:scale-105"
+          data-path="profile"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] transition-transform">person</span
+          ><span class="font-label-sm text-label-sm tracking-tight">Profile</span>
+          <div class="active-pill h-1 w-0 rounded-full transition-all duration-300"></div
+        ></a>
+      </div>
+    </nav>
+  </body>
+</html>

@@ -74,7 +74,7 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
       <Text style={styles.title} accessibilityRole="header">
         Preview your ride
       </Text>
-      <Text style={styles.subtitle}>
+      <Text style={styles.subtitle} numberOfLines={3} ellipsizeMode="tail">
         Check the details below before publishing. Riders will see your route, departure time,
         seats, and price — never your phone number.
       </Text>
@@ -147,8 +147,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    numberOfLines: 3,
-    ellipsizeMode: 'tail' as const,
   },
   row: {
     flexDirection: 'row',

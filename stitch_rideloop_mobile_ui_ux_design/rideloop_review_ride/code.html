@@ -1,0 +1,631 @@
+<!doctype html>
+<html class="h-full" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+    <title>Review Ride | RideLoop</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,300..600,0..1,0&amp;display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              'secondary-container': '#6cf8bb',
+              'surface-container': '#e5eeff',
+              'surface-variant': '#d3e4fe',
+              'primary-fixed-dim': '#b0c9e8',
+              primary: '#001428',
+              background: '#f8f9ff',
+              'on-primary-fixed': '#011d35',
+              'on-surface': '#0b1c30',
+              'on-surface-variant': '#43474d',
+              'surface-container-low': '#eff4ff',
+              'surface-container-high': '#dce9ff',
+              'on-primary-fixed-variant': '#314863',
+              surface: '#f8f9ff',
+              'tertiary-container': '#3b2200',
+              'on-secondary-fixed-variant': '#005236',
+              'surface-container-lowest': '#ffffff',
+              'tertiary-fixed-dim': '#ffb95f',
+              error: '#ba1a1a',
+              'on-tertiary-fixed': '#2a1700',
+              'tertiary-fixed': '#ffddb8',
+              'error-container': '#ffdad6',
+              'on-background': '#0b1c30',
+              'inverse-primary': '#b0c9e8',
+              'secondary-fixed': '#6ffbbe',
+              'surface-bright': '#f8f9ff',
+              'on-secondary': '#ffffff',
+              'on-primary': '#ffffff',
+              'inverse-on-surface': '#eaf1ff',
+              secondary: '#006c49',
+              'on-primary-container': '#7991af',
+              'on-tertiary-container': '#c77f00',
+              'primary-fixed': '#d1e4ff',
+              'inverse-surface': '#213145',
+              'outline-variant': '#e2e8f0',
+              outline: '#94a3b8',
+              'on-error': '#ffffff',
+              'surface-container-highest': '#d3e4fe',
+              tertiary: '#1f1000',
+              'on-secondary-container': '#00714d',
+              'on-tertiary-fixed-variant': '#653e00',
+              'surface-tint': '#49607c',
+              'on-error-container': '#93000a',
+              'secondary-fixed-dim': '#4edea3',
+              'surface-dim': '#cbdbf5',
+              'on-tertiary': '#ffffff',
+              'on-secondary-fixed': '#002113',
+              'primary-container': '#0f2942',
+            },
+            borderRadius: {
+              DEFAULT: '0.375rem',
+              lg: '0.625rem',
+              xl: '1rem',
+              '2xl': '1.25rem',
+              full: '9999px',
+            },
+            spacing: {
+              gutter: '1rem',
+              'space-lg': '1.5rem',
+              margin: '1.125rem',
+              'space-xl': '2rem',
+              'space-sm': '0.5rem',
+              'space-xs': '0.25rem',
+              'space-md': '1rem',
+            },
+            fontFamily: {
+              'body-lg': ['Inter', 'sans-serif'],
+              'body-md': ['Inter', 'sans-serif'],
+              'headline-xl': ['Plus Jakarta Sans', 'sans-serif'],
+              'label-sm': ['Inter', 'sans-serif'],
+              'headline-md': ['Plus Jakarta Sans', 'sans-serif'],
+              'headline-sm': ['Plus Jakarta Sans', 'sans-serif'],
+              'headline-lg': ['Plus Jakarta Sans', 'sans-serif'],
+              'label-lg': ['Inter', 'sans-serif'],
+              'label-md': ['Inter', 'sans-serif'],
+              'body-sm': ['Inter', 'sans-serif'],
+            },
+            fontSize: {
+              'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+              'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+              'headline-xl': ['30px', { lineHeight: '36px', fontWeight: '700' }],
+              'label-sm': ['11px', { lineHeight: '14px', fontWeight: '500' }],
+              'headline-md': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+              'headline-sm': ['17px', { lineHeight: '22px', fontWeight: '600' }],
+              'headline-lg': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+              'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+              'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+              'body-sm': ['12px', { lineHeight: '17px', fontWeight: '400' }],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      @layer base {
+        html,
+        body {
+          min-height: 100%;
+          margin: 0;
+          padding: 0;
+        }
+        .pb-safe {
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .pt-safe {
+          padding-top: env(safe-area-inset-top, 0px);
+        }
+        main > :first-child {
+          margin-top: 0 !important;
+        }
+        main > :last-child {
+          margin-bottom: 0 !important;
+        }
+      }
+      ::-webkit-scrollbar {
+        display: none;
+      }
+    </style>
+    <style>
+      .route-map-image {
+        background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuC2z109cPY5ev6em0CV-NO9BxT_xuRt1j82sgfbchZQrG5etNzyKRU-3sKVOVqVweG2LZhiRP54YXVyCWzVBka_nKPjMkSwXy437QAWQA7EruYvixwgF4I5Co4L4PA_eABCVQBoILsTeHslXATHT3lQQHoSAfmS3WsqPDOkFGOkSZ2rIObLtxeaGM2IcgwoWAL7uRcv7SlfMCSqnMTDOyeLxmbGOEBFZ3FlBIC0ZDk7dM_T-TO8fwoF');
+      }
+    </style>
+    <style>
+      .material-symbols-filled {
+        font-variation-settings: 'FILL' 1;
+      }
+      .material-symbols-weight-600 {
+        font-variation-settings: 'wght' 600;
+      }
+      .rating-width-833 {
+        width: 83.3%;
+      }
+      .rating-width-125 {
+        width: 12.5%;
+      }
+      .rating-width-42 {
+        width: 4.2%;
+      }
+      .rating-width-82 {
+        width: 82%;
+      }
+      .rating-width-13 {
+        width: 13%;
+      }
+      .rating-width-5 {
+        width: 5%;
+      }
+      .rating-width-0 {
+        width: 0%;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-[#f6f8fb] font-body-md text-[#0f172a] antialiased selection:bg-emerald-100 selection:text-emerald-900"
+  >
+    <header
+      class="fixed top-0 w-full z-50 pt-safe bg-white/90 backdrop-blur-md border-b border-slate-100/80"
+    >
+      <div class="h-14 px-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <button
+            aria-label="Back"
+            class="w-9 h-9 flex items-center justify-center -ml-1 rounded-full text-slate-700 hover:bg-slate-100 active:scale-95 transition-all"
+            onclick="history.back()"
+          >
+            <span class="material-symbols-outlined text-[22px]">arrow_back</span></button
+          ><img
+            src="https://lh3.googleusercontent.com/aida/AEtjO1X2fIstifpor2CYd3r5c5JwQyS7MXbTbECOuqVYtRhqc05xh8D3HCTgCQA5vQ1uUfE_UBvNc7IoNwYnym1GslJUX_jnal3a9A0_KNbosB6rtyc20wG_y8b2uIAeznNOfv1KdmysqOVQDNv3hGv8kpw7hD7lY_Trr2eOdHbTTgddDoz7gjIGumgl4lf6LPSgwnnIWUnhfmMysFa6N31hJLU7_X3gDFE9i7qak7UkOg5H4Nx0AFBgZ3dOSDY"
+            alt="RideLoop Logo"
+            class="w-7 h-7 object-contain rounded-md"
+          />
+          <h1
+            class="font-headline-sm text-[16px] font-semibold text-slate-900 tracking-tight truncate max-w-[210px]"
+          >
+            Review Offered Ride
+          </h1>
+        </div>
+        <div class="flex items-center">
+          <a
+            aria-label="Profile"
+            class="w-9 h-9 flex items-center justify-center rounded-full hover:ring-2 hover:ring-slate-200 transition-all"
+            data-path="profile"
+            href="#"
+            ><img
+              alt="Profile"
+              class="w-8 h-8 rounded-full object-cover ring-1 ring-slate-200"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDLMZUSCkBaLsS4exDSZBnw95Ms66KRv7bYu-5q0L9kLlPs535iBNZ9Bj4zV7Zo7PJLGTFlbJKAYixQTJ1kO0MTmczWMSfm8QoaEhMqu238Zgjo260qKZv3r_Fh6Nm8trqebfe6eS53S2sueN1a6b0fleYUjQ5wEvaO7ivg9LQmx1NKQnYsZBPULMd-UkixxvmThepN4B9dVbqBXTS1uSTzSNynZo_4Kzv3YzFl1eW15gMo0z7bMb9D"
+          /></a>
+        </div>
+      </div>
+    </header>
+    <main class="flex flex-col relative w-full pt-14 pb-safe bg-[#f6f8fb] min-h-screen px-4">
+      <div class="flex flex-col w-full pb-10 max-w-lg mx-auto">
+        <!-- Screen Context Brief -->
+        <div class="pt-5 pb-3.5 px-0.5">
+          <div
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-label-sm text-[11px] font-semibold mb-2"
+          >
+            <span
+              class="material-symbols-outlined text-[14px] text-emerald-600 material-symbols-filled"
+              >check_circle</span
+            >
+            Ready to Publish
+          </div>
+          <h2 class="font-headline-lg text-[22px] font-bold text-slate-900 tracking-tight">
+            Review Your Ride
+          </h2>
+          <p class="font-body-md text-[13px] text-slate-500 mt-1 leading-relaxed">
+            Verify your travel details before posting to verified travelers.
+          </p>
+        </div>
+        <!-- Main Journey Route Card -->
+        <div
+          class="rounded-2xl bg-white p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] border border-slate-100 mb-3.5"
+        >
+          <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <span
+                class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 flex items-center justify-center shrink-0"
+              >
+                <span class="material-symbols-outlined text-[18px]">alt_route</span>
+              </span>
+              <div>
+                <span
+                  class="text-[10px] uppercase font-semibold tracking-wider text-slate-400 block leading-tight"
+                  >Route Segment</span
+                >
+                <p class="font-headline-sm text-[16px] font-bold text-slate-900">
+                  Jammu → Srinagar
+                </p>
+              </div>
+            </div>
+            <div>
+              <span
+                class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/70 text-slate-700 font-label-md text-[11px] font-semibold"
+              >
+                Tomorrow, 15 Oct
+              </span>
+            </div>
+          </div>
+          <!-- Delicate Timeline Stops -->
+          <div class="relative pl-6 pt-4 pb-2">
+            <!-- Soft route line -->
+            <div class="absolute left-[7px] top-5 bottom-6 w-[2px] bg-slate-200"></div>
+            <!-- Departure Stop -->
+            <div class="relative pb-5">
+              <span
+                class="absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full bg-slate-900 ring-4 ring-slate-100"
+              ></span>
+              <div class="flex items-baseline justify-between mb-0.5">
+                <span class="font-headline-sm text-[15px] font-bold text-slate-900 tabular-nums"
+                  >08:30 AM</span
+                >
+                <span
+                  class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600"
+                  >Pickup</span
+                >
+              </div>
+              <p class="text-[13px] font-medium text-slate-800">Bahu Plaza (Near South Block)</p>
+              <p class="text-[11px] text-slate-400">Jammu Tawi area</p>
+            </div>
+            <!-- Waypoint -->
+            <div class="relative pb-5">
+              <span
+                class="absolute -left-[17px] top-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 ring-2 ring-white"
+              ></span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[12px] font-normal text-slate-500"
+                  >Via NH44 • Udhampur • Banihal Tunnel</span
+                >
+                <span
+                  class="inline-flex items-center text-[10px] text-emerald-700 font-medium bg-emerald-50 border border-emerald-200/50 px-1.5 py-0.5 rounded"
+                  >All-Weather Qazigund</span
+                >
+              </div>
+            </div>
+            <!-- Destination Stop -->
+            <div class="relative">
+              <span
+                class="absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-50"
+              ></span>
+              <div class="flex items-baseline justify-between mb-0.5">
+                <span class="font-headline-sm text-[15px] font-bold text-slate-900 tabular-nums"
+                  >~ 03:00 PM</span
+                >
+                <span
+                  class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50"
+                  >Destination</span
+                >
+              </div>
+              <p class="text-[13px] font-medium text-slate-800">Lal Chowk (Near Clock Tower)</p>
+              <p class="text-[11px] text-slate-400">Srinagar City Center</p>
+            </div>
+          </div>
+          <!-- Subtle Route Details Ribbon -->
+          <div
+            class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-slate-600"
+          >
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-slate-400">explore</span>
+              <span class="text-[12px] font-medium">Approx. 265 km via NH44</span>
+            </div>
+            <div
+              class="flex items-center gap-1 text-emerald-700 text-[11px] font-semibold bg-emerald-50/70 border border-emerald-200/60 px-2 py-0.5 rounded-md"
+            >
+              <span class="material-symbols-outlined text-[13px]">toll</span>
+              <span class="">Fastag Enabled</span>
+            </div>
+          </div>
+        </div>
+        <!-- Map Route Snapshot (Bright, clean container with subtle border) -->
+        <div
+          class="rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.05)] mb-3.5"
+        >
+          <div
+            class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100 bg-slate-50/60"
+          >
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-slate-600">navigation</span>
+              <span class="text-[12px] font-semibold text-slate-800">Corridor Transit Preview</span>
+            </div>
+            <span class="text-[11px] font-medium text-emerald-700 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Clear Road Status
+            </span>
+          </div>
+          <div
+            class="w-full h-40 bg-cover bg-center relative"
+            data-location="Jammu to Srinagar Highway NH44, India"
+            class="route-map-image"
+          >
+            <!-- Subtle Light Route Tag Overlay -->
+            <div
+              class="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-slate-900/60 via-slate-900/25 to-transparent"
+            >
+              <div class="flex items-center justify-between text-white drop-shadow-sm">
+                <div class="flex items-center gap-1.5 text-[11px] font-medium">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="">Jammu → Udhampur → Banihal → Srinagar</span>
+                </div>
+                <span
+                  class="text-[10px] font-bold bg-white/90 text-slate-900 backdrop-blur-sm px-2 py-0.5 rounded shadow-sm"
+                  >265 km</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Vehicle & Capacity Card (Clean with Slate badges) -->
+        <div
+          class="rounded-2xl bg-white p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] border border-slate-100 mb-3.5"
+        >
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700"
+              >
+                <span class="material-symbols-outlined text-[18px]">directions_car</span>
+              </div>
+              <div>
+                <span
+                  class="text-[10px] uppercase font-semibold tracking-wider text-slate-400 block leading-tight"
+                  >Your Vehicle</span
+                >
+                <h3 class="font-headline-sm text-[15px] font-bold text-slate-900">
+                  Hyundai Creta (2022)
+                </h3>
+              </div>
+            </div>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 tracking-wider"
+            >
+              JK02 CC ••••
+            </span>
+          </div>
+          <!-- Seat Configuration -->
+          <div class="py-3 flex items-center justify-between border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-[18px] text-emerald-700"
+                >airline_seat_recline_normal</span
+              >
+              <div>
+                <p class="text-[13px] font-semibold text-slate-900">3 Empty Passenger Seats</p>
+                <p class="text-[11px] text-slate-400">Spacious middle row comfort</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
+            </div>
+          </div>
+          <!-- Comfort Pills (Soft neutral badges) -->
+          <div class="flex flex-wrap gap-1.5 pt-3">
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-slate-500">ac_unit</span>
+              AC On
+            </span>
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-slate-500">smoke_free</span>
+              Non-Smoking Cabin
+            </span>
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-slate-500">luggage</span>
+              Luggage Space Available
+            </span>
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-slate-500">pets</span>
+              No Pets
+            </span>
+          </div>
+        </div>
+        <!-- Pricing & Fuel Contribution (Airy, well-proportioned card) -->
+        <div
+          class="rounded-2xl bg-white p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] border border-slate-100 mb-3.5"
+        >
+          <div class="flex items-center justify-between pb-3.5 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-700"
+              >
+                <span class="material-symbols-outlined text-[18px]">local_gas_station</span>
+              </div>
+              <div>
+                <span
+                  class="text-[10px] uppercase font-semibold tracking-wider text-slate-400 block leading-tight"
+                  >Cost Sharing</span
+                >
+                <h3 class="font-headline-sm text-[15px] font-bold text-slate-900">
+                  Community Fuel Contribution
+                </h3>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[16px] font-bold text-slate-900">
+                ₹5 <span class="text-[11px] font-normal text-slate-400">/ km / seat</span>
+              </div>
+            </div>
+          </div>
+          <!-- Estimated breakdown sub-box -->
+          <div
+            class="p-3 my-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between"
+          >
+            <div>
+              <p class="text-[13px] font-semibold text-slate-800">Estimated Rider Share</p>
+              <p class="text-[11px] text-slate-400">Based on 265 km distance</p>
+            </div>
+            <div class="text-right">
+              <span class="font-headline-lg text-[20px] text-emerald-700 font-bold">~₹1,325</span>
+              <p class="text-[10px] font-medium text-slate-400">per passenger</p>
+            </div>
+          </div>
+          <!-- Trust & Legal Guarantee micro-card -->
+          <div class="flex items-start gap-2 p-2.5 rounded-lg bg-white border border-slate-100">
+            <span class="material-symbols-outlined text-[16px] text-slate-500 shrink-0 mt-0.5"
+              >verified_user</span
+            >
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              <strong class="text-slate-700 font-medium">Non-commercial carpool:</strong> All
+              contributions cover fuel &amp; toll expenses directly under Motor Vehicles Act route
+              sharing provisions.
+            </p>
+          </div>
+        </div>
+        <!-- Driver Verification Profile Card -->
+        <div
+          class="rounded-2xl bg-white p-4 sm:p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] border border-slate-100 mb-3.5"
+        >
+          <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400 block mb-3"
+            >Driver Host</span
+          >
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <div class="relative">
+                <img
+                  alt="Rohan Sharma Profile"
+                  class="w-12 h-12 rounded-full object-cover ring-2 ring-slate-100"
+                  src="https://lh3.googleusercontent.com/aida/AEtjO1WVFr35mHyn_OB_JWcRqfarl7uhYXXdAWFWerhenVi1Xy9vYIZaerBnc2ec0AmhAaVWVjrFbjPCMd8zk6YA9odCR_ACYvi5eVck9JpKoBveHLU4hjORvqHlcl2OFVh0Kbyubb9KTKT6JKpPcDE3nzmBoBhwfn88AN3lpC7vhv3X3DHh4P7TJx46tBWOcpAwpKe-r6PDjW7c8nYqgwrW9Tc5rIFP1dSHlTu3ws1XQ_KMIJjNIIJAlDrjvTE"
+                />
+                <span
+                  class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white"
+                >
+                  <span class="material-symbols-outlined text-[11px] font-bold">check</span>
+                </span>
+              </div>
+              <div>
+                <h4 class="font-headline-sm text-[15px] font-bold text-slate-900 leading-tight">
+                  Rohan Sharma
+                </h4>
+                <p class="text-[12px] text-slate-500">Software Architect • Tech Mahindra</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/60 text-amber-900 font-label-md text-[11px] font-bold"
+              >
+                <span
+                  class="material-symbols-outlined text-[13px] text-amber-500 material-symbols-filled"
+                  >star</span
+                >
+                4.94
+              </div>
+              <p class="text-[10px] text-slate-400 mt-0.5">32 Shared Loops</p>
+            </div>
+          </div>
+          <div class="pt-3 flex flex-wrap gap-1.5">
+            <span
+              class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-50 border border-slate-200/70 text-slate-700 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-emerald-600">badge</span>
+              Aadhaar &amp; DL Verified
+            </span>
+            <span
+              class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-50 border border-slate-200/70 text-slate-700 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-emerald-600"
+                >corporate_fare</span
+              >
+              Corporate Verified
+            </span>
+            <span
+              class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-50 border border-slate-200/70 text-slate-700 text-[11px] font-medium"
+            >
+              <span class="material-symbols-outlined text-[13px] text-emerald-600">shield</span>
+              Zero Ride Cancellations
+            </span>
+          </div>
+        </div>
+        <!-- Peer Approval Assurance Note -->
+        <div
+          class="rounded-xl bg-slate-50 border border-slate-200/70 p-3 mb-5 flex items-start gap-2.5"
+        >
+          <span class="material-symbols-outlined text-[18px] text-slate-600 shrink-0 mt-0.5"
+            >handshake</span
+          >
+          <p class="text-[12px] text-slate-600 leading-relaxed">
+            Riders along your route will send seat requests. You review each co-traveler's verified
+            profile and approve them individually before departure.
+          </p>
+        </div>
+        <!-- Balanced Primary and Secondary Action Buttons -->
+        <div class="flex flex-col gap-2.5">
+          <button
+            class="w-full h-12 rounded-xl bg-slate-950 text-white font-label-lg text-[14px] font-semibold flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(15,23,42,0.15)] active:scale-[0.98] transition-all hover:bg-slate-900"
+            id="publishRideBtn"
+          >
+            <span class="material-symbols-outlined text-[19px]">check_circle</span>
+            Publish Ride
+          </button>
+          <button
+            class="w-full h-12 rounded-xl bg-white text-slate-700 border border-slate-200 font-label-lg text-[14px] font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-all hover:bg-slate-50"
+            onclick="history.back()"
+          >
+            <span class="material-symbols-outlined text-[17px] text-slate-500">edit</span>
+            Edit Ride Details
+          </button>
+        </div>
+        <!-- Publish Feedback Micro-toast Overlay -->
+        <div
+          class="fixed bottom-6 left-4 right-4 max-w-md mx-auto z-50 bg-slate-900 text-white p-3.5 rounded-xl shadow-xl transform translate-y-32 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3"
+          id="publishToast"
+        >
+          <div
+            class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0"
+          >
+            <span class="material-symbols-outlined text-[20px]">rocket_launch</span>
+          </div>
+          <div class="flex-1">
+            <p class="text-[13px] font-semibold text-white">Your Loop is live!</p>
+            <p class="text-[11px] text-slate-300">Notifying verified Jammu → Srinagar travelers.</p>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          const publishBtn = document.getElementById('publishRideBtn');
+          const toast = document.getElementById('publishToast');
+
+          if (publishBtn && toast) {
+            publishBtn.addEventListener('click', function () {
+              publishBtn.disabled = true;
+              publishBtn.innerHTML =
+                '<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span> Publishing Loop...';
+
+              setTimeout(function () {
+                toast.classList.remove('translate-y-32', 'opacity-0', 'pointer-events-none');
+                toast.classList.add('translate-y-0', 'opacity-100');
+                publishBtn.innerHTML =
+                  '<span class="material-symbols-outlined text-[18px]">task_alt</span> Published!';
+                publishBtn.classList.remove('bg-slate-950');
+                publishBtn.classList.add('bg-emerald-700');
+
+                setTimeout(function () {
+                  toast.classList.add('translate-y-32', 'opacity-0', 'pointer-events-none');
+                  toast.classList.remove('translate-y-0', 'opacity-100');
+                }, 3500);
+              }, 800);
+            });
+          }
+        })();
+      </script>
+    </main>
+  </body>
+</html>

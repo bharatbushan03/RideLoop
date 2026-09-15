@@ -33,24 +33,52 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function fetchProfile(userId: string): Promise<Profile | null> {
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
+const PROFILE_FETCH_RETRIES = 2;
 
-    if (error) {
-      console.warn('fetchProfile error:', error.message);
-      return null;
+function isTransientProfileError(error: { message?: string; status?: number }): boolean {
+  const message = error.message?.toLowerCase() ?? '';
+  return (
+    error.status === 408 ||
+    error.status === 429 ||
+    error.status === 500 ||
+    error.status === 502 ||
+    error.status === 503 ||
+    error.status === 504 ||
+    message.includes('gateway timeout') ||
+    message.includes('network request failed') ||
+    message.includes('timeout')
+  );
+}
+
+async function fetchProfile(userId: string): Promise<Profile | null> {
+  for (let attempt = 0; attempt <= PROFILE_FETCH_RETRIES; attempt += 1) {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (!error) {
+        return data;
+      }
+
+      if (!isTransientProfileError(error) || attempt === PROFILE_FETCH_RETRIES) {
+        console.warn('fetchProfile error:', error.message);
+        return null;
+      }
+    } catch (error) {
+      const normalizedError = error instanceof Error ? error : { message: String(error) };
+      if (!isTransientProfileError(normalizedError) || attempt === PROFILE_FETCH_RETRIES) {
+        console.warn('fetchProfile exception:', normalizedError.message);
+        return null;
+      }
     }
 
-    return data;
-  } catch (err) {
-    console.warn('fetchProfile exception:', err);
-    return null;
+    await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
   }
+
+  return null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

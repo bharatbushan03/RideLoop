@@ -1,0 +1,566 @@
+<!doctype html>
+<html class="h-full" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+    <title>Find a Ride | RideLoop</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              'surface-container': '#f1f5f9',
+              primary: '#0f172a',
+              background: '#f8fafc',
+              'on-surface': '#0f172a',
+              'on-surface-variant': '#64748b',
+              surface: '#f8fafc',
+              'emerald-brand': '#059669',
+            },
+            borderRadius: {
+              DEFAULT: '0.375rem',
+              lg: '0.75rem',
+              xl: '1rem',
+              '2xl': '1.25rem',
+              full: '9999px',
+            },
+            fontFamily: {
+              headline: ['Plus Jakarta Sans', 'sans-serif'],
+              body: ['Inter', 'sans-serif'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      @layer base {
+        html,
+        body {
+          min-height: 100%;
+          margin: 0;
+          padding: 0;
+        }
+        .pb-safe {
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .pt-safe {
+          padding-top: env(safe-area-inset-top, 0px);
+        }
+        main > :first-child {
+          margin-top: 0 !important;
+        }
+        main > :last-child {
+          margin-bottom: 0 !important;
+        }
+      }
+      ::-webkit-scrollbar {
+        display: none;
+      }
+    </style>
+    <style>
+      body {
+        min-height: max(884px, 100dvh);
+      }
+    </style>
+    <style>
+      .material-symbols-filled {
+        font-variation-settings: 'FILL' 1;
+      }
+      .material-symbols-weight-600 {
+        font-variation-settings: 'wght' 600;
+      }
+      .rating-width-833 {
+        width: 83.3%;
+      }
+      .rating-width-125 {
+        width: 12.5%;
+      }
+      .rating-width-42 {
+        width: 4.2%;
+      }
+      .rating-width-82 {
+        width: 82%;
+      }
+      .rating-width-13 {
+        width: 13%;
+      }
+      .rating-width-5 {
+        width: 5%;
+      }
+      .rating-width-0 {
+        width: 0%;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-slate-50 font-body text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900"
+  >
+    <header
+      class="fixed top-0 w-full z-50 pt-safe bg-white/90 backdrop-blur-md border-b border-slate-200/70"
+    >
+      <div class="h-16 px-5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div
+            class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-sm"
+          >
+            <span class="material-symbols-outlined text-[20px] material-symbols-filled">sync</span>
+          </div>
+          <span class="font-headline text-[19px] font-bold tracking-tight text-slate-900"
+            >RideLoop</span
+          >
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            aria-label="Notifications"
+            class="w-9 h-9 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+          >
+            <span class="material-symbols-outlined text-[21px]">notifications</span></button
+          ><a
+            aria-label="Profile"
+            class="w-9 h-9 flex items-center justify-center rounded-full ring-1 ring-slate-200 hover:ring-slate-300 transition-all ml-1"
+            data-path="profile"
+            href="#"
+            ><img
+              alt="Profile"
+              class="w-8 h-8 rounded-full object-cover"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDLMZUSCkBaLsS4exDSZBnw95Ms66KRv7bYu-5q0L9kLlPs535iBNZ9Bj4zV7Zo7PJLGTFlbJKAYixQTJ1kO0MTmczWMSfm8QoaEhMqu238Zgjo260qKZv3r_Fh6Nm8trqebfe6eS53S2sueN1a6b0fleYUjQ5wEvaO7ivg9LQmx1NKQnYsZBPULMd-UkixxvmThepN4B9dVbqBXTS1uSTzSNynZo_4Kzv3YzFl1eW15gMo0z7bMb9D"
+          /></a>
+        </div>
+      </div>
+    </header>
+    <main class="flex flex-col relative w-full pt-20 pb-24 bg-slate-50 min-h-screen px-4">
+      <div class="flex flex-col w-full space-y-4 max-w-lg mx-auto">
+        <!-- Title Header & Community Badge -->
+        <div class="flex flex-col pt-1">
+          <h1 class="font-headline text-2xl font-bold text-slate-900 tracking-tight">
+            Find a Carpool
+          </h1>
+          <p class="text-sm text-slate-500 mt-1 leading-relaxed">
+            Connect with drivers already traveling along your route.
+          </p>
+        </div>
+        <!-- Search Card -->
+        <div
+          class="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.05)] p-4 sm:p-5 flex flex-col space-y-3.5 relative"
+        >
+          <!-- From / To Interlocking Inputs with Swap Action -->
+          <div class="relative flex flex-col space-y-2">
+            <!-- Origin -->
+            <div
+              class="flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 transition-all focus-within:bg-white focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100"
+            >
+              <div
+                class="w-6 h-6 rounded-full bg-emerald-100/70 border border-emerald-300 flex items-center justify-center shrink-0"
+              >
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              </div>
+              <div class="flex flex-col flex-1 min-w-0">
+                <label
+                  class="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-none"
+                  for="pickup-input"
+                  >Leaving from</label
+                >
+                <input
+                  class="bg-transparent text-sm text-slate-800 font-semibold focus:outline-none truncate pt-0.5 placeholder:text-slate-400"
+                  id="pickup-input"
+                  placeholder="Search departure city or landmark"
+                  type="text"
+                  value="Jammu (Bahu Plaza / Railway Stn)"
+                />
+              </div>
+            </div>
+            <!-- Quick Swap Button -->
+            <div class="absolute right-3.5 top-1/2 -translate-y-1/2 z-10">
+              <button
+                aria-label="Swap pickup and destination"
+                class="w-7 h-7 rounded-full bg-white border border-slate-200/90 shadow-sm flex items-center justify-center text-slate-600 hover:text-slate-900 hover:border-slate-300 active:scale-95 transition-transform"
+                id="swap-route-btn"
+                type="button"
+              >
+                <span class="material-symbols-outlined text-[16px]">swap_vert</span>
+              </button>
+            </div>
+            <!-- Destination -->
+            <div
+              class="flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 transition-all focus-within:bg-white focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-100"
+            >
+              <div
+                class="w-6 h-6 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0"
+              >
+                <span
+                  class="material-symbols-outlined text-rose-500 text-[14px] material-symbols-filled"
+                  >location_on</span
+                >
+              </div>
+              <div class="flex flex-col flex-1 min-w-0">
+                <label
+                  class="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-none"
+                  for="destination-input"
+                  >Going to</label
+                >
+                <input
+                  class="bg-transparent text-sm text-slate-800 font-semibold focus:outline-none truncate pt-0.5 placeholder:text-slate-400"
+                  id="destination-input"
+                  placeholder="Search drop-off hub"
+                  type="text"
+                  value="Srinagar (TRC / Lal Chowk)"
+                />
+              </div>
+            </div>
+          </div>
+          <!-- Date & Preferred Time Grid -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Date Picker Trigger -->
+            <button
+              class="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2.5 text-left hover:bg-slate-100/60 transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-slate-500 text-[19px]"
+                >calendar_today</span
+              >
+              <div class="flex flex-col min-w-0">
+                <span
+                  class="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-none"
+                  >Date</span
+                >
+                <span class="text-xs font-semibold text-slate-800 truncate mt-0.5"
+                  >Tomorrow, 15 Oct</span
+                >
+              </div>
+            </button>
+            <!-- Time Window Trigger -->
+            <button
+              class="flex items-center gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2.5 text-left hover:bg-slate-100/60 transition-colors"
+              type="button"
+            >
+              <span class="material-symbols-outlined text-slate-500 text-[19px]">schedule</span>
+              <div class="flex flex-col min-w-0">
+                <span
+                  class="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-none"
+                  >Time Slot</span
+                >
+                <span class="text-xs font-semibold text-slate-800 truncate mt-0.5"
+                  >6:00 - 10:00 AM</span
+                >
+              </div>
+            </button>
+          </div>
+          <!-- Passengers Row -->
+          <div
+            class="flex items-center justify-between bg-slate-50 border border-slate-200/70 rounded-xl px-3.5 py-2.5"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-slate-500 text-[20px]">group</span>
+              <div class="flex flex-col">
+                <span
+                  class="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-tight"
+                  >Passengers</span
+                >
+                <span class="text-xs font-semibold text-slate-800" id="seat-label">1 Seat</span>
+              </div>
+            </div>
+            <!-- Interactive Stepper -->
+            <div
+              class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-1 shadow-xs"
+            >
+              <button
+                aria-label="Decrease seat count"
+                class="w-6 h-6 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors active:scale-95 disabled:opacity-30 disabled:hover:bg-transparent"
+                disabled=""
+                id="decrease-seat"
+                type="button"
+              >
+                <span class="material-symbols-outlined text-[15px]">remove</span>
+              </button>
+              <span class="text-xs font-bold text-slate-800 w-5 text-center" id="seat-count"
+                >1</span
+              >
+              <button
+                aria-label="Increase seat count"
+                class="w-6 h-6 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors active:scale-95"
+                id="increase-seat"
+                type="button"
+              >
+                <span class="material-symbols-outlined text-[15px]">add</span>
+              </button>
+            </div>
+          </div>
+          <!-- Primary CTA -->
+          <button
+            class="w-full h-11 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition-colors"
+            id="search-loops-btn"
+            type="button"
+          >
+            <span class="material-symbols-outlined text-[19px]">directions_car</span>
+            <span class="">Find Matching Carpools</span>
+          </button>
+        </div>
+        <!-- Popular & Commuter Routes Section -->
+        <div class="flex flex-col space-y-2.5 pt-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="font-headline text-base font-semibold text-slate-900 tracking-tight">
+              Popular Commute Corridors
+            </h2>
+          </div>
+          <!-- Interactive Corridor Chips Carousel -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 scrollbar-none">
+            <button
+              class="corridor-chip shrink-0 flex items-center gap-2.5 bg-white border border-slate-200/90 hover:border-slate-300 px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition-all text-left"
+              data-from="Jammu (Bahu Plaza)"
+              data-to="Srinagar (TRC Hub)"
+              type="button"
+            >
+              <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1 text-xs font-semibold text-slate-800">
+                  <span class="">Jammu</span>
+                  <span class="material-symbols-outlined text-[12px] text-slate-400"
+                    >arrow_forward</span
+                  >
+                  <span class="">Srinagar</span>
+                </div>
+                <span class="text-[11px] text-emerald-600 font-medium">18 drivers today</span>
+              </div>
+            </button>
+            <button
+              class="corridor-chip shrink-0 flex items-center gap-2.5 bg-white border border-slate-200/90 hover:border-slate-300 px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition-all text-left"
+              data-from="Chandigarh (Sec 17 / 43)"
+              data-to="Delhi NCR (Connaught Place / CyberHub)"
+              type="button"
+            >
+              <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1 text-xs font-semibold text-slate-800">
+                  <span class="">Chandigarh</span>
+                  <span class="material-symbols-outlined text-[12px] text-slate-400"
+                    >arrow_forward</span
+                  >
+                  <span class="">Delhi NCR</span>
+                </div>
+                <span class="text-[11px] text-slate-500">24 drivers today</span>
+              </div>
+            </button>
+            <button
+              class="corridor-chip shrink-0 flex items-center gap-2.5 bg-white border border-slate-200/90 hover:border-slate-300 px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition-all text-left"
+              data-from="Amritsar (Golden Temple Area)"
+              data-to="Jammu Tawi"
+              type="button"
+            >
+              <div class="w-2 h-2 rounded-full bg-slate-400"></div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1 text-xs font-semibold text-slate-800">
+                  <span class="">Amritsar</span>
+                  <span class="material-symbols-outlined text-[12px] text-slate-400"
+                    >arrow_forward</span
+                  >
+                  <span class="">Jammu</span>
+                </div>
+                <span class="text-[11px] text-slate-500">9 drivers today</span>
+              </div>
+            </button>
+            <button
+              class="corridor-chip shrink-0 flex items-center gap-2.5 bg-white border border-slate-200/90 hover:border-slate-300 px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition-all text-left"
+              data-from="Srinagar (Lal Chowk)"
+              data-to="Baramulla Civil Lines"
+              type="button"
+            >
+              <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
+              <div class="flex flex-col">
+                <div class="flex items-center gap-1 text-xs font-semibold text-slate-800">
+                  <span class="">Srinagar</span>
+                  <span class="material-symbols-outlined text-[12px] text-slate-400"
+                    >arrow_forward</span
+                  >
+                  <span class="">Baramulla</span>
+                </div>
+                <span class="text-[11px] text-slate-500">14 drivers today</span>
+              </div>
+            </button>
+          </div>
+        </div>
+        <!-- Trust & Pricing Guarantee Infobox -->
+        <div class="w-full bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
+          <div class="flex items-start gap-3">
+            <div
+              class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0"
+            >
+              <span class="material-symbols-outlined text-[20px] material-symbols-filled"
+                >verified_user</span
+              >
+            </div>
+            <div class="flex flex-col space-y-1">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900">RideLoop Fair-Share Guarantee</h3>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Transparent fuel cost sharing capped at
+                <strong class="text-slate-900 font-semibold">₹3 - ₹6/km</strong> per seat. Strict
+                toll transparency, no hidden markups, and 100% Aadhaar/Govt ID-verified
+                co-travelers.
+              </p>
+            </div>
+          </div>
+          <!-- Micro Pillar Icons -->
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100">
+            <div class="flex flex-col items-center text-center p-1.5 rounded-lg bg-slate-50/70">
+              <span class="material-symbols-outlined text-emerald-600 text-[17px]"
+                >currency_rupee</span
+              >
+              <span class="text-[11px] font-medium text-slate-700 mt-0.5">Max Cost Cap</span>
+            </div>
+            <div class="flex flex-col items-center text-center p-1.5 rounded-lg bg-slate-50/70">
+              <span class="material-symbols-outlined text-emerald-600 text-[17px]">badge</span>
+              <span class="text-[11px] font-medium text-slate-700 mt-0.5">Govt ID Verified</span>
+            </div>
+            <div class="flex flex-col items-center text-center p-1.5 rounded-lg bg-slate-50/70">
+              <span class="material-symbols-outlined text-emerald-600 text-[17px]">shield</span>
+              <span class="text-[11px] font-medium text-slate-700 mt-0.5">Route Monitored</span>
+            </div>
+          </div>
+        </div>
+        <!-- Route Mini Visualizer Card -->
+        <div
+          class="w-full bg-white border border-slate-200/80 rounded-xl p-3.5 shadow-xs flex items-center justify-between"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0"
+            >
+              <span class="material-symbols-outlined text-[18px]">alt_route</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="text-xs font-semibold text-slate-900">NH44 Expressway Corridor</span>
+              <span class="text-[11px] text-slate-500"
+                >Chenani-Nashri &amp; Banihal pass-throughs clear</span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          // Seat Counter Behavior
+          const decreaseBtn = document.getElementById('decrease-seat');
+          const increaseBtn = document.getElementById('increase-seat');
+          const seatDisplay = document.getElementById('seat-count');
+          const seatLabel = document.getElementById('seat-label');
+          let seats = 1;
+
+          function updateSeats(val) {
+            seats = val;
+            seatDisplay.textContent = seats;
+            seatLabel.textContent = seats === 1 ? '1 Seat' : `${seats} Seats`;
+            decreaseBtn.disabled = seats <= 1;
+            increaseBtn.disabled = seats >= 5;
+          }
+
+          decreaseBtn.addEventListener('click', () => {
+            if (seats > 1) updateSeats(seats - 1);
+          });
+
+          increaseBtn.addEventListener('click', () => {
+            if (seats < 5) updateSeats(seats + 1);
+          });
+
+          // Swap Origin and Destination
+          const swapBtn = document.getElementById('swap-route-btn');
+          const pickupInput = document.getElementById('pickup-input');
+          const destInput = document.getElementById('destination-input');
+
+          swapBtn.addEventListener('click', () => {
+            const temp = pickupInput.value;
+            pickupInput.value = destInput.value;
+            destInput.value = temp;
+
+            swapBtn.style.transition = 'transform 0.25s ease';
+            swapBtn.style.transform = 'rotate(180deg)';
+            setTimeout(() => {
+              swapBtn.style.transform = 'rotate(0deg)';
+            }, 250);
+          });
+
+          // Corridor Chips quick fill
+          const chips = document.querySelectorAll('.corridor-chip');
+          chips.forEach((chip) => {
+            chip.addEventListener('click', () => {
+              const from = chip.getAttribute('data-from');
+              const to = chip.getAttribute('data-to');
+              if (from && to) {
+                pickupInput.value = from;
+                destInput.value = to;
+              }
+            });
+          });
+
+          // Find loops button interaction
+          const searchBtn = document.getElementById('search-loops-btn');
+          searchBtn.addEventListener('click', () => {
+            searchBtn.innerHTML = `
+        <span class="material-symbols-outlined animate-spin text-[19px]">progress_activity</span>
+        <span>Matching Route Loops...</span>
+      `;
+            setTimeout(() => {
+              searchBtn.innerHTML = `
+          <span class="material-symbols-outlined text-[19px]">check_circle</span>
+          <span>14 Verified Loops Available</span>
+        `;
+              searchBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+              searchBtn.classList.add('bg-slate-900', 'text-white');
+            }, 600);
+          });
+        })();
+      </script>
+    </main>
+    <nav
+      class="fixed bottom-0 w-full z-50 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200/80"
+      data-active-classes="text-emerald-700 font-semibold"
+    >
+      <div class="flex items-center justify-around h-16 px-1 max-w-lg mx-auto">
+        <a
+          class="flex flex-col items-center justify-center min-w-[56px] h-12 gap-0.5 text-slate-500 hover:text-slate-800 transition-colors"
+          data-path="home"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px]">home</span
+          ><span class="text-[11px] font-medium">Home</span></a
+        ><a
+          aria-current="page"
+          class="flex flex-col items-center justify-center min-w-[56px] h-12 gap-0.5 text-emerald-700 font-semibold transition-colors"
+          data-path="find-ride"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px] material-symbols-filled">search</span
+          ><span class="text-[11px]">Find Ride</span></a
+        ><a
+          class="flex flex-col items-center justify-center min-w-[56px] h-12 gap-0.5 text-slate-500 hover:text-slate-800 transition-colors"
+          data-path="offer-ride"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px]">add_circle</span
+          ><span class="text-[11px] font-medium">Offer Ride</span></a
+        ><a
+          class="flex flex-col items-center justify-center min-w-[56px] h-12 gap-0.5 text-slate-500 hover:text-slate-800 transition-colors"
+          data-path="my-rides"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px]">commute</span
+          ><span class="text-[11px] font-medium">My Rides</span></a
+        ><a
+          class="flex flex-col items-center justify-center min-w-[56px] h-12 gap-0.5 text-slate-500 hover:text-slate-800 transition-colors"
+          data-path="profile"
+          href="#"
+          ><span class="material-symbols-outlined text-[22px]">person</span
+          ><span class="text-[11px] font-medium">Profile</span></a
+        >
+      </div>
+    </nav>
+  </body>
+</html>

@@ -3,7 +3,6 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { RideCard } from '@/components/rides/RideCard';
-import { VerificationStatusBadge } from '@/components/verification/VerificationStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -20,7 +19,6 @@ import { env } from '@/lib/env';
 import type { TabParamList } from '@/src/navigation';
 import { formatPilotLabel } from '@/utils/format';
 import { formatRelativeDeparture } from '@/utils/rides';
-import { roleHintLabel } from '@/utils/profile';
 
 type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
 
@@ -30,14 +28,6 @@ export function HomeOverview() {
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
 
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
-  const identityStatus = profile?.verification_status ?? 'unverified';
-  const ratingLabel =
-    profile && profile.rating_count > 0
-      ? `${profile.rating_avg.toFixed(1)} · ${profile.rating_count} rating${profile.rating_count === 1 ? '' : 's'}`
-      : 'No ratings yet';
-
-  const roleHint = profile?.role_hint;
-  const professionLabel = roleHint ? roleHintLabel(roleHint) : null;
 
   return (
     <View style={styles.container}>
@@ -59,9 +49,6 @@ export function HomeOverview() {
             <Text style={styles.greeting} accessibilityRole="header">
               Hello, {firstName}
             </Text>
-            <View style={styles.verifiedPill}>
-              <Text style={styles.verifiedPillText}>✓ Verified community carpooler</Text>
-            </View>
           </View>
           <View style={styles.ratingCard}>
             <Text style={styles.ratingValue}>☆ {profile?.rating_avg?.toFixed(2) ?? '—'}</Text>
@@ -69,23 +56,11 @@ export function HomeOverview() {
           </View>
         </View>
       </View>
-
-      <View style={styles.trustBanner}>
-        <View style={styles.trustIcon}>
-          <Text style={styles.trustIconText}>✓</Text>
-        </View>
-        <View style={styles.trustCopy}>
-          <Text style={styles.trustTitle}>Identity verified & trusted</Text>
-          <Text style={styles.trustSubtitle}>Co-travelers see your verified profile</Text>
-        </View>
-        <Text style={styles.trustBadge}>ID verified</Text>
-      </View>
-
       <View style={styles.actionBar}>
         <View style={styles.actionCard}>
-          <View style={styles.actionIcon}>
+          {/* <View style={styles.actionIcon}>
             <Text style={styles.actionIconText}>⌕</Text>
-          </View>
+          </View> */}
           <Text style={styles.actionTitle}>Find a Ride</Text>
           <Text style={styles.actionDescription}>Browse verified routes along your corridor</Text>
           <Button
@@ -95,9 +70,9 @@ export function HomeOverview() {
           />
         </View>
         <View style={styles.actionCard}>
-          <View style={styles.actionIcon}>
+          {/* <View style={styles.actionIcon}>
             <Text style={styles.actionIconText}>＋</Text>
-          </View>
+          </View> */}
           <Text style={styles.actionTitle}>Offer a Ride</Text>
           <Text style={styles.actionDescription}>Share empty seats and split fuel costs</Text>
           <Button
@@ -111,71 +86,49 @@ export function HomeOverview() {
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Your upcoming carpool</Text>
-        <View style={styles.confirmedPill}>
-          <Text style={styles.confirmedText}>● Confirmed</Text>
-        </View>
       </View>
-      <Card padded={false} style={styles.upcomingCard}>
-        {isLoading ? (
+      {isLoading ? (
+        <Card padded={false} style={styles.upcomingCard}>
           <LoadingState message="Loading upcoming ride…" />
-        ) : isError ? (
+        </Card>
+      ) : isError ? (
+        <Card padded={false} style={styles.upcomingCard}>
           <ErrorState
             message={error instanceof Error ? error.message : 'Could not load your upcoming ride.'}
             onRetry={refetch}
           />
-        ) : upcoming ? (
-          <View style={styles.upcomingContent}>
+        </Card>
+      ) : upcoming ? (
+        <View style={styles.upcomingContent}>
+          <View style={styles.upcomingStatus}>
             <Text style={styles.upcomingRole}>
-              {upcoming.role === 'driver' ? 'You are driving' : 'You are riding'}
-              {upcoming.role === 'rider' && upcoming.requestStatus
-                ? ` · Request ${upcoming.requestStatus}`
-                : ''}
+              {upcoming.role === 'driver' ? 'Driving this carpool' : 'Riding this carpool'}
             </Text>
-            <RideCard
-              ride={upcoming.ride}
-              subtitle={formatRelativeDeparture(upcoming.ride.departure_time)}
-            />
-            <Button
-              label="View all rides"
-              variant="ghost"
-              size="sm"
-              onPress={() => navigation.navigate(routes.myRides)}
-            />
+            {upcoming.role === 'rider' && upcoming.requestStatus ? (
+              <Text style={styles.requestStatus}>{upcoming.requestStatus}</Text>
+            ) : null}
           </View>
-        ) : (
+          <RideCard
+            ride={upcoming.ride}
+            subtitle={formatRelativeDeparture(upcoming.ride.departure_time)}
+          />
+          <Button
+            label="View all rides"
+            variant="ghost"
+            size="sm"
+            onPress={() => navigation.navigate(routes.myRides)}
+          />
+        </View>
+      ) : (
+        <Card padded={false} style={styles.upcomingCard}>
           <EmptyState
             title="No upcoming rides"
             description="Find a corridor match or offer spare seats to get started."
             actionLabel="Find a Ride"
             onAction={() => navigation.navigate(routes.findRide)}
           />
-        )}
-      </Card>
-
-      <Card
-        title="Trust & Safety Hub"
-        subtitle="Community standards for verified corridors"
-        style={styles.safetyCard}
-      >
-        <View style={styles.accountHeader}>
-          <Text style={styles.accountLabel}>Rating: {ratingLabel}</Text>
-          <VerificationStatusBadge status={identityStatus} />
-          {profile?.pilot_cohort ? (
-            <Text style={styles.accountSubLabel}>Pilot cohort: {profile.pilot_cohort}</Text>
-          ) : null}
-          {professionLabel && (
-            <Text style={styles.accountSubLabel}>Profession: {professionLabel}</Text>
-          )}
-        </View>
-        <View style={styles.verificationSection}>
-          <VerificationStatusBadge status={identityStatus} />
-          <Text style={styles.verificationHint}>
-            {identityStatus === 'verified'
-              ? 'Identity verified on backend'
-              : 'Complete identity verification in Profile'}
-          </Text>
-        </View>
-      </Card>
+        </Card>
+      )}
     </View>
   );
 }
@@ -183,7 +136,6 @@ export function HomeOverview() {
 const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
-    padding: spacing.md,
     backgroundColor: colors.surface.background,
   },
   header: {
@@ -279,7 +231,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    backgroundColor: colors.brand.primaryMuted,
+    backgroundColor: colors.surface.containerLow,
+    borderWidth: 1,
+    borderColor: colors.outline.light,
     borderRadius: radius.lg,
   },
   trustIcon: {
@@ -293,12 +247,12 @@ const styles = StyleSheet.create({
   trustIconText: { color: colors.brand.accent, fontSize: typography.size.lg },
   trustCopy: { flex: 1 },
   trustTitle: {
-    color: colors.text.inverse,
+    color: colors.text.primary,
     fontFamily: typography.fontFamily.sansBold,
     fontSize: typography.size.md,
   },
   trustSubtitle: {
-    color: colors.brand.primarySoft,
+    color: colors.text.secondary,
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
   },
@@ -320,9 +274,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     backgroundColor: colors.surface.card,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.surface.border,
+    minHeight: 220,
   },
   actionIcon: {
     width: 42,
@@ -376,10 +331,25 @@ const styles = StyleSheet.create({
   upcomingContent: {
     gap: spacing.md,
   },
+  upcomingStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xs,
+  },
   upcomingRole: {
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
-    color: colors.text.secondary,
+    color: colors.brand.primary,
+    backgroundColor: colors.brand.primarySoft,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  requestStatus: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.text.tertiary,
   },
   accountHeader: {
     gap: spacing.xs,
