@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { AuthMethodToggle } from '@/components/auth/AuthMethodToggle';
-import { LocalDevAuthHint } from '@/components/auth/LocalDevAuthHint';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -83,9 +82,11 @@ export default function SignInScreen() {
     <Screen scroll>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Sign in to RIDELOOP</Text>
+          <Text style={styles.eyebrow}>Welcome back</Text>
+          <Text style={styles.title}>Sign in to RideLoop</Text>
           <Text style={styles.subtitle}>
-            Enter your email to receive a secure one-time code, or continue with Google.
+            Use your {channel === 'email' ? 'email address' : 'phone number'} to get a secure
+            sign-in code.
           </Text>
         </View>
 
@@ -96,8 +97,6 @@ export default function SignInScreen() {
             setChannel(c);
           }}
         />
-
-        <LocalDevAuthHint />
 
         {error ? (
           <View style={styles.errorBanner}>
@@ -124,7 +123,7 @@ export default function SignInScreen() {
             label="Send verification code"
             fullWidth
             loading={loading}
-            onPress={() => void handleSendCode()}
+            onPress={handleSendCode}
           />
         </View>
 
@@ -139,7 +138,7 @@ export default function SignInScreen() {
           variant="secondary"
           fullWidth
           loading={googleLoading}
-          onPress={() => void handleGoogleSignIn()}
+          onPress={handleGoogleSignIn}
         />
       </View>
     </Screen>
@@ -148,23 +147,31 @@ export default function SignInScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xl,
-    paddingTop: spacing.sm,
+    gap: spacing.lg,
+    paddingTop: spacing.md,
   },
   header: {
-    gap: spacing.xs,
+    gap: spacing.sm,
+  },
+  eyebrow: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.brand.accent,
+    letterSpacing: typography.letterSpacing.wide,
+    textTransform: 'uppercase',
   },
   title: {
     fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['2xl'],
+    fontSize: typography.size['3xl'],
     color: colors.text.primary,
+    lineHeight: typography.size['3xl'] * typography.lineHeight.snug,
   },
   subtitle: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    maxWidth: '90%',
+    maxWidth: '94%',
   },
   form: {
     gap: spacing.lg,

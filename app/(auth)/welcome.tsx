@@ -3,10 +3,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { BrandHeader } from '@/components/layout/BrandHeader';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { PILOT_COPY } from '@/constants/app';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
@@ -30,17 +28,22 @@ export default function WelcomeScreen() {
   return (
     <Screen scroll>
       <View style={styles.container}>
-        <BrandHeader subtitle={PILOT_COPY.welcomeBody} />
-
-        <View style={styles.heroBand}>
-          <Text style={styles.heroLabel}>Closed pilot</Text>
-          <Text style={styles.heroTitle}>{PILOT_COPY.welcomeTitle}</Text>
+        <View style={styles.header}>
+          <View style={styles.pilotBadge}>
+            <View style={styles.pilotDot} />
+            <Text style={styles.pilotLabel}>Closed pilot</Text>
+          </View>
+          <Text style={styles.brand}>RideLoop</Text>
+          <Text style={styles.title}>{PILOT_COPY.welcomeTitle}</Text>
+          <Text style={styles.subtitle}>{PILOT_COPY.welcomeBody}</Text>
         </View>
 
-        <Card
-          title="Invite-only access"
-          subtitle="Sign in with a one-time code sent to your phone or email. This verifies your contact — not your identity."
-        />
+        <View style={styles.accessNote}>
+          <Text style={styles.accessTitle}>Invite-only access</Text>
+          <Text style={styles.accessText}>
+            Sign in with a one-time code sent to your phone or email.
+          </Text>
+        </View>
 
         {authError ? (
           <View style={styles.errorBox}>
@@ -60,27 +63,70 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    gap: spacing['2xl'],
+    gap: spacing.xl,
+    paddingTop: spacing.md,
   },
-  heroBand: {
-    backgroundColor: colors.brand.primary,
-    borderRadius: 16,
-    padding: spacing['2xl'],
+  header: {
     gap: spacing.sm,
   },
-  heroLabel: {
+  pilotBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    backgroundColor: colors.brand.accentSoft,
+  },
+  pilotDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.brand.accent,
+  },
+  pilotLabel: {
     fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.brand.accentSoft,
+    fontSize: typography.size.xs,
+    color: colors.brand.primary,
     letterSpacing: typography.letterSpacing.wide,
     textTransform: 'uppercase',
   },
-  heroTitle: {
+  brand: {
+    marginTop: spacing.sm,
     fontFamily: typography.fontFamily.display,
     fontSize: typography.size['2xl'],
-    color: colors.text.inverse,
-    lineHeight: typography.size['2xl'] * typography.lineHeight.snug,
-    maxWidth: '80%',
+    color: colors.brand.primary,
+  },
+  title: {
+    fontFamily: typography.fontFamily.displayMedium,
+    fontSize: typography.size.xl,
+    lineHeight: typography.size.xl * typography.lineHeight.snug,
+    color: colors.text.primary,
+  },
+  subtitle: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+    lineHeight: typography.size.sm * typography.lineHeight.normal,
+    color: colors.text.secondary,
+  },
+  accessNote: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.brand.accent,
+    backgroundColor: colors.surface.containerLow,
+  },
+  accessTitle: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+  },
+  accessText: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+    lineHeight: typography.size.sm * typography.lineHeight.normal,
+    color: colors.text.secondary,
   },
   actions: {
     marginTop: 'auto',
