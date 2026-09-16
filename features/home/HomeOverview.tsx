@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { RideCard } from '@/components/rides/RideCard';
 import { Button } from '@/components/ui/Button';
@@ -15,9 +15,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useUpcomingRide } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
-import { env } from '@/lib/env';
 import type { TabParamList } from '@/src/navigation';
-import { formatPilotLabel } from '@/utils/format';
 import { formatRelativeDeparture } from '@/utils/rides';
 
 type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
@@ -38,10 +36,15 @@ export function HomeOverview() {
           </View>
           <View>
             <Text style={styles.brandName}>RideLoop</Text>
-            <Text style={styles.pilotLabel}>{formatPilotLabel(env.pilotName)}</Text>
           </View>
-          <View style={styles.notificationDot}>
-            <Text style={styles.notificationIcon}>•</Text>
+          <View style={styles.topBarActions}>
+            {profile?.avatar_url ? (
+              <Image source={{ uri: profile.avatar_url }} style={styles.topAvatar} />
+            ) : (
+              <View style={styles.topAvatarFallback}>
+                <Text style={styles.avatarInitial}>{(profile?.full_name ?? 'R')[0]}</Text>
+              </View>
+            )}
           </View>
         </View>
         <View style={styles.greetingRow}>
@@ -163,6 +166,30 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontFamily: typography.fontFamily.display,
     fontSize: typography.size.xl,
+  },
+  topBarActions: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  topAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+  },
+  topAvatarFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size.xl,
+    color: colors.brand.primary,
   },
   notificationDot: {
     marginLeft: 'auto',

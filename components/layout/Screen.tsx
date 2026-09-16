@@ -49,7 +49,7 @@ export function Screen({
   const animateTabBar = (hidden: boolean) => {
     tabBarHidden.current = hidden;
     Animated.timing(tabBarOffset, {
-      toValue: hidden ? tabBarStyle.minHeight : 0,
+      toValue: hidden ? tabBarStyle.height : 0,
       duration: 220,
       useNativeDriver: true,
     }).start();

@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Image, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { StarRating } from '@/components/ui/StarRating';
@@ -26,7 +26,7 @@ import { roleHintLabel } from '@/utils/profile';
 import { firstName } from '@/utils/rides';
 import { normalizeReportReason } from '@/utils/ratings';
 
-const APP_VERSION = '1.0.0'; // You can import from package.json if needed
+const APP_VERSION = '1.0.1';
 
 type ProfilePanelNavigationProp = RideFlowTabNavigationProp<'Profile'>;
 
@@ -158,7 +158,7 @@ export function ProfilePanel() {
               variant="danger"
               size="sm"
               loading={reportRating.isPending}
-              onPress={() => void handleReport(rating.rating_id)}
+              onPress={() => handleReport(rating.rating_id)}
             />
           </View>
         </View>
@@ -215,9 +215,6 @@ export function ProfilePanel() {
           <Text style={styles.topBarMeta}>Profile</Text>
         </View>
         <View style={styles.topBarActions}>
-          <Text style={styles.bell} accessibilityLabel="Notifications">
-            ♧
-          </Text>
           {profile?.avatar_url ? (
             <Image source={{ uri: profile.avatar_url }} style={styles.topAvatar} />
           ) : (
@@ -259,23 +256,6 @@ export function ProfilePanel() {
               {profile?.pilot_cohort ?? 'RideLoop member'}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
-            onPress={() => navigation.navigate(routes.editProfile)}
-            style={styles.iconButton}
-          >
-            <Text style={styles.iconGlyph}>⚙</Text>
-          </Pressable>
-        </View>
-        <View style={styles.heroFooter}>
-          <Text style={styles.cohortPill}>▦ {profile?.pilot_cohort ?? 'Closed pilot'}</Text>
-          <Pressable
-            onPress={() => navigation.navigate(routes.editProfile)}
-            style={styles.editButton}
-          >
-            <Text style={styles.editButtonText}>✎ Edit Profile</Text>
-          </Pressable>
         </View>
       </Card>
 
@@ -414,7 +394,7 @@ export function ProfilePanel() {
               label="Open settings"
               variant="secondary"
               size="sm"
-              onPress={() => void openSettings()}
+              onPress={() => openSettings()}
             />
           ) : (
             <Button
@@ -444,7 +424,6 @@ export function ProfilePanel() {
 
       <SectionHeading title="Privacy & Safety" />
       <Card style={styles.safetyCard}>
-        <Text style={styles.safetyIcon}>♢</Text>
         <View style={styles.preferenceText}>
           <Text style={styles.rowLabel}>Safety Center</Text>
           <Text style={styles.hint}>SOS, trusted contacts, and trip sharing</Text>
@@ -458,7 +437,7 @@ export function ProfilePanel() {
       </Card>
 
       <Text style={styles.privacyNote}>
-        🔒 Private documents and phone numbers are never shown publicly.
+        Private documents and phone numbers are never shown publicly.
       </Text>
 
       {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
@@ -468,7 +447,7 @@ export function ProfilePanel() {
         variant="danger"
         fullWidth
         loading={loggingOut}
-        onPress={() => void handleLogout()}
+        onPress={() => handleLogout()}
       />
       <Text style={styles.version}>RideLoop v{APP_VERSION} · Closed pilot</Text>
     </View>
@@ -611,7 +590,7 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
   },
   sectionBadge: {
-    color: colors.text.success,
+    color: colors.state.success,
     backgroundColor: colors.state.successSoft,
     borderRadius: radius.full,
     paddingHorizontal: spacing.sm,
@@ -663,7 +642,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxs,
   },
   infoBadge: {
-    color: colors.text.success,
+    color: colors.state.success,
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: 10,
   },
