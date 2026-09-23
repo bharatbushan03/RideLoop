@@ -1,5 +1,6 @@
 import type { SelectedLocation } from '@/types/location';
 import type { CreateRideInput } from '@/types/rides';
+import { MIET_COLLEGE_LOCATION } from '@/constants/miet';
 import { isValidCoordinates } from '@/utils/rides';
 
 export const MIN_SEATS = 1;
@@ -15,6 +16,7 @@ export type RideDraft = {
   seatsInput: string;
   isFree: boolean;
   priceInput: string;
+  direction: 'to_miet' | 'from_miet' | null;
 };
 
 export type RideDraftField =
@@ -121,16 +123,53 @@ export function parsePriceInput(value: string): number | null {
 export function validateRideDraft(draft: RideDraft): RideDraftErrors {
   const errors: RideDraftErrors = {};
 
-  if (!draft.start) {
-    errors.start = 'Select a validated start location.';
-  } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
-    errors.start = 'Start location coordinates are invalid.';
+  // Validate direction selection
+  if (!draft.direction) {
+    errors.start = 'Please select a direction (TO MIET or FROM MIET).';
+    return errors;
   }
 
-  if (!draft.end) {
-    errors.end = 'Select a validated destination.';
-  } else if (!isValidCoordinates(draft.end.latitude, draft.end.longitude)) {
-    errors.end = 'Destination coordinates are invalid.';
+  // Validate based on direction
+  if (draft.direction === 'to_miet') {
+    // For TO MIET: start is editable, destination must be MIET
+    if (!draft.start) {
+      errors.start = 'Please select your starting location.';
+    } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
+      errors.start = 'Start location coordinates are invalid.';
+    }
+
+    // Check if destination is MIET College
+    if (!draft.end) {
+      errors.end = 'MIET College is the fixed destination for this ride.';
+    } else {
+      const isMietLocation = 
+        Math.abs(draft.end.latitude - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
+        Math.abs(draft.end.longitude - MIET_COLLEGE_LOCATION.longitude) < 0.01;
+      
+      if (!isMietLocation) {
+        errors.end = `MIET College is the fixed destination for rides TO MIET.`;
+      }
+    }
+  } else if (draft.direction === 'from_miet') {
+    // For FROM MIET: start must be MIET, destination is editable
+    // Check if start is MIET College
+    if (!draft.start) {
+      errors.start = 'MIET College is the fixed starting point for this ride.';
+    } else {
+      const isMietLocation = 
+        Math.abs(draft.start.latitude - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
+        Math.abs(draft.start.longitude - MIET_COLLEGE_LOCATION.longitude) < 0.01;
+      
+      if (!isMietLocation) {
+        errors.start = `MIET College is the fixed starting point for rides FROM MIET.`;
+      }
+    }
+
+    if (!draft.end) {
+      errors.end = 'Please select your destination.';
+    } else if (!isValidCoordinates(draft.end.latitude, draft.end.longitude)) {
+      errors.end = 'Destination coordinates are invalid.';
+    }
   }
 
   if (!isValidDateInput(draft.departureDate)) {
@@ -187,6 +226,10 @@ export function hasRideDraftErrors(errors: RideDraftErrors): boolean {
  * Throws when the draft is invalid — callers should validate first.
  */
 export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
+  if (!draft.direction) {
+    throw new Error('Please select a direction (TO MIET or FROM MIET).');
+  }
+
   if (!draft.start || !draft.end) {
     throw new Error('Select validated start and destination locations.');
   }
@@ -219,6 +262,7 @@ export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
     seatsAvailable,
     isFree: draft.isFree,
     pricePerKm: draft.isFree ? null : pricePerKm,
+    direction: draft.direction,
   };
 }
 
@@ -227,6 +271,10 @@ export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
  * UI never depends on a round-trip to discover an invalid ride.
  */
 export function assertValidRideInput(input: CreateRideInput): void {
+  if (!input.direction) {
+    throw new Error('Direction (TO MIET or FROM MIET) is required.');
+  }
+
   if (!input.startLabel.trim() || !input.endLabel.trim()) {
     throw new Error('Start and destination are required.');
   }
@@ -236,6 +284,27 @@ export function assertValidRideInput(input: CreateRideInput): void {
     !isValidCoordinates(input.endLat, input.endLng)
   ) {
     throw new Error('Locations must have valid coordinates.');
+  }
+
+  // Validate MIET-centered model constraints
+  if (input.direction === 'to_miet') {
+    // For TO MIET, destination must be MIET College
+    const isMietDestination = 
+      Math.abs(input.endLat - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
+      Math.abs(input.endLng - MIET_COLLEGE_LOCATION.longitude) < 0.01;
+    
+    if (!isMietDestination) {
+      throw new Error('For TO MIET rides, the destination must be MIET College.');
+    }
+  } else if (input.direction === 'from_miet') {
+    // For FROM MIET, start must be MIET College
+    const isMietStart = 
+      Math.abs(input.startLat - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
+      Math.abs(input.startLng - MIET_COLLEGE_LOCATION.longitude) < 0.01;
+    
+    if (!isMietStart) {
+      throw new Error('For FROM MIET rides, the starting point must be MIET College.');
+    }
   }
 
   const departure = new Date(input.departureTime);

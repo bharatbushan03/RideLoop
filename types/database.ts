@@ -10,6 +10,7 @@ export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regiona
 export type AccountStatus = 'invited' | 'active' | 'suspended' | 'banned';
 export type RideStatus = 'active' | 'in_progress' | 'completed' | 'cancelled';
 export type RideRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
+export type RideDirection = 'to_miet' | 'from_miet';
 export type SafetyEventType =
   | 'sos_created'
   | 'sos_dispatch_attempted'
@@ -117,6 +118,7 @@ export type Database = {
           price_per_km: number | null;
           is_free: boolean;
           status: RideStatus;
+          direction: RideDirection;
           created_at: string;
           updated_at: string;
           cost_per_km: number | null;
@@ -144,6 +146,7 @@ export type Database = {
           price_per_km?: number | null;
           is_free?: boolean;
           status?: RideStatus;
+          direction?: RideDirection;
           created_at?: string;
           updated_at?: string;
           cost_per_km?: number | null;
@@ -171,6 +174,7 @@ export type Database = {
           price_per_km?: number | null;
           is_free?: boolean;
           status?: RideStatus;
+          direction?: RideDirection;
           created_at?: string;
           updated_at?: string;
           cost_per_km?: number | null;

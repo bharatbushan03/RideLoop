@@ -4,6 +4,7 @@ import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusB
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
+import { DIRECTION_LABELS } from '@/constants/miet';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import type { RideListItem } from '@/types/rides';
@@ -66,9 +67,15 @@ export function RideCard({
 
   const startDistance = formatMatchDistance(matchInfo?.startKm ?? null);
   const endDistance = formatMatchDistance(matchInfo?.endKm ?? null);
+  const directionLabel = ride.direction ? DIRECTION_LABELS[ride.direction] : null;
 
   return (
     <Card title={formatRideRoute(ride.start_label, ride.end_label)} subtitle={subtitle}>
+      {directionLabel && (
+        <View style={styles.directionBadge}>
+          <Text style={styles.directionText}>{directionLabel}</Text>
+        </View>
+      )}
       <Text style={styles.accessibleLabel} accessibilityLabel={driverName} />
       <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
       <RidePricingLine
@@ -132,6 +139,19 @@ export function RideCard({
 }
 
 const styles = StyleSheet.create({
+  directionBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.brand.primarySoft,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    marginBottom: spacing.xs,
+  },
+  directionText: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
+    color: colors.brand.primary,
+  },
   time: {
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,

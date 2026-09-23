@@ -7,16 +7,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
+import { DIRECTION_DESCRIPTIONS, DIRECTION_LABELS, MIET_COLLEGE_LOCATION, MIET_COLLEGE_NAME } from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
-import { getMapsProviderLabel } from '@/services/maps';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/src/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
   buildCreateRideInput,
   hasRideDraftErrors,
+  locationFromRide,
   MAX_SEATS,
   type RideDraftErrors,
   validateRideDraft,
@@ -31,6 +32,7 @@ export function OfferRidePanel() {
   const route = useRoute<OfferRideRouteProp>();
   const { session } = useAuth();
 
+  const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
   const [destination, setDestination] = useState<SelectedLocation | null>(null);
   const [departureDate, setDepartureDate] = useState('');
@@ -41,7 +43,25 @@ export function OfferRidePanel() {
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
 
+  // MIET College location as a SelectedLocation
+  const mietLocation: SelectedLocation = locationFromRide(
+    'miet-college',
+    MIET_COLLEGE_NAME,
+    MIET_COLLEGE_LOCATION.latitude,
+    MIET_COLLEGE_LOCATION.longitude,
+  );
+
+  // Update fixed endpoint when direction changes
+  useEffect(() => {
+    if (direction === 'to_miet') {
+      setDestination(mietLocation);
+    } else if (direction === 'from_miet') {
+      setStart(mietLocation);
+    }
+  }, [direction]);
+
   const resetForm = useCallback(() => {
+    setDirection(null);
     setStart(null);
     setDestination(null);
     setDepartureDate('');
@@ -79,6 +99,7 @@ export function OfferRidePanel() {
       seatsInput,
       isFree,
       priceInput,
+      direction,
     });
     setErrors(nextErrors);
 
@@ -94,6 +115,7 @@ export function OfferRidePanel() {
       seatsInput,
       isFree,
       priceInput,
+      direction: direction!,
     });
 
     navigation.navigate(routes.ridePreview, {
@@ -109,6 +131,7 @@ export function OfferRidePanel() {
       seatsAvailable: input.seatsAvailable,
       isFree: input.isFree,
       pricePerKm: input.pricePerKm ?? null,
+      direction: input.direction,
     });
   };
 
@@ -125,8 +148,7 @@ export function OfferRidePanel() {
         Offer Ride
       </Text>
       <Text style={styles.subtitle}>
-        Publish an A → B trip with spare seats. Locations must be selected from autocomplete so
-        coordinates are validated by {getMapsProviderLabel()}.
+        MIET College is the fixed transportation hub for RideLoop. Select your direction to publish a ride.
       </Text>
 
       <RidePilotGate
@@ -136,55 +158,112 @@ export function OfferRidePanel() {
           <Text style={styles.error}>Sign in to offer a ride.</Text>
         ) : (
           <>
-            <Card title="Route (A → B)">
-              <Button
-                label="Choose start and destination on map"
-                variant="secondary"
-                fullWidth
-                onPress={() => setShowMap(true)}
-              />
-              {showMap ? (
-                <MapLocationPicker
-                  start={start}
-                  destination={destination}
-                  onStartChange={(location) => {
-                    setStart(location);
+            <Card title="Which direction are you traveling?">
+              <View style={styles.directionRow}>
+                <Button
+                  label={DIRECTION_LABELS.to_miet}
+                  variant={direction === 'to_miet' ? 'primary' : 'secondary'}
+                  fullWidth
+                  onPress={() => {
+                    setDirection('to_miet');
                     clearError('start');
-                  }}
-                  onDestinationChange={(location) => {
-                    setDestination(location);
                     clearError('end');
                   }}
-                  onClose={() => setShowMap(false)}
+                  style={styles.directionButton}
                 />
-              ) : null}
-              <LocationAutocomplete
-                label="Start"
-                placeholder="Where you leave from"
-                variant="start"
-                value={start}
-                onChange={(location) => {
-                  setStart(location);
-                  clearError('start');
-                }}
-                errorText={errors.start}
-              />
-              <View style={styles.fieldGap}>
-                <LocationAutocomplete
-                  label="Destination"
-                  placeholder="Where you are headed"
-                  variant="destination"
-                  value={destination}
-                  onChange={(location) => {
-                    setDestination(location);
+                <Button
+                  label={DIRECTION_LABELS.from_miet}
+                  variant={direction === 'from_miet' ? 'primary' : 'secondary'}
+                  fullWidth
+                  onPress={() => {
+                    setDirection('from_miet');
+                    clearError('start');
                     clearError('end');
                   }}
-                  errorText={errors.end}
+                  style={styles.directionButton}
                 />
               </View>
-
-              {start && destination ? <MapPreview start={start} end={destination} /> : null}
+              {direction && (
+                <Text style={styles.directionNote}>
+                  {DIRECTION_DESCRIPTIONS[direction]}
+                </Text>
+              )}
             </Card>
+
+            {direction && (
+              <Card title="Route details">
+                <Button
+                  label="Choose location on map"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => setShowMap(true)}
+                />
+                {showMap ? (
+                  <MapLocationPicker
+                    start={start}
+                    destination={destination}
+                    onStartChange={(location) => {
+                      setStart(location);
+                      clearError('start');
+                    }}
+                    onDestinationChange={(location) => {
+                      setDestination(location);
+                      clearError('end');
+                    }}
+                    onClose={() => setShowMap(false)}
+                    fixedEndpoint={direction === 'to_miet' ? 'destination' : direction === 'from_miet' ? 'start' : null}
+                  />
+                ) : null}
+                
+                {direction === 'to_miet' ? (
+                  <>
+                    <LocationAutocomplete
+                      label="Starting Point"
+                      placeholder="Where you leave from"
+                      variant="start"
+                      value={start}
+                      onChange={(location) => {
+                        setStart(location);
+                        clearError('start');
+                      }}
+                      errorText={errors.start}
+                    />
+                    <View style={styles.fieldGap}>
+                      <Input
+                        label="Destination"
+                        value={MIET_COLLEGE_NAME}
+                        editable={false}
+                        helperText="MIET College is the fixed destination for rides TO MIET."
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      label="Starting Point"
+                      value={MIET_COLLEGE_NAME}
+                      editable={false}
+                      helperText="MIET College is the fixed starting point for rides FROM MIET."
+                    />
+                    <View style={styles.fieldGap}>
+                      <LocationAutocomplete
+                        label="Destination"
+                        placeholder="Where you are headed"
+                        variant="destination"
+                        value={destination}
+                        onChange={(location) => {
+                          setDestination(location);
+                          clearError('end');
+                        }}
+                        errorText={errors.end}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {start && destination ? <MapPreview start={start} end={destination} /> : null}
+              </Card>
+            )}
 
             <Card title="Departure">
               <Input
@@ -313,6 +392,19 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
+  },
+  directionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  directionButton: {
+    flex: 1,
+  },
+  directionNote: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+    marginTop: spacing.md,
   },
   fieldGap: {
     marginTop: spacing.md,

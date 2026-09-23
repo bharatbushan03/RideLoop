@@ -148,9 +148,9 @@ export type Typography = typeof typography;
  * @example
  * <Text style={getTypography('headline', 'lg')}>Welcome</Text>
  */
-export function getTypography(
-  category: keyof typeof typography,
-  size: 'xl' | 'lg' | 'md' | 'sm',
-): (typeof typography)[typeof category][typeof size] {
-  return typography[category][size] as any;
-}
+// export function getTypography(
+//   category: keyof typeof typography,
+//   size: 'xl' | 'lg' | 'md' | 'sm',
+// ): any {
+//   return typography[category][size] as any;
+// }

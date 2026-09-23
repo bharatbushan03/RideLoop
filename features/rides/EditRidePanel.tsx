@@ -47,6 +47,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
   const [seatsInput, setSeatsInput] = useState('');
   const [isFree, setIsFree] = useState(false);
   const [priceInput, setPriceInput] = useState('');
+  const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [prefilled, setPrefilled] = useState(false);
@@ -67,6 +68,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
     setSeatsInput(String(ride.seats_available));
     setIsFree(ride.is_free);
     setPriceInput(ride.price_per_km != null ? String(ride.price_per_km) : '');
+    setDirection(ride.direction);
     setPrefilled(true);
   }, [ride, prefilled]);
 
@@ -133,6 +135,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
       seatsInput,
       isFree,
       priceInput,
+      direction,
     });
     setErrors(nextErrors);
 
@@ -148,6 +151,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
       seatsInput,
       isFree,
       priceInput,
+      direction: direction!,
     });
 
     try {

@@ -83,6 +83,9 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
       </Text>
 
       <Card title="Trip">
+        {summary.directionLabel && (
+          <Text style={styles.direction}>{summary.directionLabel}</Text>
+        )}
         <Text style={styles.route}>{summary.routeLabel}</Text>
         <Text style={styles.row}>{summary.departureLabel}</Text>
         <Text style={styles.row}>{summary.seatsLabel}</Text>
@@ -144,6 +147,12 @@ const styles = StyleSheet.create({
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
+  },
+  direction: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+    marginBottom: spacing.xs,
   },
   route: {
     fontFamily: typography.fontFamily.sansSemiBold,

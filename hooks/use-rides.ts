@@ -34,10 +34,10 @@ function invalidateRideQueries(queryClient: ReturnType<typeof useQueryClient>, u
   }
 }
 
-export function useSearchRides(filters: RideSearchFilters | null, enabled = true) {
+export function useSearchRides(filters: RideSearchFilters | null, enabled = true, direction?: 'to_miet' | 'from_miet') {
   return useQuery({
     queryKey: filters ? QUERY_KEYS.rides.search(filters) : (['rides', 'search', 'empty'] as const),
-    queryFn: async () => (filters ? searchAvailableRides(filters) : []),
+    queryFn: async () => (filters ? searchAvailableRides(filters, direction) : []),
     enabled: enabled && filters != null,
     staleTime: 15_000,
   });

@@ -7,6 +7,7 @@ import { MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
+import { DIRECTION_LABELS } from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -60,6 +61,7 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
         seatsAvailable: params.seatsAvailable,
         isFree: params.isFree,
         pricePerKm: params.pricePerKm,
+        direction: params.direction,
       });
       navigation.replace(routes.rideSuccess, { ride, isUpdate: false });
     } catch (err: any) {
@@ -82,6 +84,10 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
       <MapPreview start={start} end={end} />
 
       <Card title="Trip summary">
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Direction</Text>
+          <Text style={styles.rowValue}>{DIRECTION_LABELS[params.direction]}</Text>
+        </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>From</Text>
           <Text style={styles.rowValue}>{params.startLabel}</Text>

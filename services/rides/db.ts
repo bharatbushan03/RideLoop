@@ -55,6 +55,7 @@ function attachDrivers(rides: Ride[], drivers: Map<string, RideDriverSummary>): 
  */
 export async function searchAvailableRides(
   filters: RideSearchFilters,
+  direction?: 'to_miet' | 'from_miet',
 ): Promise<RideSearchResult[]> {
   const verificationConfig = await supabase.rpc('driver_verification_required');
 
@@ -69,6 +70,7 @@ export async function searchAvailableRides(
     p_departure_to: filters.departureTo,
     p_verified_driver_only: verificationConfig.error ? true : Boolean(verificationConfig.data),
     p_sort: filters.sortBy,
+    p_direction: direction,
   });
 
   if (error) {
@@ -94,11 +96,18 @@ export async function searchAvailableRides(
       distance_routing_method: null,
       duration_seconds: null,
       rating_multiplier: null,
+      direction: (ride as any).direction || 'to_miet', // Default for backward compatibility
       driver: drivers.get(ride.driver_id) ?? null,
       match: {
         startKm: match_start_km,
         endKm: match_end_km,
-        score: match_score,
+        // server returns a normalized distance-based match where 0 means perfect
+        // route match and 1 means at the radius limit. Convert to a client-side
+        // score where 1 is best and 0 is worst to align with utils/match-score.
+        score:
+          typeof match_score === 'number' && Number.isFinite(match_score)
+            ? Math.max(0, Math.min(1, 1 - match_score))
+            : null,
       },
     };
   });
@@ -291,6 +300,7 @@ export async function createRide(userId: string, input: CreateRideInput): Promis
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
       status: 'active',
+      direction: input.direction,
     })
     .select('*')
     .single();
@@ -341,6 +351,7 @@ export async function updateRide(
       seats_available: input.seatsAvailable,
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
+      direction: input.direction,
     })
     .eq('id', rideId)
     .eq('driver_id', userId)

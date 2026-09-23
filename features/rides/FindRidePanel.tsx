@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete, MapLocationPicker } from '@/components/location';
@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
+import { DIRECTION_LABELS, DIRECTION_DESCRIPTIONS, MIET_COLLEGE_LOCATION, MIET_COLLEGE_NAME } from '@/constants/miet';
 import { RIDE_SEARCH, sortOptionLabel } from '@/constants/ride-search';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
@@ -25,6 +26,7 @@ import {
   validateSearchDraft,
   type SearchDraftErrors,
 } from '@/utils/ride-search';
+import { locationFromRide } from '@/utils/ride-validation';
 
 type ChipProps = {
   label: string;
@@ -49,6 +51,7 @@ export function FindRidePanel() {
   const navigation = useNavigation<RideFlowTabNavigationProp<'Find'>>();
   const { session } = useAuth();
   const userId = session?.user.id;
+  const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
   const [end, setEnd] = useState<SelectedLocation | null>(null);
   const [departureDate, setDepartureDate] = useState('');
@@ -61,6 +64,23 @@ export function FindRidePanel() {
   const [errors, setErrors] = useState<SearchDraftErrors>({});
   const [searchEnabled, setSearchEnabled] = useState(false);
   const [showMap, setShowMap] = useState(false);
+
+  // MIET College location as a SelectedLocation
+  const mietLocation: SelectedLocation = locationFromRide(
+    'miet-college',
+    MIET_COLLEGE_NAME,
+    MIET_COLLEGE_LOCATION.latitude,
+    MIET_COLLEGE_LOCATION.longitude,
+  );
+
+  // Update fixed endpoint when direction changes
+  useEffect(() => {
+    if (direction === 'to_miet') {
+      setEnd(mietLocation);
+    } else if (direction === 'from_miet') {
+      setStart(mietLocation);
+    }
+  }, [direction]);
 
   const filters = useMemo(
     () =>
@@ -80,7 +100,7 @@ export function FindRidePanel() {
     error,
     refetch,
     isFetching,
-  } = useSearchRides(filters, searchEnabled);
+  } = useSearchRides(filters, searchEnabled, direction ?? undefined);
 
   const clearFieldError = (field: keyof SearchDraftErrors) => {
     setErrors((current) => {
@@ -117,53 +137,112 @@ export function FindRidePanel() {
       <Text style={styles.title} accessibilityRole="header">
         Find a Carpool
       </Text>
-      <Text style={styles.subtitle}>Connect with drivers already traveling along your route.</Text>
+      <Text style={styles.subtitle}>Connect with drivers traveling to or from MIET College.</Text>
 
-      <Card>
-        <Button
-          label="Choose start and destination on map"
-          variant="secondary"
-          fullWidth
-          onPress={() => setShowMap(true)}
-        />
-        {showMap ? (
-          <MapLocationPicker
-            start={start}
-            destination={end}
-            onStartChange={(location) => {
-              setStart(location);
+      <Card title="Where are you traveling?">
+        <View style={styles.directionRow}>
+          <Button
+            label={DIRECTION_LABELS.to_miet}
+            variant={direction === 'to_miet' ? 'primary' : 'secondary'}
+            fullWidth
+            onPress={() => {
+              setDirection('to_miet');
               clearFieldError('start');
-            }}
-            onDestinationChange={(location) => {
-              setEnd(location);
               clearFieldError('end');
             }}
-            onClose={() => setShowMap(false)}
+            style={styles.directionButton}
           />
-        ) : null}
-        <LocationAutocomplete
-          label="Start"
-          placeholder="Where are you leaving from?"
-          variant="start"
-          value={start}
-          onChange={(location) => {
-            setStart(location);
-            clearFieldError('start');
-          }}
-          errorText={errors.start}
-        />
-        <LocationAutocomplete
-          label="Destination"
-          placeholder="Where are you headed?"
-          variant="destination"
-          value={end}
-          onChange={(location) => {
-            setEnd(location);
-            clearFieldError('end');
-          }}
-          errorText={errors.end}
-        />
+          <Button
+            label={DIRECTION_LABELS.from_miet}
+            variant={direction === 'from_miet' ? 'primary' : 'secondary'}
+            fullWidth
+            onPress={() => {
+              setDirection('from_miet');
+              clearFieldError('start');
+              clearFieldError('end');
+            }}
+            style={styles.directionButton}
+          />
+        </View>
+        {direction && (
+          <Text style={styles.directionNote}>
+            {DIRECTION_DESCRIPTIONS[direction]}
+          </Text>
+        )}
       </Card>
+
+      {direction && (
+        <Card title="Route details">
+          <Button
+            label="Choose location on map"
+            variant="secondary"
+            fullWidth
+            onPress={() => setShowMap(true)}
+          />
+          {showMap ? (
+            <MapLocationPicker
+              start={start}
+              destination={end}
+              onStartChange={(location) => {
+                setStart(location);
+                clearFieldError('start');
+              }}
+              onDestinationChange={(location) => {
+                setEnd(location);
+                clearFieldError('end');
+              }}
+              onClose={() => setShowMap(false)}
+              fixedEndpoint={direction === 'to_miet' ? 'destination' : direction === 'from_miet' ? 'start' : null}
+            />
+          ) : null}
+          
+          {direction === 'to_miet' ? (
+            <>
+              <LocationAutocomplete
+                label="Starting Point"
+                placeholder="Where are you leaving from?"
+                variant="start"
+                value={start}
+                onChange={(location) => {
+                  setStart(location);
+                  clearFieldError('start');
+                }}
+                errorText={errors.start}
+              />
+              <View style={styles.fieldGap}>
+                <Input
+                  label="Destination"
+                  value={MIET_COLLEGE_NAME}
+                  editable={false}
+                  helperText="MIET College is the fixed destination."
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <Input
+                label="Starting Point"
+                value={MIET_COLLEGE_NAME}
+                editable={false}
+                helperText="MIET College is the fixed starting point."
+              />
+              <View style={styles.fieldGap}>
+                <LocationAutocomplete
+                  label="Destination"
+                  placeholder="Where are you headed?"
+                  variant="destination"
+                  value={end}
+                  onChange={(location) => {
+                    setEnd(location);
+                    clearFieldError('end');
+                  }}
+                  errorText={errors.end}
+                />
+              </View>
+            </>
+          )}
+        </Card>
+      )}
 
       <Card title="Departure">
         <Input
@@ -244,7 +323,7 @@ export function FindRidePanel() {
       {!searchEnabled ? (
         <EmptyState
           title="Search for rides"
-          description="Pick your start, destination, and date, then tap Search to see matching rides."
+          description="Pick your direction, location, and date, then tap Search to see matching rides."
         />
       ) : isLoading ? (
         <LoadingState message="Searching available rides…" />
@@ -296,6 +375,22 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
     marginBottom: spacing.sm,
+  },
+  directionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  directionButton: {
+    flex: 1,
+  },
+  directionNote: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+    marginTop: spacing.md,
+  },
+  fieldGap: {
+    marginTop: spacing.md,
   },
   chipSection: {
     gap: spacing.xs,

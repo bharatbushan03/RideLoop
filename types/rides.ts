@@ -96,6 +96,7 @@ export type CreateRideInput = {
   seatsAvailable: number;
   isFree: boolean;
   pricePerKm?: number | null;
+  direction: 'to_miet' | 'from_miet';
 };
 
 /** Editable fields of an active ride. Same shape as creation. */
@@ -118,6 +119,7 @@ export type RideDraftParams = {
   seatsAvailable: number;
   isFree: boolean;
   pricePerKm: number | null;
+  direction: 'to_miet' | 'from_miet';
 };
 
 export type RideSuccessParams = {

@@ -12,7 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -26,6 +26,8 @@ type MapLocationPickerProps = {
   onStartChange: (location: SelectedLocation) => void;
   onDestinationChange: (location: SelectedLocation) => void;
   onClose: () => void;
+  /** If 'start', the start point is fixed (MIET) and cannot be changed */
+  fixedEndpoint?: 'start' | 'destination' | null;
 };
 
 const DEFAULT_REGION: Region = {
@@ -41,9 +43,16 @@ export function MapLocationPicker({
   onStartChange,
   onDestinationChange,
   onClose,
+  fixedEndpoint,
 }: MapLocationPickerProps) {
   const mapRef = useRef<MapView>(null);
-  const [activePoint, setActivePoint] = useState<'start' | 'destination'>('start');
+  
+  // Determine which point is editable and set initial active point
+  const isStartFixed = fixedEndpoint === 'start';
+  const isDestinationFixed = fixedEndpoint === 'destination';
+  const initialActivePoint = isStartFixed ? 'destination' : isDestinationFixed ? 'start' : 'start';
+  
+  const [activePoint, setActivePoint] = useState<'start' | 'destination'>(initialActivePoint);
   const [isResolving, setIsResolving] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
@@ -52,9 +61,21 @@ export function MapLocationPicker({
     longitude: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
+    : destination
+    ? { ...DEFAULT_REGION, latitude: destination.latitude, longitude: destination.longitude }
     : DEFAULT_REGION;
+    
+  // Update active point when fixedEndpoint changes
+  useEffect(() => {
+    if (isStartFixed) {
+      setActivePoint('destination');
+    } else if (isDestinationFixed) {
+      setActivePoint('start');
+    }
+  }, [fixedEndpoint]);
 
   const selectCoordinate = async (latitude: number, longitude: number) => {
     setSelectedCoordinate({ latitude, longitude });
@@ -124,23 +145,35 @@ export function MapLocationPicker({
       </View>
       <View style={styles.pointRow}>
         <Pressable
-          onPress={() => setActivePoint('start')}
+          onPress={() => !isStartFixed && setActivePoint('start')}
           accessibilityRole="button"
-          accessibilityState={{ selected: activePoint === 'start' }}
-          style={[styles.pointButton, activePoint === 'start' && styles.pointButtonActive]}
+          accessibilityState={{ selected: activePoint === 'start', disabled: isStartFixed }}
+          style={[
+            styles.pointButton,
+            activePoint === 'start' && styles.pointButtonActive,
+            isStartFixed && styles.pointButtonDisabled,
+          ]}
+          disabled={isStartFixed}
         >
           <Text style={[styles.pointText, activePoint === 'start' && styles.pointTextActive]}>
             A · {start?.label ?? 'Start'}
+            {isStartFixed && ' (Fixed)'}
           </Text>
         </Pressable>
         <Pressable
-          onPress={() => setActivePoint('destination')}
+          onPress={() => !isDestinationFixed && setActivePoint('destination')}
           accessibilityRole="button"
-          accessibilityState={{ selected: activePoint === 'destination' }}
-          style={[styles.pointButton, activePoint === 'destination' && styles.pointButtonActive]}
+          accessibilityState={{ selected: activePoint === 'destination', disabled: isDestinationFixed }}
+          style={[
+            styles.pointButton,
+            activePoint === 'destination' && styles.pointButtonActive,
+            isDestinationFixed && styles.pointButtonDisabled,
+          ]}
+          disabled={isDestinationFixed}
         >
           <Text style={[styles.pointText, activePoint === 'destination' && styles.pointTextActive]}>
             B · {destination?.label ?? 'Destination'}
+            {isDestinationFixed && ' (Fixed)'}
           </Text>
         </Pressable>
       </View>
@@ -210,6 +243,10 @@ const styles = StyleSheet.create({
   pointButtonActive: {
     borderColor: colors.brand.primary,
     backgroundColor: colors.brand.primarySoft,
+  },
+  pointButtonDisabled: {
+    opacity: 0.6,
+    backgroundColor: colors.surface.backgroundElevated,
   },
   pointText: {
     fontFamily: typography.fontFamily.sans,
