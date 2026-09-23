@@ -10,7 +10,6 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 
 import { colors } from '@/constants/colors';
-import { DIRECTION_LABELS, MIET_COLLEGE_NAME } from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -81,41 +80,6 @@ export function HomeOverview() {
           />
         </View>
       </View>
-
-      <Card title="Traveling to or from MIET?">
-        <View style={styles.quickActionRow}>
-          <View style={styles.quickActionCard}>
-            <Text style={styles.quickActionTitle}>{DIRECTION_LABELS.to_miet}</Text>
-            <Text style={styles.quickActionDescription}>Find a ride to {MIET_COLLEGE_NAME}</Text>
-            <Button
-              label="Search"
-              size="sm"
-              onPress={() => {
-                // Navigate to find with TO MIET pre-selected
-                navigation.navigate(routes.findRide);
-              }}
-              style={styles.quickActionButton}
-            />
-          </View>
-          <View style={styles.quickActionCard}>
-            <Text style={styles.quickActionTitle}>{DIRECTION_LABELS.from_miet}</Text>
-            <Text style={styles.quickActionDescription}>Find a ride from {MIET_COLLEGE_NAME}</Text>
-            <Button
-              label="Search"
-              size="sm"
-              variant="secondary"
-              onPress={() => {
-                // Navigate to find with FROM MIET pre-selected
-                navigation.navigate(routes.findRide);
-              }}
-              style={styles.quickActionButton}
-            />
-          </View>
-        </View>
-        <Text style={styles.collegeInfo}>
-          RideLoop connects MIET students and commuters traveling along similar routes.
-        </Text>
-      </Card>
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Your upcoming carpool</Text>
@@ -359,41 +323,6 @@ const styles = StyleSheet.create({
   },
   actionButton: { minHeight: 44, paddingHorizontal: spacing.sm },
   actionButtonSecondary: { minHeight: 44, paddingHorizontal: spacing.sm },
-  quickActionRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  quickActionCard: {
-    flex: 1,
-    gap: spacing.xs,
-    padding: spacing.md,
-    backgroundColor: colors.surface.backgroundElevated,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.surface.border,
-  },
-  quickActionTitle: {
-    color: colors.text.primary,
-    fontFamily: typography.fontFamily.displayMedium,
-    fontSize: typography.size.md,
-  },
-  quickActionDescription: {
-    flex: 1,
-    color: colors.text.secondary,
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    lineHeight: typography.size.xs * typography.lineHeight.normal,
-  },
-  quickActionButton: {
-    marginTop: spacing.xs,
-  },
-  collegeInfo: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.sm,
-    color: colors.text.secondary,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
   sectionHeading: {
     flexDirection: 'row',
     alignItems: 'center',

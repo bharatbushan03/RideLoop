@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { FadeIn } from '@/components/ui/FadeIn';
 import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -70,82 +71,108 @@ export function RideCard({
   const directionLabel = ride.direction ? DIRECTION_LABELS[ride.direction] : null;
 
   return (
-    <Card title={formatRideRoute(ride.start_label, ride.end_label)} subtitle={subtitle}>
-      {directionLabel && (
-        <View style={styles.directionBadge}>
-          <Text style={styles.directionText}>{directionLabel}</Text>
+    <FadeIn from="bottom" duration={300}>
+      <Card title={formatRideRoute(ride.start_label, ride.end_label)} subtitle={subtitle} variant="elevated">
+        <View style={styles.headerRow}>
+          {directionLabel && (
+            <View style={styles.directionBadge}>
+              <Text style={styles.directionText}>{directionLabel}</Text>
+            </View>
+          )}
+          <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
         </View>
-      )}
-      <Text style={styles.accessibleLabel} accessibilityLabel={driverName} />
-      <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
-      <RidePricingLine
-        seatsAvailable={ride.seats_available}
-        isFree={ride.is_free}
-        pricePerKm={ride.price_per_km}
-      />
+        
+        <View style={styles.pricingSection}>
+          <RidePricingLine
+            seatsAvailable={ride.seats_available}
+            isFree={ride.is_free}
+            pricePerKm={ride.price_per_km}
+          />
+        </View>
 
-      <View style={styles.driverRow}>
-        <DriverAvatar name={driverName} avatarUrl={ride.driver?.avatar_url ?? null} />
-        <View style={styles.driverInfo}>
-          <View style={styles.driverNameRow}>
-            <Text style={styles.driverName}>{driverFirstName}</Text>
-            {ride.driver?.identity_verified ? (
-              <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Identity verified</Text>
+        <View style={styles.driverSection}>
+          <DriverAvatar name={driverName} avatarUrl={ride.driver?.avatar_url ?? null} />
+          <View style={styles.driverInfo}>
+            <View style={styles.driverNameRow}>
+              <Text style={styles.driverName}>{driverFirstName}</Text>
+              {ride.driver?.identity_verified ? (
+                <View style={styles.verifiedPill}>
+                  <Text style={styles.verifiedPillText}>✓</Text>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.ratingRow}>
+              <Text style={styles.rating}>{rating}</Text>
+              <View style={styles.starIcon}>
+                <Text style={styles.starText}>★</Text>
               </View>
-            ) : null}
+            </View>
           </View>
-          <Text style={styles.rating}>{rating}</Text>
         </View>
-      </View>
 
-      {matchInfo ? (
-        <View style={styles.matchBlock}>
-          <Text style={styles.matchText}>
-            {startDistance ?? 'Start distance unknown'} from your start ·{' '}
-            {endDistance ?? 'Destination distance unknown'} from your destination
-          </Text>
-          <Text style={styles.matchNote}>
-            Approximate straight-line match — not exact navigation.
-          </Text>
-        </View>
-      ) : null}
+        {matchInfo ? (
+          <View style={styles.matchBlock}>
+            <View style={styles.matchIconRow}>
+              <Text style={styles.matchIcon}>📍</Text>
+              <Text style={styles.matchText}>
+                {startDistance ?? 'Start distance unknown'} from your start
+              </Text>
+            </View>
+            <View style={styles.matchIconRow}>
+              <Text style={styles.matchIcon}>🎯</Text>
+              <Text style={styles.matchText}>
+                {endDistance ?? 'Destination distance unknown'} from your destination
+              </Text>
+            </View>
+            <Text style={styles.matchNote}>
+              Approximate straight-line match — not exact navigation.
+            </Text>
+          </View>
+        ) : null}
 
-      {showStatus ? (
-        <View style={styles.badgeRow}>
-          <RideStatusBadge status={ride.status} />
+        {showStatus ? (
+          <View style={styles.badgeRow}>
+            <RideStatusBadge status={ride.status} />
+          </View>
+        ) : null}
+        
+        <View style={styles.actionsRow}>
+          {actionLabel && onAction ? (
+            <Button
+              label={actionLabel}
+              size="sm"
+              loading={actionLoading}
+              onPress={onAction}
+              style={styles.action}
+            />
+          ) : null}
+          {secondaryActionLabel && onSecondaryAction ? (
+            <Button
+              label={secondaryActionLabel}
+              variant="ghost"
+              size="sm"
+              onPress={onSecondaryAction}
+              style={styles.secondaryAction}
+            />
+          ) : null}
         </View>
-      ) : null}
-      {actionLabel && onAction ? (
-        <Button
-          label={actionLabel}
-          size="sm"
-          loading={actionLoading}
-          onPress={onAction}
-          style={styles.action}
-        />
-      ) : null}
-      {secondaryActionLabel && onSecondaryAction ? (
-        <Button
-          label={secondaryActionLabel}
-          variant="ghost"
-          size="sm"
-          onPress={onSecondaryAction}
-          style={styles.action}
-        />
-      ) : null}
-    </Card>
+      </Card>
+    </FadeIn>
   );
 }
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
   directionBadge: {
-    alignSelf: 'flex-start',
     backgroundColor: colors.brand.primarySoft,
     borderRadius: radius.full,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
-    marginBottom: spacing.xs,
   },
   directionText: {
     fontFamily: typography.fontFamily.sansSemiBold,
@@ -153,22 +180,29 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   time: {
-    fontFamily: typography.fontFamily.sansMedium,
+    fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.sm,
     color: colors.text.primary,
-    marginTop: spacing.xs,
   },
-  driverRow: {
+  pricingSection: {
+    marginBottom: spacing.md,
+  },
+  driverSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.surface.border,
   },
   avatar: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     backgroundColor: colors.surface.border,
+    borderWidth: 2,
+    borderColor: colors.surface.borderStrong,
   },
   avatarFallback: {
     alignItems: 'center',
@@ -176,13 +210,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.primarySoft,
   },
   avatarInitial: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.md,
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size.lg,
     color: colors.brand.primary,
   },
   driverInfo: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
   driverNameRow: {
     flexDirection: 'row',
@@ -191,52 +225,87 @@ const styles = StyleSheet.create({
   },
   driverName: {
     fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
+    fontSize: typography.size.md,
     color: colors.text.primary,
   },
   verifiedPill: {
-    backgroundColor: colors.state.successSoft,
+    backgroundColor: colors.state.success,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   verifiedPillText: {
-    fontFamily: typography.fontFamily.sansSemiBold,
+    fontFamily: typography.fontFamily.sansBold,
     fontSize: typography.size.xs,
-    color: colors.state.success,
+    color: colors.text.inverse,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   rating: {
-    fontFamily: typography.fontFamily.sans,
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+  },
+  starIcon: {
+    backgroundColor: colors.tertiary.DEFAULT,
+    borderRadius: radius.full,
+    width: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starText: {
+    fontFamily: typography.fontFamily.sansBold,
     fontSize: typography.size.xs,
-    color: colors.text.tertiary,
+    color: colors.text.inverse,
   },
   matchBlock: {
     marginTop: spacing.md,
-    padding: spacing.sm,
-    borderRadius: radius.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface.background,
-    gap: 2,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    gap: spacing.xs,
+  },
+  matchIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  matchIcon: {
+    fontSize: 16,
   },
   matchText: {
     fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
+    fontSize: typography.size.sm,
     color: colors.text.secondary,
+    flex: 1,
   },
   matchNote: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
     color: colors.text.tertiary,
+    marginTop: spacing.xs,
+    fontStyle: 'italic',
   },
   badgeRow: {
     marginTop: spacing.sm,
   },
-  action: {
+  actionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
     marginTop: spacing.md,
-    alignSelf: 'flex-start',
   },
-  accessibleLabel: {
-    position: 'absolute',
-    left: -9999,
-    opacity: 0,
+  action: {
+    flex: 1,
+  },
+  secondaryAction: {
+    flex: actionLabel ? 0 : 1,
   },
 });

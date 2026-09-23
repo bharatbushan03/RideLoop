@@ -12,7 +12,7 @@ import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
@@ -50,7 +50,7 @@ export function Button({
         <ActivityIndicator
           size="small"
           color={
-            variant === 'primary' || variant === 'danger'
+            variant === 'primary' || variant === 'danger' || variant === 'success'
               ? colors.text.inverse
               : colors.brand.primary
           }
@@ -78,7 +78,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           color={
-            variant === 'primary' || variant === 'danger'
+            variant === 'primary' || variant === 'danger' || variant === 'success'
               ? colors.text.inverse
               : colors.brand.primary
           }
@@ -96,35 +96,71 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   primary: {
     backgroundColor: colors.brand.primary,
     borderColor: colors.brand.primary,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   secondary: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+    backgroundColor: colors.surface.containerLow,
+    borderColor: colors.surface.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   ghost: {
-    backgroundColor: colors.neutral.transparent,
-    borderColor: colors.surface.border,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    shadowColor: 'transparent',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   danger: {
     backgroundColor: colors.state.error,
     borderColor: colors.state.error,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  success: {
+    backgroundColor: colors.state.success,
+    borderColor: colors.state.success,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   link: {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
+    shadowColor: 'transparent',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   size_sm: {
     minHeight: 40,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xs,
+    borderRadius: radius.lg,
   },
   size_md: {
     minHeight: 48,
@@ -134,22 +170,24 @@ const styles = StyleSheet.create({
   size_lg: {
     minHeight: 56,
     paddingHorizontal: spacing['2xl'],
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
   },
   size_xl: {
     minHeight: 64,
     paddingHorizontal: spacing['3xl'],
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
   },
   fullWidth: {
     width: '100%',
   },
   pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.85,
+    transform: [{ scale: 0.97 }],
   },
   disabled: {
     opacity: 0.5,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   label: {
     fontFamily: typography.fontFamily.sansSemiBold,
@@ -163,9 +201,12 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   label_ghost: {
-    color: colors.text.primary,
+    color: colors.brand.primary,
   },
   label_danger: {
+    color: colors.text.inverse,
+  },
+  label_success: {
     color: colors.text.inverse,
   },
   label_link: {

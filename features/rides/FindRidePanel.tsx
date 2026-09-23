@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FadeIn } from '@/components/ui/FadeIn';
 import { LocationAutocomplete, MapLocationPicker } from '@/components/location';
 import { RideCard } from '@/components/rides/RideCard';
 import { Button } from '@/components/ui/Button';
@@ -134,12 +135,14 @@ export function FindRidePanel() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title} accessibilityRole="header">
-        Find a Carpool
-      </Text>
-      <Text style={styles.subtitle}>Connect with drivers traveling to or from MIET College.</Text>
+      <View style={styles.headerSection}>
+        <Text style={styles.title} accessibilityRole="header">
+          Find a Carpool
+        </Text>
+        <Text style={styles.subtitle}>Connect with drivers traveling to or from MIET College.</Text>
+      </View>
 
-      <Card title="Where are you traveling?">
+      <Card title="Where are you traveling?" variant="elevated">
         <View style={styles.directionRow}>
           <Button
             label={DIRECTION_LABELS.to_miet}
@@ -165,19 +168,22 @@ export function FindRidePanel() {
           />
         </View>
         {direction && (
-          <Text style={styles.directionNote}>
-            {DIRECTION_DESCRIPTIONS[direction]}
-          </Text>
+          <View style={styles.directionNoteContainer}>
+            <Text style={styles.directionNote}>
+              {DIRECTION_DESCRIPTIONS[direction]}
+            </Text>
+          </View>
         )}
       </Card>
 
       {direction && (
-        <Card title="Route details">
+        <Card title="Route details" variant="elevated">
           <Button
             label="Choose location on map"
             variant="secondary"
             fullWidth
             onPress={() => setShowMap(true)}
+            style={styles.mapButton}
           />
           {showMap ? (
             <MapLocationPicker
@@ -244,7 +250,7 @@ export function FindRidePanel() {
         </Card>
       )}
 
-      <Card title="Departure">
+      <Card title="Departure" variant="elevated">
         <Input
           label="Date"
           placeholder="YYYY-MM-DD"
@@ -284,7 +290,7 @@ export function FindRidePanel() {
         </View>
       </Card>
 
-      <Card title="Search options">
+      <Card title="Search options" variant="elevated">
         <View style={styles.chipSection}>
           <Text style={styles.chipLabel}>Radius around start and destination</Text>
           <View style={styles.chipRow}>
@@ -316,8 +322,10 @@ export function FindRidePanel() {
       <Button
         label={isFetching ? 'Searching…' : 'Search rides'}
         fullWidth
+        size="lg"
         loading={isFetching && searchEnabled}
         onPress={handleSearch}
+        style={styles.searchButton}
       />
 
       {!searchEnabled ? (
@@ -339,20 +347,25 @@ export function FindRidePanel() {
         />
       ) : (
         <View style={styles.results}>
-          <Text style={styles.resultsCount}>
-            {rides.length} ride{rides.length === 1 ? '' : 's'} available · sorted by{' '}
-            {sortOptionLabel(sortBy).toLowerCase()}
-          </Text>
-          {rides.map((ride) => (
-            <RideCard
-              key={ride.id}
-              ride={ride}
-              matchInfo={{ startKm: ride.match.startKm, endKm: ride.match.endKm }}
-              actionLabel="Request seat"
-              onAction={() => handleRequest(ride)}
-              secondaryActionLabel="Safety"
-              onSecondaryAction={() => navigation.navigate(routes.safetyCenter, { ride })}
-            />
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsCount}>
+              {rides.length} ride{rides.length === 1 ? '' : 's'} available
+            </Text>
+            <Text style={styles.resultsSort}>
+              Sorted by {sortOptionLabel(sortBy).toLowerCase()}
+            </Text>
+          </View>
+          {rides.map((ride, index) => (
+            <FadeIn key={ride.id} from="bottom" duration={300} delay={index * 50}>
+              <RideCard
+                ride={ride}
+                matchInfo={{ startKm: ride.match.startKm, endKm: ride.match.endKm }}
+                actionLabel="Request seat"
+                onAction={() => handleRequest(ride)}
+                secondaryActionLabel="Safety"
+                onSecondaryAction={() => navigation.navigate(routes.safetyCenter, { ride })}
+              />
+            </FadeIn>
           ))}
         </View>
       )}
@@ -362,54 +375,66 @@ export function FindRidePanel() {
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.lg,
+    gap: spacing.xl,
+  },
+  headerSection: {
+    marginBottom: spacing.sm,
   },
   title: {
     fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['2xl'],
+    fontSize: typography.size['3xl'],
     color: colors.text.primary,
+    marginBottom: spacing.xs,
   },
   subtitle: {
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.md,
     color: colors.text.secondary,
     lineHeight: typography.size.md * typography.lineHeight.normal,
-    marginBottom: spacing.sm,
   },
   directionRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   directionButton: {
     flex: 1,
+  },
+  directionNoteContainer: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.brand.primarySoft,
+    borderRadius: radius.lg,
   },
   directionNote: {
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.brand.primary,
-    marginTop: spacing.md,
   },
   fieldGap: {
     marginTop: spacing.md,
   },
+  mapButton: {
+    marginBottom: spacing.md,
+  },
   chipSection: {
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   chipLabel: {
     fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
+    fontSize: typography.size.sm,
     color: colors.text.secondary,
+    marginBottom: spacing.xs,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   chip: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.surface.borderStrong,
     backgroundColor: colors.surface.backgroundElevated,
   },
@@ -419,19 +444,33 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
+    fontSize: typography.size.sm,
     color: colors.text.secondary,
   },
   chipTextSelected: {
     color: colors.text.inverse,
   },
+  searchButton: {
+    marginTop: spacing.lg,
+  },
   results: {
     gap: spacing.lg,
-    marginTop: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  resultsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
   },
   resultsCount: {
-    fontFamily: typography.fontFamily.sansMedium,
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.md,
+    color: colors.text.primary,
+  },
+  resultsSort: {
+    fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.sm,
-    color: colors.text.secondary,
+    color: colors.text.tertiary,
   },
 });
