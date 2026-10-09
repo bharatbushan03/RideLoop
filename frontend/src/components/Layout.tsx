@@ -27,14 +27,7 @@ const SUPER_NAV = [
 ] as const;
 
 const ORG_NAV = [
-  ['/org', 'Dashboard', LayoutDashboard],
-  ['/org/organizations', 'Organizations', Building2],
-  ['/org/users', 'Users', Users],
-  ['/org/rides', 'Rides', Car],
-  ['/org/bookings', 'Bookings', Ticket],
-  ['/org/reports', 'Reports', BarChart3],
-  ['/org/analytics', 'Analytics', BarChart3],
-  ['/org/settings', 'Settings', Settings],
+  ['/org/users/ORG_MIET_001', 'Users', Users],
 ] as const;
 
 export default function Layout({ role }: { role: 'super' | 'org' }) {

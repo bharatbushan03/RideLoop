@@ -100,6 +100,60 @@ app.get('/api/profiles', async (req, res) => {
   }
 });
 
+app.post('/api/profiles', async (req, res) => {
+  try {
+    const { full_name, email, phone, organization_id } = req.body;
+    const name = typeof full_name === 'string' ? full_name.trim() : '';
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const organizationId = typeof organization_id === 'string' ? organization_id.trim() : '';
+    if (!name || !normalizedEmail || !organizationId) {
+      return res.status(400).json({ error: 'Name, email, and organization are required.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+
+    const { data: organization, error: organizationError } = await supabase
+      .from('organizations')
+      .select('id')
+      .eq('id', organizationId)
+      .maybeSingle();
+    if (organizationError) throw organizationError;
+    if (!organization) {
+      return res.status(404).json({ error: 'Organization not found.' });
+    }
+
+    const { data: existing, error: existingError } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (existing) {
+      return res.status(409).json({ error: 'A user with this email already exists.' });
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .insert({
+        full_name: name,
+        email: normalizedEmail,
+        phone: typeof phone === 'string' && phone.trim() ? phone.trim() : null,
+        organization_id: organizationId,
+        role_hint: 'rider',
+        account_status: 'invited',
+      })
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    res.status(201).json(data);
+  } catch (err) {
+    console.error('Error creating profile:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/profiles/:id', async (req, res) => {
   try {
     const { data, error } = await supabase

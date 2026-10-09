@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { useOrganizations, Organization } from '../services/organization';
-import { useProfiles, Profile } from '../services/profiles';
+import { createProfile, useProfiles, Profile } from '../services/profiles';
 import { useRides, Ride } from '../services/rides';
 import { useBookings, Booking } from '../services/bookings';
 import { useReports, Report } from '../services/reports';
 import { useAnalytics, SeriesData, OrgBar } from '../services/analytics';
 import { useAdmins, Admin } from '../services/admins';
+import { Modal } from '../components/ui';
 
 const PageContainer = styled.div`
   padding: 20px;
@@ -379,7 +380,7 @@ const Profile: React.FC<Profile & { onEdit?: () => void; onDelete?: () => void }
       <StatusBadgeNormal active={status === 'Active'}>{status}</StatusBadgeNormal>
     </TableData>
     <TableData>
-      {onEdit && <NavButton onClick={onEdit}>Edit</NavButton>}
+      {onEdit && <NavButton onClick={onEdit}>View details</NavButton>}
       {onDelete && (
         <NavButton onClick={onDelete} style={{ marginLeft: '8px' }}>
           Delete
@@ -639,23 +640,59 @@ const AdminSettings: React.FC = () => {
 };
 
 const OrganizationManager: React.FC = () => {
-  const { org } = useParams();
-  const { organizations, loading } = useOrganizations();
+  const { org, id } = useParams();
+  const navigate = useNavigate();
+  const { organizations, loading, error } = useOrganizations();
   const [showAddModal, setShowAddModal] = useState(false);
 
   if (loading) return <div>Loading organizations...</div>;
+  if (error) {
+    return (
+      <PageContainer>
+        <HeaderH1>Organizations</HeaderH1>
+        <p role="alert">{error}</p>
+      </PageContainer>
+    );
+  }
+
+  const selectedOrganization = id ? organizations.find((item) => item.id === id) : undefined;
+  if (id && !selectedOrganization) {
+    return (
+      <PageContainer>
+        <HeaderH1>Organization not found</HeaderH1>
+        <Button onClick={() => navigate('/admin/organizations')}>Back to organizations</Button>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer>
       <Header>
         <div>
-          <h1>Organizations</h1>
+          <h1>{selectedOrganization ? selectedOrganization.name : 'Organizations'}</h1>
           {org ? <h2>{org}</h2> : <h2>Master Platform</h2>}
         </div>
-        {!org && <Button onClick={() => setShowAddModal(true)}>+ New Organization</Button>}
+        {!id && !org && <Button onClick={() => setShowAddModal(true)}>+ New Organization</Button>}
       </Header>
 
-      <Grid>
+      {selectedOrganization ? (
+        <Grid>
+          <StatCard>
+            <StatLabel>Organization status</StatLabel>
+            <StatValue>
+              <StatusBadgeNormal active={selectedOrganization.status === 'Active'}>
+                {selectedOrganization.status}
+              </StatusBadgeNormal>
+            </StatValue>
+            <ItemRow><ItemName>Location</ItemName><ItemValue>{selectedOrganization.location}</ItemValue></ItemRow>
+            <ItemRow><ItemName>Users</ItemName><ItemValue>{selectedOrganization.users}</ItemValue></ItemRow>
+            <ItemRow><ItemName>Admins</ItemName><ItemValue>{selectedOrganization.admins}</ItemValue></ItemRow>
+            <Button onClick={() => navigate(`/admin/users?org=${encodeURIComponent(selectedOrganization.id)}`)}>
+              View organization users
+            </Button>
+          </StatCard>
+        </Grid>
+      ) : <Grid>
         {organizations.map((org) => (
           <StatCard
             key={org.id}
@@ -663,7 +700,7 @@ const OrganizationManager: React.FC = () => {
               background: `radial-gradient(circle at 30% 30%, ${org.status === 'Active' ? '#22c55e' : '#eab308'}22, ${org.status === 'Active' ? '#22c55e' : '#eab308'}11)`,
               cursor: 'pointer',
             }}
-            onClick={() => (window.location.href = `/org/${org.id}`)}
+            onClick={() => navigate(`/admin/organizations/${encodeURIComponent(org.id)}`)}
           >
             <StatLabel>Organization</StatLabel>
             <StatValue
@@ -699,25 +736,63 @@ const OrganizationManager: React.FC = () => {
                 <StatusBadgeNormal active={org.status === 'Active'}>{org.status}</StatusBadgeNormal>
               </ItemValue>
             </ItemRow>
+            <Button onClick={(event) => {
+              event.stopPropagation();
+              navigate(`/admin/users?org=${encodeURIComponent(org.id)}`);
+            }}>
+              View organization users
+            </Button>
           </StatCard>
         ))}
-      </Grid>
+      </Grid>}
     </PageContainer>
   );
 };
 
 const UserManager: React.FC = () => {
-  const { org } = useParams();
-  const { profiles, loading } = useProfiles(org);
+  const { org, orgId } = useParams();
+  const [searchParams] = useSearchParams();
+  const scopedOrg = orgId || org || searchParams.get('org') || undefined;
+  const { profiles, loading, error: loadError } = useProfiles(scopedOrg);
+  const [selected, setSelected] = useState<Profile | null>(null);
+  const [showInvite, setShowInvite] = useState(false);
+  const [form, setForm] = useState({ full_name: '', email: '', phone: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const submitInvite = async () => {
+    if (!scopedOrg || !form.full_name.trim() || !form.email.trim()) {
+      setError('Name, email, and organization are required.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await createProfile({ ...form, organization_id: scopedOrg });
+      setShowInvite(false);
+      setForm({ full_name: '', email: '', phone: '' });
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create user.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) return <div>Loading users...</div>;
 
   return (
     <PageContainer>
       <Header>
-        <h1>Users & Profiles</h1>
-        <Button>+ Invite User</Button>
+        <div>
+          <h1>Users & Profiles</h1>
+          <p style={{ color: '#94a3b8', marginTop: '6px' }}>
+            {scopedOrg ? `Organization: ${scopedOrg}` : 'All organizations'}
+          </p>
+        </div>
+        {scopedOrg && <Button onClick={() => setShowInvite(true)}>+ Create User</Button>}
       </Header>
+      {loadError && <p role="alert" style={{ color: '#f87171' }}>{loadError}</p>}
 
       <Table>
         <thead>
@@ -740,10 +815,35 @@ const UserManager: React.FC = () => {
               phone={profile.phone || 'No phone'}
               role={profile.role || 'Student'}
               status={profile.status || 'Active'}
+              onEdit={() => setSelected(profile)}
             />
           ))}
         </tbody>
       </Table>
+      {!profiles.length && !loadError && <p>No users found for this scope.</p>}
+      {selected && (
+        <Modal title="User details" onClose={() => setSelected(null)}>
+          {Object.entries(selected).map(([key, value]) => (
+            <ItemRow key={key}>
+              <ItemName>{key.replace('_', ' ')}</ItemName>
+              <ItemValue>{String(value || '—')}</ItemValue>
+            </ItemRow>
+          ))}
+        </Modal>
+      )}
+      {showInvite && (
+        <Modal title="Create organization user" onClose={() => setShowInvite(false)}>
+          <div style={{ display: 'grid', gap: '12px' }}>
+            <input placeholder="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+            <input placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <input placeholder="Phone (optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            {error && <div style={{ color: '#f87171' }}>{error}</div>}
+            <Button onClick={() => void submitInvite()} disabled={saving}>
+              {saving ? 'Creating…' : 'Create user'}
+            </Button>
+          </div>
+        </Modal>
+      )}
     </PageContainer>
   );
 };

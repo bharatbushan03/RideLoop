@@ -25,16 +25,8 @@ export default function App() {
 
         {/* Organization Admin Routes */}
         <Route path="/org" element={<Layout role="org" />}>
-          <Route index element={<P.OrganizationManager />} />
-          <Route path="organizations" element={<P.OrganizationManager />} />
-          <Route path="organizations/:id" element={<P.OrganizationManager />} />
-          <Route path="users" element={<P.UserManager />} />
-          <Route path="rides" element={<P.RideManager />} />
-          <Route path="bookings" element={<P.BookingManager />} />
-          <Route path="reports" element={<P.ReportManager />} />
-          <Route path="analytics" element={<P.AnalyticsPage />} />
-          <Route path="announcements" element={<P.OrganizationManager />} />
-          <Route path="settings" element={<P.AdminSettings />} />
+          <Route index element={<Navigate to="users/ORG_MIET_001" replace />} />
+          <Route path="users/:orgId" element={<P.UserManager />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/admin" replace />} />
