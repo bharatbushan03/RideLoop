@@ -159,6 +159,7 @@ export default function CreateProfileScreen() {
         vehicle_model: null,
         vehicle_color: null,
         vehicle_plate: null,
+        organization_id: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });

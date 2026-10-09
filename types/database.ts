@@ -27,6 +27,18 @@ export type DriverVerificationType =
   'driving_license' | 'vehicle' | 'insurance' | 'background_check';
 export type AppRole = 'user' | 'moderator' | 'admin';
 
+export type Organization = {
+  id: string;
+  name: string;
+  status: string;
+  transport_hub: string | null;
+  transport_hub_lat: number | null;
+  transport_hub_lng: number | null;
+  config: Json;
+  created_at: string;
+  updated_at: string;
+};
+
 /** @deprecated Use RoleHint */
 export type PilotRole = RoleHint;
 /** @deprecated Use AccountStatus */
@@ -35,6 +47,41 @@ export type ProfileStatus = AccountStatus;
 export type Database = {
   public: {
     Tables: {
+      organizations: {
+        Row: {
+          id: string;
+          name: string;
+          status: string;
+          transport_hub: string | null;
+          transport_hub_lat: number | null;
+          transport_hub_lng: number | null;
+          config: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          status?: string;
+          transport_hub?: string | null;
+          transport_hub_lat?: number | null;
+          transport_hub_lng?: number | null;
+          config?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          status?: string;
+          transport_hub?: string | null;
+          transport_hub_lat?: number | null;
+          transport_hub_lng?: number | null;
+          config?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;
@@ -52,6 +99,7 @@ export type Database = {
           vehicle_model: string | null;
           vehicle_color: string | null;
           vehicle_plate: string | null;
+          organization_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -71,6 +119,7 @@ export type Database = {
           vehicle_model?: string | null;
           vehicle_color?: string | null;
           vehicle_plate?: string | null;
+          organization_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -107,6 +156,7 @@ export type Database = {
         Row: {
           id: string;
           driver_id: string;
+          organization_id: string | null;
           start_lat: number;
           start_lng: number;
           start_label: string;
@@ -135,6 +185,7 @@ export type Database = {
         Insert: {
           id?: string;
           driver_id: string;
+          organization_id?: string | null;
           start_lat: number;
           start_lng: number;
           start_label: string;
@@ -163,6 +214,7 @@ export type Database = {
         Update: {
           id?: string;
           driver_id?: string;
+          organization_id?: string | null;
           start_lat?: number;
           start_lng?: number;
           start_label?: string;
@@ -1070,6 +1122,7 @@ export type Database = {
           p_departure_to?: string | null;
           p_verified_driver_only?: boolean;
           p_sort?: string;
+          p_organization_filter?: boolean;
         };
         Returns: {
           id: string;

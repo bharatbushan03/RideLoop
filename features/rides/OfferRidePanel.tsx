@@ -7,11 +7,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
-import { DIRECTION_DESCRIPTIONS, DIRECTION_LABELS, MIET_COLLEGE_LOCATION, MIET_COLLEGE_NAME } from '@/constants/miet';
+import {
+  DIRECTION_DESCRIPTIONS,
+  DIRECTION_LABELS,
+  MIET_COLLEGE_LOCATION,
+  MIET_COLLEGE_NAME,
+} from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
+import { supabase } from '@/lib/supabase';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/src/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
@@ -31,6 +37,7 @@ export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const route = useRoute<OfferRideRouteProp>();
   const { session } = useAuth();
+  const userId = session?.user.id;
 
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -90,24 +97,38 @@ export function OfferRidePanel() {
     });
   };
 
-  const handlePreview = () => {
-    const nextErrors = validateRideDraft({
-      start,
-      end: destination,
-      departureDate,
-      departureTime,
-      seatsInput,
-      isFree,
-      priceInput,
-      direction,
-    });
+  const handlePreview = async () => {
+    // Get organization_id from user profile
+    let organizationId: string | undefined;
+    if (userId) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('organization_id')
+        .eq('id', userId)
+        .maybeSingle();
+      organizationId = profile?.organization_id ?? undefined;
+    }
+
+    const nextErrors = await validateRideDraft(
+      {
+        start,
+        end: destination,
+        departureDate,
+        departureTime,
+        seatsInput,
+        isFree,
+        priceInput,
+        direction,
+      },
+      organizationId,
+    );
     setErrors(nextErrors);
 
     if (hasRideDraftErrors(nextErrors)) {
       return;
     }
 
-    const input = buildCreateRideInput({
+    const input = await buildCreateRideInput({
       start,
       end: destination,
       departureDate,
@@ -148,7 +169,8 @@ export function OfferRidePanel() {
         Offer Ride
       </Text>
       <Text style={styles.subtitle}>
-        MIET College is the fixed transportation hub for RideLoop. Select your direction to publish a ride.
+        MIET College is the fixed transportation hub for RideLoop. Select your direction to publish
+        a ride.
       </Text>
 
       <RidePilotGate
@@ -184,9 +206,7 @@ export function OfferRidePanel() {
                 />
               </View>
               {direction && (
-                <Text style={styles.directionNote}>
-                  {DIRECTION_DESCRIPTIONS[direction]}
-                </Text>
+                <Text style={styles.directionNote}>{DIRECTION_DESCRIPTIONS[direction]}</Text>
               )}
             </Card>
 
@@ -211,10 +231,16 @@ export function OfferRidePanel() {
                       clearError('end');
                     }}
                     onClose={() => setShowMap(false)}
-                    fixedEndpoint={direction === 'to_miet' ? 'destination' : direction === 'from_miet' ? 'start' : null}
+                    fixedEndpoint={
+                      direction === 'to_miet'
+                        ? 'destination'
+                        : direction === 'from_miet'
+                          ? 'start'
+                          : null
+                    }
                   />
                 ) : null}
-                
+
                 {direction === 'to_miet' ? (
                   <>
                     <LocationAutocomplete

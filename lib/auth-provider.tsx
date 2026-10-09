@@ -13,13 +13,14 @@ import { signOut as authSignOut } from '@/services/auth';
 import { setAnalyticsUserId } from '@/services/analytics';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth-store';
-import type { Profile } from '@/types/database';
+import type { Profile, Organization } from '@/types/database';
 import { mapSupabaseAuthError, type AuthError } from '@/utils/auth-errors';
 import { isAccountDisabled, isProfileComplete } from '@/utils/profile';
 
 type AuthContextValue = {
   session: Session | null;
   profile: Profile | null;
+  organization: Organization | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   isProfileComplete: boolean;
@@ -28,6 +29,8 @@ type AuthContextValue = {
   clearAuthError: () => void;
   refreshProfile: () => Promise<Profile | null>;
   setProfile: (profile: Profile | null) => void;
+  refreshOrganization: () => Promise<Organization | null>;
+  setOrganization: (org: Organization | null) => void;
   logout: () => Promise<{ ok: true } | { ok: false; error: AuthError }>;
 };
 
@@ -81,9 +84,45 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return null;
 }
 
+async function fetchOrganization(orgId: string | null): Promise<Organization | null> {
+  if (!orgId) {
+    return null;
+  }
+
+  for (let attempt = 0; attempt <= PROFILE_FETCH_RETRIES; attempt += 1) {
+    try {
+      const { data, error } = await supabase
+        .from('organizations')
+        .select('*')
+        .eq('id', orgId)
+        .maybeSingle();
+
+      if (!error) {
+        return data as Organization | null;
+      }
+
+      if (!isTransientProfileError(error) || attempt === PROFILE_FETCH_RETRIES) {
+        console.warn('fetchOrganization error:', error.message);
+        return null;
+      }
+    } catch (error) {
+      const normalizedError = error instanceof Error ? error : { message: String(error) };
+      if (!isTransientProfileError(normalizedError) || attempt === PROFILE_FETCH_RETRIES) {
+        console.warn('fetchOrganization exception:', normalizedError.message);
+        return null;
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+  }
+
+  return null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [organization, setOrganization] = useState<Organization | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<AuthError | null>(null);
   const resetAuthFlow = useAuthStore((state) => state.reset);
@@ -104,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await authSignOut();
         setSession(null);
         setProfile(null);
+        setOrganization(null);
         return null;
       }
 
@@ -136,6 +176,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return await loadProfile(currentUserId);
   }, [loadProfile, session]);
 
+  const loadOrganization = useCallback(async (userId: string): Promise<Organization | null> => {
+    const profile = await loadProfile(userId);
+    if (!profile || !profile.organization_id) {
+      return null;
+    }
+    return await fetchOrganization(profile.organization_id);
+  }, [loadProfile]);
+
+  const refreshOrganization = useCallback(async (): Promise<Organization | null> => {
+    let currentUserId = session?.user.id;
+    if (!currentUserId) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id) {
+        setSession(data.session);
+        currentUserId = data.session.user.id;
+      }
+    }
+    if (!currentUserId) {
+      return null;
+    }
+    return await loadOrganization(currentUserId);
+  }, [loadOrganization]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -148,7 +211,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.session?.user.id) {
         void loadProfile(data.session.user.id).finally(() => {
           if (mounted) {
-            setIsLoading(false);
+            void loadOrganization(data.session.user.id).finally(() => {
+              if (mounted) {
+                setIsLoading(false);
+              }
+            });
           }
         });
       } else {
@@ -165,8 +232,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextSession?.user.id) {
         setIsLoading(true);
         await loadProfile(nextSession.user.id);
+        await loadOrganization(nextSession.user.id);
       } else {
         setProfile(null);
+        setOrganization(null);
       }
 
       if (mounted) {
@@ -178,7 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadProfile]);
+  }, [loadProfile, loadOrganization]);
 
   const logout = useCallback(async () => {
     const result = await authSignOut();
@@ -187,6 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
       setAnalyticsUserId(null);
       setProfile(null);
+      setOrganization(null);
       setAuthError(null);
     }
     return result;
@@ -196,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       profile,
+      organization,
       isLoading,
       isAuthenticated: Boolean(session),
       isProfileComplete: isProfileComplete(profile),
@@ -204,9 +275,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAuthError: () => setAuthError(null),
       refreshProfile,
       setProfile,
+      refreshOrganization,
+      setOrganization,
       logout,
     }),
-    [session, profile, isLoading, authError, refreshProfile, logout],
+    [session, profile, organization, isLoading, authError, refreshProfile, refreshOrganization, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

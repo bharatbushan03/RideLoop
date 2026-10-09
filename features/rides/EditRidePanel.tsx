@@ -127,7 +127,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
 
   const handleSave = async () => {
     setFormError(null);
-    const nextErrors = validateRideDraft({
+    const nextErrors = await validateRideDraft({
       start,
       end: destination,
       departureDate,
@@ -143,7 +143,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
       return;
     }
 
-    const input = buildCreateRideInput({
+    const input = await buildCreateRideInput({
       start,
       end: destination,
       departureDate,

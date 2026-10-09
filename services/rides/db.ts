@@ -44,6 +44,7 @@ async function fetchDriverSummaries(driverIds: string[]): Promise<Map<string, Ri
 function attachDrivers(rides: Ride[], drivers: Map<string, RideDriverSummary>): RideListItem[] {
   return rides.map((ride) => ({
     ...ride,
+    organization_id: (ride as { organization_id?: string | null }).organization_id ?? null,
     driver: drivers.get(ride.driver_id) ?? null,
   }));
 }
@@ -56,6 +57,7 @@ function attachDrivers(rides: Ride[], drivers: Map<string, RideDriverSummary>): 
 export async function searchAvailableRides(
   filters: RideSearchFilters,
   direction?: 'to_miet' | 'from_miet',
+  organizationId?: string,
 ): Promise<RideSearchResult[]> {
   const verificationConfig = await supabase.rpc('driver_verification_required');
 
@@ -71,6 +73,7 @@ export async function searchAvailableRides(
     p_verified_driver_only: verificationConfig.error ? true : Boolean(verificationConfig.data),
     p_sort: filters.sortBy,
     p_direction: direction,
+    p_organization_filter: organizationId ? true : false,
   });
 
   if (error) {
@@ -86,6 +89,7 @@ export async function searchAvailableRides(
     const { match_start_km, match_end_km, match_score, ...ride } = row;
     return {
       ...ride,
+      organization_id: (ride as { organization_id?: string | null }).organization_id ?? null,
       cost_per_km: null,
       estimated_revenue: null,
       vehicle_make: null,
@@ -282,13 +286,18 @@ export async function fetchUpcomingRide(userId: string): Promise<UpcomingRide | 
   return null;
 }
 
-export async function createRide(userId: string, input: CreateRideInput): Promise<Ride> {
-  assertValidRideInput(input);
+export async function createRide(
+  userId: string,
+  input: CreateRideInput,
+  organizationId?: string,
+): Promise<Ride> {
+  await assertValidRideInput(input, organizationId);
 
   const { data, error } = await supabase
     .from('rides')
     .insert({
       driver_id: userId,
+      organization_id: organizationId,
       start_lat: input.startLat,
       start_lng: input.startLng,
       start_label: input.startLabel.trim(),
@@ -335,8 +344,9 @@ export async function updateRide(
   userId: string,
   rideId: string,
   input: UpdateRideInput,
+  organizationId?: string,
 ): Promise<Ride> {
-  assertValidRideInput(input);
+  await assertValidRideInput(input, organizationId);
 
   const { data, error } = await supabase
     .from('rides')
@@ -352,6 +362,7 @@ export async function updateRide(
       is_free: input.isFree,
       price_per_km: input.isFree ? null : (input.pricePerKm ?? null),
       direction: input.direction,
+      organization_id: organizationId ?? null,
     })
     .eq('id', rideId)
     .eq('driver_id', userId)

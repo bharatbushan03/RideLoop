@@ -1,0 +1,323 @@
+import express from 'express';
+import supabase from './lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import dotenv from 'dotenv';
+import cors from 'cors';
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 4000;
+
+app.use(cors());
+app.use(express.json());
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Organizations endpoints
+app.get('/api/organizations', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('organizations')
+      .select('*')
+      .order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    console.error('Error fetching organizations:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/organizations/:id', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('organizations')
+      .select('*')
+      .eq('id', req.params.id)
+      .single();
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/organizations', async (req, res) => {
+  try {
+    const { name, status = 'active', config } = req.body;
+    const { data, error } = await supabase
+      .from('organizations')
+      .insert({ name, status, config })
+      .select()
+      .single();
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/organizations/:id', async (req, res) => {
+  try {
+    const { status, config } = req.body;
+    const { data, error } = await supabase
+      .from('organizations')
+      .update({ status, config })
+      .eq('id', req.params.id)
+      .select()
+      .single();
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Profiles endpoints
+app.get('/api/profiles', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('profiles').select('*');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/profiles/:id', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', req.params.id)
+      .single();
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Rides endpoints
+app.get('/api/rides', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('rides').select('*');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('departure_time', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Ride requests endpoints
+app.get('/api/ride-requests', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('ride_requests').select('*, ride:rides(*)');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admins endpoints
+app.get('/api/admins', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('profiles').select('*').eq('role_hint', 'admin');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Reports endpoints
+app.get('/api/reports', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('reports').select('*, reporter:profiles(*)');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Analytics endpoints
+app.get('/api/analytics', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    
+    // Get organization stats
+    let orgQuery = supabase.from('organizations').select('*');
+    if (orgFilter) {
+      orgQuery = orgQuery.eq('id', orgFilter);
+    }
+    
+    const { data: orgs, error: orgError } = await orgQuery;
+    
+    if (orgError) throw orgError;
+    
+    // Get ride counts per organization
+    let ridesQuery = supabase.from('rides').select('organization_id, status');
+    if (orgFilter) {
+      ridesQuery = ridesQuery.eq('organization_id', orgFilter);
+    }
+    
+    const { data: rides, error: ridesError } = await ridesQuery;
+    
+    if (ridesError) throw ridesError;
+    
+    // Calculate stats
+    const series = [];
+    const orgBars = [];
+    
+    // Mock data calculation based on organizations
+    const organizations = orgs || [];
+    
+    organizations.forEach((org, index) => {
+      const orgRides = rides.filter(r => r.organization_id === org.id);
+      const activeRides = orgRides.filter(r => r.status === 'active').length;
+      const totalBookings = Math.floor(Math.random() * 5000) + 1000;
+      
+      series.push({
+        d: new Date(Date.now() - index * 86400000).toISOString().split('T')[0],
+        users: Math.floor(Math.random() * 1000) + 100,
+        rides: activeRides,
+        bookings: totalBookings,
+        completed: Math.floor(Math.random() * activeRides),
+        cancelled: Math.floor(Math.random() * activeRides / 2),
+      });
+      
+      orgBars.push({
+        name: org.name,
+        rides: activeRides,
+        bookings: totalBookings,
+      });
+    });
+    
+    res.json({ series, orgBars });
+  } catch (err) {
+    console.error('Error fetching analytics:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Bookings endpoints (using ride_requests)
+app.get('/api/bookings', async (req, res) => {
+  try {
+    const orgFilter = req.query.org;
+    let query = supabase.from('ride_requests').select('*, ride:rides(*)');
+    
+    if (orgFilter) {
+      query = query.eq('organization_id', orgFilter);
+    }
+    
+    const { data, error } = await query.order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Super Admin: Platform-wide endpoints
+app.get('/api/platform/audit-logs', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('admin_audit_logs')
+      .select('*, actor:profiles!actor_id(full_name)')
+      .order('created_at', { ascending: false });
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/platform/settings', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('pilot_config')
+      .select('*');
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/platform/settings', async (req, res) => {
+  try {
+    const { key, value } = req.body;
+    const { data, error } = await supabase
+      .from('pilot_config')
+      .upsert({ key, value })
+      .select()
+      .single();
+    
+    if (error) throw error;
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Start server
+app.listen(port, () => {
+  console.log(`RideLoop API server running at http://localhost:${port}`);
+  console.log(`Environment: ${process.env.APP_ENV || 'development'}`);
+});
+
+export default app;

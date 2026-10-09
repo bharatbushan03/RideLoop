@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
-  GestureResponderEvent,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -17,7 +16,6 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const MAX_TRANSLATE_Y = -SCREEN_HEIGHT + 50;
 
 type BottomSheetProps = {
   children?: ReactNode;
@@ -40,7 +38,7 @@ export function BottomSheet({
   const [currentSnapIndex, setCurrentSnapIndex] = useState(initialSnapIndex);
 
   useEffect(() => {
-    const initialTranslateY = -SCREEN_HEIGHT * snapPoints[initialSnapIndex];
+    const initialTranslateY = -SCREEN_HEIGHT * (snapPoints[initialSnapIndex] ?? 0);
     translateY.setValue(initialTranslateY);
   }, []);
 
@@ -55,11 +53,9 @@ export function BottomSheet({
       },
       onPanResponderRelease: (_, gestureState) => {
         const { dy } = gestureState;
-        const currentY = translateY._value;
-        
         // Determine which snap point to snap to
         let newSnapIndex = currentSnapIndex;
-        
+
         if (dy < -50) {
           // Swiped up
           newSnapIndex = Math.min(currentSnapIndex + 1, snapPoints.length - 1);
@@ -67,15 +63,15 @@ export function BottomSheet({
           // Swiped down
           newSnapIndex = Math.max(currentSnapIndex - 1, 0);
         }
-        
+
         if (newSnapIndex === 0 && currentSnapIndex === 0) {
           // Close if at bottom and swiped down
           onClose?.();
           return;
         }
-        
+
         setCurrentSnapIndex(newSnapIndex);
-        const targetTranslateY = -SCREEN_HEIGHT * snapPoints[newSnapIndex];
+        const targetTranslateY = -SCREEN_HEIGHT * (snapPoints[newSnapIndex] ?? 0);
         Animated.spring(translateY, {
           toValue: targetTranslateY,
           useNativeDriver: true,
@@ -149,8 +145,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: colors.surface.backgroundElevated,
-    borderTopLeftRadius: radius['2xl'],
-    borderTopRightRadius: radius['2xl'],
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     paddingTop: spacing.sm,
     paddingBottom: spacing['3xl'],
     shadowColor: '#000',

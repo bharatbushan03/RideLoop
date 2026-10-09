@@ -43,21 +43,6 @@ export function FadeIn({
     Animated.parallel(animations).start();
   }, [duration, delay, from]);
 
-  const getInitialTranslate = () => {
-    switch (from) {
-      case 'top':
-        return -20;
-      case 'bottom':
-        return 20;
-      case 'left':
-        return -20;
-      case 'right':
-        return 20;
-      default:
-        return 0;
-    }
-  };
-
   const getTransform = () => {
     switch (from) {
       case 'top':

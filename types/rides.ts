@@ -22,20 +22,6 @@ export interface RideCostInfo {
 
 export type RideSortOption = 'departure' | 'route' | 'price' | 'rating';
 
-export interface RideCostInfo {
-  distanceMeters: number;
-  distanceKm: number;
-  distanceLabel: string;
-  vehicleMake: string | null;
-  vehicleModel: string | null;
-  vehiclePlate: string | null;
-  baseCostPerKm: number;
-  averageDriverCostPerKm: number;
-  estimatedDriverRevenue: number;
-  efficiencyScore: number;
-  durationSeconds: number | null;
-}
-
 export interface RideCostResult extends RideCostInfo {}
 
 export interface CarCostProfile {

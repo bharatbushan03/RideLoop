@@ -1,6 +1,6 @@
 import type { SelectedLocation } from '@/types/location';
 import type { CreateRideInput } from '@/types/rides';
-import { MIET_COLLEGE_LOCATION } from '@/constants/miet';
+import { getOrganizationTransportHub } from '@/services/tenant';
 import { isValidCoordinates } from '@/utils/rides';
 
 export const MIN_SEATS = 1;
@@ -23,6 +23,43 @@ export type RideDraftField =
   'start' | 'end' | 'departureDate' | 'departureTime' | 'seats' | 'price';
 
 export type RideDraftErrors = Partial<Record<RideDraftField, string>>;
+
+/** Gets the transport hub coordinates for the user's organization. */
+export async function getHubCoords(
+  organizationId: string | null,
+): Promise<{ latitude: number | null; longitude: number | null }> {
+  if (!organizationId) {
+    return { latitude: null, longitude: null };
+  }
+
+  const hub = await getOrganizationTransportHub(organizationId);
+  return { latitude: hub?.latitude ?? null, longitude: hub?.longitude ?? null };
+}
+
+/** Validates that the destination/origin matches the user's organization transport hub. */
+export function validateHubLocation(
+  latitude: number,
+  longitude: number,
+  hubLatitude: number | null,
+  hubLongitude: number | null,
+  isStart: boolean,
+): string | null {
+  if (hubLatitude == null || hubLongitude == null) {
+    return null; // No hub configured, skip validation
+  }
+
+  const hubLatMatch = Math.abs(latitude - hubLatitude) < 0.01;
+  const hubLngMatch = Math.abs(longitude - hubLongitude) < 0.01;
+
+  if (!hubLatMatch || !hubLngMatch) {
+    if (isStart) {
+      return 'Start location must be at the organization transport hub.';
+    }
+    return 'Destination must be at the organization transport hub.';
+  }
+
+  return null;
+}
 
 export function isValidDateInput(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
@@ -120,7 +157,10 @@ export function parsePriceInput(value: string): number | null {
   return price;
 }
 
-export function validateRideDraft(draft: RideDraft): RideDraftErrors {
+export async function validateRideDraft(
+  draft: RideDraft,
+  organizationId?: string,
+): Promise<RideDraftErrors> {
   const errors: RideDraftErrors = {};
 
   // Validate direction selection
@@ -129,40 +169,62 @@ export function validateRideDraft(draft: RideDraft): RideDraftErrors {
     return errors;
   }
 
+  // Get hub coordinates for organization
+  const { latitude: hubLat, longitude: hubLng } = await getHubCoords(organizationId ?? null);
+
   // Validate based on direction
   if (draft.direction === 'to_miet') {
-    // For TO MIET: start is editable, destination must be MIET
+    // For TO MIET: start is editable, destination must be organization hub
     if (!draft.start) {
       errors.start = 'Please select your starting location.';
     } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
       errors.start = 'Start location coordinates are invalid.';
     }
 
-    // Check if destination is MIET College
+    // Check if destination is organization transport hub
     if (!draft.end) {
-      errors.end = 'MIET College is the fixed destination for this ride.';
+      errors.end = `Organization transport hub is the fixed destination for rides TO ${organizationId ? 'your organization' : 'MIET'}.`;
     } else {
-      const isMietLocation = 
-        Math.abs(draft.end.latitude - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
-        Math.abs(draft.end.longitude - MIET_COLLEGE_LOCATION.longitude) < 0.01;
-      
-      if (!isMietLocation) {
-        errors.end = `MIET College is the fixed destination for rides TO MIET.`;
+      const hubError = validateHubLocation(
+        draft.end.latitude,
+        draft.end.longitude,
+        hubLat,
+        hubLng,
+        false,
+      );
+      if (hubError) {
+        errors.end = hubError;
       }
     }
   } else if (draft.direction === 'from_miet') {
-    // For FROM MIET: start must be MIET, destination is editable
-    // Check if start is MIET College
+    // For FROM MIET: start must be organization hub, destination is editable
+    // Check if start is organization transport hub
     if (!draft.start) {
-      errors.start = 'MIET College is the fixed starting point for this ride.';
+      errors.start = `Organization transport hub is the fixed starting point for rides FROM ${organizationId ? 'your organization' : 'MIET'}.`;
     } else {
-      const isMietLocation = 
-        Math.abs(draft.start.latitude - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
-        Math.abs(draft.start.longitude - MIET_COLLEGE_LOCATION.longitude) < 0.01;
-      
-      if (!isMietLocation) {
-        errors.start = `MIET College is the fixed starting point for rides FROM MIET.`;
+      const hubError = validateHubLocation(
+        draft.start.latitude,
+        draft.start.longitude,
+        hubLat,
+        hubLng,
+        true,
+      );
+      if (hubError) {
+        errors.start = hubError;
       }
+    }
+
+    if (!draft.end) {
+      errors.end = 'Please select your destination.';
+    } else if (!isValidCoordinates(draft.end.latitude, draft.end.longitude)) {
+      errors.end = 'Destination coordinates are invalid.';
+    }
+  } else {
+    // No direction selected - validate start and end as regular locations
+    if (!draft.start) {
+      errors.start = 'Please select your starting location.';
+    } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
+      errors.start = 'Start location coordinates are invalid.';
     }
 
     if (!draft.end) {
@@ -225,7 +287,7 @@ export function hasRideDraftErrors(errors: RideDraftErrors): boolean {
  * Builds a normalized CreateRideInput from a draft.
  * Throws when the draft is invalid — callers should validate first.
  */
-export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
+export async function buildCreateRideInput(draft: RideDraft): Promise<CreateRideInput> {
   if (!draft.direction) {
     throw new Error('Please select a direction (TO MIET or FROM MIET).');
   }
@@ -251,6 +313,8 @@ export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
     throw new Error('Enter a valid price per km or mark the ride as free.');
   }
 
+  // Note: hub validation is handled by assertValidRideInput
+
   return {
     startLabel: draft.start.label,
     startLat: draft.start.latitude,
@@ -270,7 +334,10 @@ export function buildCreateRideInput(draft: RideDraft): CreateRideInput {
  * App-layer guard run before any ride write. Mirrors the database rules so the
  * UI never depends on a round-trip to discover an invalid ride.
  */
-export function assertValidRideInput(input: CreateRideInput): void {
+export async function assertValidRideInput(
+  input: CreateRideInput,
+  organizationId?: string,
+): Promise<void> {
   if (!input.direction) {
     throw new Error('Direction (TO MIET or FROM MIET) is required.');
   }
@@ -286,24 +353,21 @@ export function assertValidRideInput(input: CreateRideInput): void {
     throw new Error('Locations must have valid coordinates.');
   }
 
-  // Validate MIET-centered model constraints
+  // Get hub coordinates for organization
+  const { latitude: hubLat, longitude: hubLng } = await getHubCoords(organizationId ?? null);
+
+  // Validate organization-centered model constraints
   if (input.direction === 'to_miet') {
-    // For TO MIET, destination must be MIET College
-    const isMietDestination = 
-      Math.abs(input.endLat - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
-      Math.abs(input.endLng - MIET_COLLEGE_LOCATION.longitude) < 0.01;
-    
-    if (!isMietDestination) {
-      throw new Error('For TO MIET rides, the destination must be MIET College.');
+    // For TO MIET, destination must be organization transport hub
+    const hubError = validateHubLocation(input.endLat, input.endLng, hubLat, hubLng, false);
+    if (hubError) {
+      throw new Error(hubError);
     }
   } else if (input.direction === 'from_miet') {
-    // For FROM MIET, start must be MIET College
-    const isMietStart = 
-      Math.abs(input.startLat - MIET_COLLEGE_LOCATION.latitude) < 0.01 &&
-      Math.abs(input.startLng - MIET_COLLEGE_LOCATION.longitude) < 0.01;
-    
-    if (!isMietStart) {
-      throw new Error('For FROM MIET rides, the starting point must be MIET College.');
+    // For FROM MIET, start must be organization transport hub
+    const hubError = validateHubLocation(input.startLat, input.startLng, hubLat, hubLng, true);
+    if (hubError) {
+      throw new Error(hubError);
     }
   }
 

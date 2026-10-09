@@ -72,7 +72,11 @@ export function RideCard({
 
   return (
     <FadeIn from="bottom" duration={300}>
-      <Card title={formatRideRoute(ride.start_label, ride.end_label)} subtitle={subtitle} variant="elevated">
+      <Card
+        title={formatRideRoute(ride.start_label, ride.end_label)}
+        subtitle={subtitle}
+        variant="elevated"
+      >
         <View style={styles.headerRow}>
           {directionLabel && (
             <View style={styles.directionBadge}>
@@ -81,7 +85,7 @@ export function RideCard({
           )}
           <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
         </View>
-        
+
         <View style={styles.pricingSection}>
           <RidePricingLine
             seatsAvailable={ride.seats_available}
@@ -135,7 +139,7 @@ export function RideCard({
             <RideStatusBadge status={ride.status} />
           </View>
         ) : null}
-        
+
         <View style={styles.actionsRow}>
           {actionLabel && onAction ? (
             <Button
@@ -306,6 +310,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   secondaryAction: {
-    flex: actionLabel ? 0 : 1,
+    flex: 1,
   },
 });

@@ -34,10 +34,19 @@ function invalidateRideQueries(queryClient: ReturnType<typeof useQueryClient>, u
   }
 }
 
-export function useSearchRides(filters: RideSearchFilters | null, enabled = true, direction?: 'to_miet' | 'from_miet') {
+export function useSearchRides(
+  filters: RideSearchFilters | null,
+  enabled = true,
+  direction?: 'to_miet' | 'from_miet',
+) {
+  const { session, profile } = useAuth();
+  const userId = session?.user.id;
+  const organizationId = userId ? profile?.organization_id : null;
+
   return useQuery({
     queryKey: filters ? QUERY_KEYS.rides.search(filters) : (['rides', 'search', 'empty'] as const),
-    queryFn: async () => (filters ? searchAvailableRides(filters, direction) : []),
+    queryFn: async () =>
+      filters ? searchAvailableRides(filters, direction, organizationId ?? undefined) : [],
     enabled: enabled && filters != null,
     staleTime: 15_000,
   });
@@ -105,22 +114,23 @@ export function useNotifications() {
 }
 
 export function useCreateRide() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: CreateRideInput) => createRide(session!.user.id, input),
+    mutationFn: (input: CreateRideInput) =>
+      createRide(session!.user.id, input, profile?.organization_id ?? undefined),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
   });
 }
 
 export function useUpdateRide() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ rideId, input }: { rideId: string; input: UpdateRideInput }) =>
-      updateRide(session!.user.id, rideId, input),
+      updateRide(session!.user.id, rideId, input, profile?.organization_id ?? undefined),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
   });
 }
