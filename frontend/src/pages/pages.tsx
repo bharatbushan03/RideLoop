@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import { useOrganizations, Organization } from '../services/organization';
-import { createProfile, useProfiles, Profile } from '../services/profiles';
-import { useRides, Ride } from '../services/rides';
-import { useBookings, Booking } from '../services/bookings';
-import { useReports, Report } from '../services/reports';
-import { useAnalytics, SeriesData, OrgBar } from '../services/analytics';
-import { useAdmins, Admin } from '../services/admins';
+import { useOrganizations, type Organization } from '../services/organization';
+import { createProfile, useProfiles, type Profile } from '../services/profiles';
+import { useRides, type Ride } from '../services/rides';
+import { useBookings, type Booking } from '../services/bookings';
+import { useReports, type Report } from '../services/reports';
+import { useAnalytics, type SeriesData, type OrgBar } from '../services/analytics';
+import { useAdmins, type Admin } from '../services/admins';
 import { Modal } from '../components/ui';
 
 const PageContainer = styled.div`
