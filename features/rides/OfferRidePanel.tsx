@@ -7,12 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
-import {
-  DIRECTION_DESCRIPTIONS,
-  DIRECTION_LABELS,
-  MIET_COLLEGE_LOCATION,
-  MIET_COLLEGE_NAME,
-} from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -36,7 +30,7 @@ type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
 export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const route = useRoute<OfferRideRouteProp>();
-  const { session } = useAuth();
+  const { session, organization: org } = useAuth();
   const userId = session?.user.id;
 
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
@@ -50,22 +44,26 @@ export function OfferRidePanel() {
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
 
-  // MIET College location as a SelectedLocation
-  const mietLocation: SelectedLocation = locationFromRide(
-    'miet-college',
-    MIET_COLLEGE_NAME,
-    MIET_COLLEGE_LOCATION.latitude,
-    MIET_COLLEGE_LOCATION.longitude,
-  );
+  const organizationHub: SelectedLocation | null =
+    org?.transport_hub_lat != null && org.transport_hub_lng != null
+      ? locationFromRide(
+          org.id,
+          org.transport_hub ?? org.name,
+          org.transport_hub_lat,
+          org.transport_hub_lng,
+        )
+      : null;
+  const organizationName = org?.name ?? '';
+  const hubLabel = organizationHub?.label ?? 'organization hub';
 
   // Update fixed endpoint when direction changes
   useEffect(() => {
     if (direction === 'to_miet') {
-      setDestination(mietLocation);
+      setDestination(organizationHub);
     } else if (direction === 'from_miet') {
-      setStart(mietLocation);
+      setStart(organizationHub);
     }
-  }, [direction]);
+  }, [direction, organizationHub]);
 
   const resetForm = useCallback(() => {
     setDirection(null);
@@ -169,8 +167,10 @@ export function OfferRidePanel() {
         Offer Ride
       </Text>
       <Text style={styles.subtitle}>
-        MIET College is the fixed transportation hub for RideLoop. Select your direction to publish
-        a ride.
+      {organizationHub
+        ? `${hubLabel} is the fixed transportation hub for your organization.`
+        : 'Your organization has no transportation hub configured yet.'}{' '}
+      Select your direction to publish a ride.
       </Text>
 
       <RidePilotGate
@@ -178,12 +178,16 @@ export function OfferRidePanel() {
       >
         {!session ? (
           <Text style={styles.error}>Sign in to offer a ride.</Text>
+        ) : !org || !organizationHub ? (
+          <Text style={styles.error}>
+            Ask your organization administrator to configure a transportation hub.
+          </Text>
         ) : (
           <>
             <Card title="Which direction are you traveling?">
               <View style={styles.directionRow}>
                 <Button
-                  label={DIRECTION_LABELS.to_miet}
+                  label={`TO ${organizationName}`}
                   variant={direction === 'to_miet' ? 'primary' : 'secondary'}
                   fullWidth
                   onPress={() => {
@@ -194,7 +198,7 @@ export function OfferRidePanel() {
                   style={styles.directionButton}
                 />
                 <Button
-                  label={DIRECTION_LABELS.from_miet}
+                  label={`FROM ${organizationName}`}
                   variant={direction === 'from_miet' ? 'primary' : 'secondary'}
                   fullWidth
                   onPress={() => {
@@ -205,9 +209,13 @@ export function OfferRidePanel() {
                   style={styles.directionButton}
                 />
               </View>
-              {direction && (
-                <Text style={styles.directionNote}>{DIRECTION_DESCRIPTIONS[direction]}</Text>
-              )}
+              {direction ? (
+                <Text style={styles.directionNote}>
+                  {direction === 'to_miet'
+                    ? `Going TO ${organizationName}`
+                    : `Going FROM ${organizationName}`}
+                </Text>
+              ) : null}
             </Card>
 
             {direction && (
@@ -257,9 +265,9 @@ export function OfferRidePanel() {
                     <View style={styles.fieldGap}>
                       <Input
                         label="Destination"
-                        value={MIET_COLLEGE_NAME}
+                        value={hubLabel}
                         editable={false}
-                        helperText="MIET College is the fixed destination for rides TO MIET."
+                        helperText={`Fixed destination for rides TO ${organizationName}.`}
                       />
                     </View>
                   </>
@@ -267,9 +275,9 @@ export function OfferRidePanel() {
                   <>
                     <Input
                       label="Starting Point"
-                      value={MIET_COLLEGE_NAME}
+                      value={hubLabel}
                       editable={false}
-                      helperText="MIET College is the fixed starting point for rides FROM MIET."
+                      helperText={`Fixed starting point for rides FROM ${organizationName}.`}
                     />
                     <View style={styles.fieldGap}>
                       <LocationAutocomplete

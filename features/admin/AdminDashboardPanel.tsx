@@ -10,6 +10,7 @@ import { AdminAuditLogSection } from '@/features/admin/sections/AdminAuditLogSec
 import { AdminAnalyticsSection } from '@/features/admin/sections/AdminAnalyticsSection';
 import { AdminInvitationsSection } from '@/features/admin/sections/AdminInvitationsSection';
 import { AdminMetricsSection } from '@/features/admin/sections/AdminMetricsSection';
+import { AdminOrganizationsSection } from '@/features/admin/sections/AdminOrganizationsSection';
 import { AdminRatingReviewsSection } from '@/features/admin/sections/AdminRatingReviewsSection';
 import { AdminPilotSection } from '@/features/admin/sections/AdminPilotSection';
 import { AdminReportsSection } from '@/features/admin/sections/AdminReportsSection';
@@ -47,6 +48,14 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       </View>
 
       <View style={styles.nav}>
+        {isAdmin ? (
+          <Button
+            label="Organizations"
+            variant={section === 'organizations' ? 'primary' : 'ghost'}
+            size="sm"
+            onPress={() => setSection('organizations')}
+          />
+        ) : null}
         {sections.map((s) => (
           <Button
             key={s.key}
@@ -64,6 +73,7 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       </Text>
 
       {section === 'users' ? <AdminUsersSection isAdmin={isAdmin} /> : null}
+      {section === 'organizations' && isAdmin ? <AdminOrganizationsSection /> : null}
       {section === 'invitations' && isAdmin ? <AdminInvitationsSection /> : null}
       {section === 'metrics' && isAdmin ? <AdminMetricsSection /> : null}
       {section === 'analytics' && isAdmin ? <AdminAnalyticsSection /> : null}

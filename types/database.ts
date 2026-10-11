@@ -1122,6 +1122,7 @@ export type Database = {
           p_departure_to?: string | null;
           p_verified_driver_only?: boolean;
           p_sort?: string;
+          p_direction?: RideDirection | null;
           p_organization_filter?: boolean;
         };
         Returns: {
@@ -1138,11 +1139,22 @@ export type Database = {
           price_per_km: number | null;
           is_free: boolean;
           status: RideStatus;
+          direction: RideDirection;
           created_at: string;
           updated_at: string;
           match_start_km: number | null;
           match_end_km: number | null;
-          match_score: number;
+          match_score: number | null;
+          cost_per_km: number | null;
+          estimated_revenue: number | null;
+          vehicle_make: string | null;
+          vehicle_model: string | null;
+          vehicle_plate: string | null;
+          avg_distance_km: number | null;
+          efficiency_score: number | null;
+          distance_routing_method: string | null;
+          duration_seconds: number | null;
+          rating_multiplier: number | null;
         }[];
       };
       request_ride: {

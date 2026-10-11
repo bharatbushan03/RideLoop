@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import { useOrganizations, type Organization } from '../services/organization';
+import {
+  createOrganization,
+  updateOrganization,
+  useOrganizations,
+  type Organization,
+} from '../services/organization';
 import { createProfile, useProfiles, type Profile } from '../services/profiles';
 import { useRides, type Ride } from '../services/rides';
 import { useBookings, type Booking } from '../services/bookings';
@@ -275,8 +280,10 @@ const ReportsManagement: React.FC<PageFieldComponentProps> = ({
 
 const AnalyticsPage: React.FC = () => {
   const [currentRange, setCurrentRange] = useState<'7' | '30'>('7');
-  const { org } = useParams();
-  const { series, orgBars, loading } = useAnalytics(org);
+  const { org, orgId } = useParams();
+  const [searchParams] = useSearchParams();
+  const scopedOrg = orgId || org || searchParams.get('org') || undefined;
+  const { series, orgBars, loading } = useAnalytics(scopedOrg);
 
   if (loading) return <div>Loading analytics...</div>;
 
@@ -639,11 +646,118 @@ const AdminSettings: React.FC = () => {
   );
 };
 
+const OrganizationCreatePage: React.FC = () => {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', location: '', latitude: '', longitude: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const setField = (field: keyof typeof form, value: string) =>
+    setForm((current) => ({ ...current, [field]: value }));
+
+  const submit = async () => {
+    const latitude = Number(form.latitude);
+    const longitude = Number(form.longitude);
+    if (
+      !form.name.trim() ||
+      !form.location.trim() ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      setError('Name, location, latitude, and longitude are required.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const organization = await createOrganization({ ...form, latitude, longitude });
+      navigate(`/admin/organizations/${encodeURIComponent(organization.id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create organization.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <PageContainer>
+      <Header>
+        <div>
+          <h1>Create organization</h1>
+          <h2>Configure the fixed ride hub for this organization</h2>
+        </div>
+        <Button onClick={() => navigate('/admin/organizations')}>Back to organizations</Button>
+      </Header>
+      <StatCard style={{ maxWidth: 640, gap: 14 }}>
+        <input
+          aria-label="Organization name"
+          placeholder="Organization name"
+          value={form.name}
+          onChange={(event) => setField('name', event.target.value)}
+        />
+        <input
+          aria-label="Organization hub or location"
+          placeholder="Organization hub / location"
+          value={form.location}
+          onChange={(event) => setField('location', event.target.value)}
+        />
+        <Button
+          type="button"
+          onClick={() => {
+            if (!navigator.geolocation) {
+              setError('This browser does not support location selection.');
+              return;
+            }
+            navigator.geolocation.getCurrentPosition(
+              ({ coords }) => {
+                setField('latitude', String(coords.latitude));
+                setField('longitude', String(coords.longitude));
+              },
+              () => setError('Could not read your location. Enter coordinates manually.'),
+            );
+          }}
+        >
+          Use my current map location
+        </Button>
+        <input
+          aria-label="Latitude"
+          placeholder="Latitude (e.g. 32.7273)"
+          type="number"
+          step="any"
+          value={form.latitude}
+          onChange={(event) => setField('latitude', event.target.value)}
+        />
+        <input
+          aria-label="Longitude"
+          placeholder="Longitude (e.g. 74.8570)"
+          type="number"
+          step="any"
+          value={form.longitude}
+          onChange={(event) => setField('longitude', event.target.value)}
+        />
+        {error && <p role="alert">{error}</p>}
+        <Button disabled={saving} onClick={() => void submit()}>
+          {saving ? 'Creating…' : 'Create organization'}
+        </Button>
+      </StatCard>
+    </PageContainer>
+  );
+};
+
 const OrganizationManager: React.FC = () => {
   const { org, id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { organizations, loading, error } = useOrganizations();
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(searchParams.get('create') === '1');
+  const [newOrganization, setNewOrganization] = useState({
+    name: '',
+    location: '',
+    latitude: '',
+    longitude: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   if (loading) return <div>Loading organizations...</div>;
   if (error) {
@@ -672,7 +786,7 @@ const OrganizationManager: React.FC = () => {
           <h1>{selectedOrganization ? selectedOrganization.name : 'Organizations'}</h1>
           {org ? <h2>{org}</h2> : <h2>Master Platform</h2>}
         </div>
-        {!id && !org && <Button onClick={() => setShowAddModal(true)}>+ New Organization</Button>}
+        <Button onClick={() => setShowAddModal(true)}>+ New Organization</Button>
       </Header>
 
       {selectedOrganization ? (
@@ -687,9 +801,42 @@ const OrganizationManager: React.FC = () => {
             <ItemRow><ItemName>Location</ItemName><ItemValue>{selectedOrganization.location}</ItemValue></ItemRow>
             <ItemRow><ItemName>Users</ItemName><ItemValue>{selectedOrganization.users}</ItemValue></ItemRow>
             <ItemRow><ItemName>Admins</ItemName><ItemValue>{selectedOrganization.admins}</ItemValue></ItemRow>
-            <Button onClick={() => navigate(`/admin/users?org=${encodeURIComponent(selectedOrganization.id)}`)}>
-              View organization users
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                ['Users', 'users'],
+                ['Rides', 'rides'],
+                ['Bookings', 'bookings'],
+                ['Reports', 'reports'],
+                ['Analytics', 'analytics'],
+              ].map(([label, path]) => (
+                <Button
+                  key={path}
+                  onClick={() =>
+                    navigate(`/admin/${path}?org=${encodeURIComponent(selectedOrganization.id)}`)
+                  }
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <Button
+              onClick={async () => {
+                const nextStatus = selectedOrganization.status === 'Active' ? 'Suspended' : 'Active';
+                setSaving(true);
+                try {
+                  await updateOrganization(selectedOrganization.id, nextStatus);
+                  window.location.reload();
+                } catch (err) {
+                  setSaveError(err instanceof Error ? err.message : 'Could not update organization.');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              disabled={saving}
+            >
+              {saving ? 'Saving…' : selectedOrganization.status === 'Active' ? 'Suspend organization' : 'Activate organization'}
             </Button>
+            {saveError && <p role="alert">{saveError}</p>}
           </StatCard>
         </Grid>
       ) : <Grid>
@@ -745,6 +892,91 @@ const OrganizationManager: React.FC = () => {
           </StatCard>
         ))}
       </Grid>}
+      {showAddModal && (
+        <Modal title="Create organization" onClose={() => setShowAddModal(false)}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <input
+              placeholder="Organization name"
+              value={newOrganization.name}
+              onChange={(event) => setNewOrganization({ ...newOrganization, name: event.target.value })}
+            />
+            <input
+              placeholder="Organization hub / location"
+              value={newOrganization.location}
+              onChange={(event) => setNewOrganization({ ...newOrganization, location: event.target.value })}
+            />
+            <Button
+              type="button"
+              onClick={() => {
+                if (!navigator.geolocation) {
+                  setSaveError('This browser does not support location selection.');
+                  return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                  ({ coords }) =>
+                    setNewOrganization({
+                      ...newOrganization,
+                      latitude: String(coords.latitude),
+                      longitude: String(coords.longitude),
+                    }),
+                  () => setSaveError('Could not read your location. Enter coordinates manually.'),
+                );
+              }}
+            >
+              Use my current map location
+            </Button>
+            <input
+              placeholder="Latitude (e.g. 32.7273)"
+              type="number"
+              step="any"
+              value={newOrganization.latitude}
+              onChange={(event) =>
+                setNewOrganization({ ...newOrganization, latitude: event.target.value })
+              }
+            />
+            <input
+              placeholder="Longitude (e.g. 74.8570)"
+              type="number"
+              step="any"
+              value={newOrganization.longitude}
+              onChange={(event) =>
+                setNewOrganization({ ...newOrganization, longitude: event.target.value })
+              }
+            />
+            {saveError && <p role="alert">{saveError}</p>}
+            <Button
+              disabled={saving}
+              onClick={async () => {
+                const latitude = Number(newOrganization.latitude);
+                const longitude = Number(newOrganization.longitude);
+                if (
+                  !newOrganization.name.trim() ||
+                  !newOrganization.location.trim() ||
+                  !Number.isFinite(latitude) ||
+                  !Number.isFinite(longitude)
+                ) {
+                  setSaveError('Name, location, latitude, and longitude are required.');
+                  return;
+                }
+                setSaving(true);
+                setSaveError('');
+                try {
+                  await createOrganization({ ...newOrganization, latitude, longitude });
+                  setShowAddModal(false);
+                  setNewOrganization({ name: '', location: '', latitude: '', longitude: '' });
+                  window.location.reload();
+                } catch (err) {
+                  setSaveError(err instanceof Error ? err.message : 'Could not create organization.');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {saving ? 'Creating…' : 'Create organization'}
+            </Button>
+          </div>
+        </Modal>
+      )}
     </PageContainer>
   );
 };
@@ -849,8 +1081,10 @@ const UserManager: React.FC = () => {
 };
 
 const RideManager: React.FC = () => {
-  const { org } = useParams();
-  const { rides, loading } = useRides(org);
+  const { org, orgId } = useParams();
+  const [searchParams] = useSearchParams();
+  const scopedOrg = orgId || org || searchParams.get('org') || undefined;
+  const { rides, loading } = useRides(scopedOrg);
 
   if (loading) return <div>Loading rides...</div>;
 
@@ -893,8 +1127,10 @@ const RideManager: React.FC = () => {
 };
 
 const BookingManager: React.FC = () => {
-  const { org } = useParams();
-  const { bookings, loading } = useBookings(org);
+  const { org, orgId } = useParams();
+  const [searchParams] = useSearchParams();
+  const scopedOrg = orgId || org || searchParams.get('org') || undefined;
+  const { bookings, loading } = useBookings(scopedOrg);
 
   if (loading) return <div>Loading bookings...</div>;
 
@@ -938,8 +1174,10 @@ const BookingManager: React.FC = () => {
 };
 
 const ReportManager: React.FC = () => {
-  const { org } = useParams();
-  const { reports, loading } = useReports(org);
+  const { org, orgId } = useParams();
+  const [searchParams] = useSearchParams();
+  const scopedOrg = orgId || org || searchParams.get('org') || undefined;
+  const { reports, loading } = useReports(scopedOrg);
 
   if (loading) return <div>Loading reports...</div>;
 
@@ -1109,6 +1347,7 @@ export {
   AdminSettings,
   AnalyticsPage,
   BookingManager,
+  OrganizationCreatePage,
   OrganizationManager,
   ReportManager,
   RideManager,

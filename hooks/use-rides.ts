@@ -44,7 +44,9 @@ export function useSearchRides(
   const organizationId = userId ? profile?.organization_id : null;
 
   return useQuery({
-    queryKey: filters ? QUERY_KEYS.rides.search(filters) : (['rides', 'search', 'empty'] as const),
+    queryKey: filters
+      ? QUERY_KEYS.rides.search(filters, direction, organizationId ?? undefined)
+      : (['rides', 'search', 'empty'] as const),
     queryFn: async () =>
       filters ? searchAvailableRides(filters, direction, organizationId ?? undefined) : [],
     enabled: enabled && filters != null,

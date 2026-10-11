@@ -13,6 +13,7 @@ import type {
 export type AdminRole = AppRole;
 
 export type AdminSection =
+  | 'organizations'
   | 'users'
   | 'verifications'
   | 'rides'

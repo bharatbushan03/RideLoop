@@ -23,7 +23,24 @@ export async function fetchMyRole(): Promise<AdminRole> {
   if (error) {
     throw error;
   }
+
   return (data ?? 'user') as AdminRole;
+}
+
+export async function createOrganization(input: {
+  name: string;
+  hub: string;
+  latitude: number;
+  longitude: number;
+}) {
+  const { data, error } = await rpc('admin_create_organization', {
+    p_name: input.name.trim(),
+    p_transport_hub: input.hub.trim(),
+    p_transport_hub_lat: input.latitude,
+    p_transport_hub_lng: input.longitude,
+  });
+  if (error) throw error;
+  return data;
 }
 
 export async function fetchAdminUsers(): Promise<AdminUser[]> {

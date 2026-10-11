@@ -6,7 +6,7 @@ create extension if not exists "pgcrypto";
 --
 -- Organizations table (platform-level control database)
 --
-create table public.organizations (
+create table if not exists public.organizations (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   status text not null default 'active',
@@ -52,6 +52,7 @@ $$;
 comment on function public.set_organizations_updated_at() is
   'Sets updated_at to UTC now() on organization row updates.';
 
+drop trigger if exists organizations_set_updated_at on public.organizations;
 create trigger organizations_set_updated_at
   before update on public.organizations
   for each row
@@ -61,7 +62,7 @@ create trigger organizations_set_updated_at
 -- Add organization_id to profiles table
 --
 alter table public.profiles
-  add column organization_id uuid references public.organizations (id);
+  add column if not exists organization_id uuid references public.organizations (id);
 
 comment on column public.profiles.organization_id is
   'Organization affiliation of the user. Scoped RLS policies apply.';
@@ -70,7 +71,7 @@ comment on column public.profiles.organization_id is
 -- Add organization_id to rides table
 --
 alter table public.rides
-  add column organization_id uuid references public.organizations (id);
+  add column if not exists organization_id uuid references public.organizations (id);
 
 comment on column public.rides.organization_id is
   'Organization that owns this ride. Scoped RLS policies apply.';
@@ -97,6 +98,7 @@ comment on function public.set_updated_at() is
 alter table public.organizations enable row level security;
 
 -- Allow authenticated users to view active organizations
+drop policy if exists organizations_select_active on public.organizations;
 create policy organizations_select_active
   on public.organizations
   for select
@@ -104,6 +106,7 @@ create policy organizations_select_active
   using (status = 'active');
 
 -- Admins can manage all organizations (enforced at API level)
+drop policy if exists organizations_all on public.organizations;
 create policy organizations_all
   on public.organizations
   for all
@@ -117,6 +120,7 @@ grant all on public.organizations to service_role;
 
 -- Update RLS on profiles to include organization scoping
 -- Users can read their own profile and profiles in their organization
+drop policy if exists profiles_select_own_or_org on public.profiles;
 create policy profiles_select_own_or_org
   on public.profiles
   for select
@@ -126,6 +130,7 @@ create policy profiles_select_own_or_org
   ));
 
 -- More precise: users can read profiles in their own organization
+drop policy if exists profiles_select_own_org on public.profiles;
 create policy profiles_select_own_org
   on public.profiles
   for select
@@ -140,6 +145,7 @@ create policy profiles_select_own_org
   );
 
 -- Users can update their own profile
+drop policy if exists profiles_update_own on public.profiles;
 create policy profiles_update_own
   on public.profiles
   for update
@@ -153,6 +159,7 @@ create policy profiles_update_own
 alter table public.rides enable row level security;
 
 -- Users can read rides in their organization or their own rides
+drop policy if exists rides_select_org on public.rides;
 create policy rides_select_org
   on public.rides
   for select
@@ -170,6 +177,7 @@ create policy rides_select_org
   );
 
 -- Drivers can create rides in their organization
+drop policy if exists rides_insert_org on public.rides;
 create policy rides_insert_org
   on public.rides
   for insert
@@ -181,6 +189,7 @@ create policy rides_insert_org
   );
 
 -- Drivers can update their own rides
+drop policy if exists rides_update_own on public.rides;
 create policy rides_update_own
   on public.rides
   for update
@@ -189,6 +198,7 @@ create policy rides_update_own
   with check (driver_id = auth.uid());
 
 -- Drivers can delete their own rides (cancel)
+drop policy if exists rides_delete_own on public.rides;
 create policy rides_delete_own
   on public.rides
   for delete
@@ -201,6 +211,7 @@ create policy rides_delete_own
 alter table public.ride_requests enable row level security;
 
 -- Riders can create their own requests
+drop policy if exists ride_requests_insert_org on public.ride_requests;
 create policy ride_requests_insert_org
   on public.ride_requests
   for insert
@@ -214,6 +225,7 @@ create policy ride_requests_insert_org
   );
 
 -- Riders can select their own requests or requests on their rides
+drop policy if exists ride_requests_select_org on public.ride_requests;
 create policy ride_requests_select_org
   on public.ride_requests
   for select
@@ -231,6 +243,7 @@ create policy ride_requests_select_org
   );
 
 -- Drivers can accept/reject requests on their rides
+drop policy if exists ride_requests_update_driver_org on public.ride_requests;
 create policy ride_requests_update_driver_org
   on public.ride_requests
   for update
@@ -246,6 +259,7 @@ create policy ride_requests_update_driver_org
 alter table public.ratings enable row level security;
 
 -- Users can select ratings participants within their organization
+drop policy if exists ratings_select_org on public.ratings;
 create policy ratings_select_org
   on public.ratings
   for select
@@ -264,6 +278,7 @@ create policy ratings_select_org
   );
 
 -- Users can insert their own ratings
+drop policy if exists ratings_insert_own on public.ratings;
 create policy ratings_insert_own
   on public.ratings
   for insert
@@ -276,7 +291,7 @@ create policy ratings_insert_own
 --
 -- Update the validate_ride_request function to check organization
 --
-drop function if public.validate_ride_request() cascade;
+drop function if exists public.validate_ride_request() cascade;
 create or replace function public.validate_ride_request()
 returns trigger
 language plpgsql
@@ -337,7 +352,7 @@ create trigger ride_requests_validate
 --
 -- Update the validate_rating function to check organization
 --
-drop function if public.validate_rating() cascade;
+drop function if exists public.validate_rating() cascade;
 create or replace function public.validate_rating()
 returns trigger
 language plpgsql
@@ -445,13 +460,13 @@ create index idx_organizations_status on public.organizations (status);
 -- Audit log organization tracking
 create or replace function public.log_organization_event(
   p_actor_id uuid,
-  p_action string,
-  p_target_type string,
+  p_action text,
+  p_target_type text,
   p_target_id uuid,
   p_changes jsonb,
   p_reason text
 )
-returns string
+returns text
 language plpgsql
 as $$
 declare
@@ -467,5 +482,5 @@ begin
 end;
 $$;
 
-comment on function public.log_organization_event() is
+comment on function public.log_organization_event(uuid, text, text, uuid, jsonb, text) is
   'Logs organization-scoped events for audit trail.';

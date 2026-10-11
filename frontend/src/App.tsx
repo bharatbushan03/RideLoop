@@ -14,6 +14,7 @@ export default function App() {
         <Route path="/admin" element={<Layout role="super" />}>
           <Route index element={<P.OrganizationManager />} />
           <Route path="organizations" element={<P.OrganizationManager />} />
+          <Route path="organizations/create" element={<P.OrganizationCreatePage />} />
           <Route path="organizations/:id" element={<P.OrganizationManager />} />
           <Route path="users" element={<P.UserManager />} />
           <Route path="rides" element={<P.RideManager />} />
@@ -23,10 +24,18 @@ export default function App() {
           <Route path="settings" element={<P.AdminSettings />} />
         </Route>
 
+        <Route path="/organizations/create" element={<Layout role="super" />}>
+          <Route index element={<P.OrganizationCreatePage />} />
+        </Route>
+
         {/* Organization Admin Routes */}
         <Route path="/org" element={<Layout role="org" />}>
           <Route index element={<Navigate to="users/ORG_MIET_001" replace />} />
           <Route path="users/:orgId" element={<P.UserManager />} />
+          <Route path="rides/:orgId" element={<P.RideManager />} />
+          <Route path="bookings/:orgId" element={<P.BookingManager />} />
+          <Route path="reports/:orgId" element={<P.ReportManager />} />
+          <Route path="analytics/:orgId" element={<P.AnalyticsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/admin" replace />} />

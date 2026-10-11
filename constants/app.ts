@@ -8,14 +8,18 @@ export const PILOT_COPY = {
   welcomeTitle: 'Carpools for routes you already drive',
   welcomeBody:
     'RideLoop matches drivers with spare seats to riders headed the same way — invite-only for this pilot.',
-  matchingComingSoon: 'Route matching is next. This build ships the app shell and foundations.',
+  matchingComingSoon: 'Route matching considers pickup, destination, timing, and direction.',
 } as const;
 
 export const QUERY_KEYS = {
   session: ['session'] as const,
   profile: (userId: string) => ['profile', userId] as const,
   rides: {
-    search: (filters: RideSearchFilters) => ['rides', 'search', filters] as const,
+    search: (
+      filters: RideSearchFilters,
+      direction?: 'to_miet' | 'from_miet',
+      organizationId?: string,
+    ) => ['rides', 'search', filters, direction ?? null, organizationId ?? null] as const,
     upcoming: (userId: string) => ['rides', 'upcoming', userId] as const,
     driving: (userId: string) => ['rides', 'driving', userId] as const,
     drivingItems: (userId: string) => ['rides', 'driving-items', userId] as const,

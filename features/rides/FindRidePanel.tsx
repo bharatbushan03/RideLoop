@@ -12,7 +12,6 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
-import { DIRECTION_LABELS, DIRECTION_DESCRIPTIONS, MIET_COLLEGE_LOCATION, MIET_COLLEGE_NAME } from '@/constants/miet';
 import { RIDE_SEARCH, sortOptionLabel } from '@/constants/ride-search';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
@@ -50,7 +49,7 @@ function Chip({ label, selected, onPress }: ChipProps) {
 
 export function FindRidePanel() {
   const navigation = useNavigation<RideFlowTabNavigationProp<'Find'>>();
-  const { session } = useAuth();
+  const { session, organization: org } = useAuth();
   const userId = session?.user.id;
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -66,22 +65,26 @@ export function FindRidePanel() {
   const [searchEnabled, setSearchEnabled] = useState(false);
   const [showMap, setShowMap] = useState(false);
 
-  // MIET College location as a SelectedLocation
-  const mietLocation: SelectedLocation = locationFromRide(
-    'miet-college',
-    MIET_COLLEGE_NAME,
-    MIET_COLLEGE_LOCATION.latitude,
-    MIET_COLLEGE_LOCATION.longitude,
-  );
+  const organizationHub: SelectedLocation | null =
+    org?.transport_hub_lat != null && org.transport_hub_lng != null
+      ? locationFromRide(
+          org.id,
+          org.transport_hub ?? org.name,
+          org.transport_hub_lat,
+          org.transport_hub_lng,
+        )
+      : null;
+  const organizationName = org?.name ?? '';
+  const hubLabel = organizationHub?.label ?? 'organization hub';
 
   // Update fixed endpoint when direction changes
   useEffect(() => {
     if (direction === 'to_miet') {
-      setEnd(mietLocation);
+      setEnd(organizationHub);
     } else if (direction === 'from_miet') {
-      setStart(mietLocation);
+      setStart(organizationHub);
     }
-  }, [direction]);
+  }, [direction, organizationHub]);
 
   const filters = useMemo(
     () =>
@@ -139,13 +142,17 @@ export function FindRidePanel() {
         <Text style={styles.title} accessibilityRole="header">
           Find a Carpool
         </Text>
-        <Text style={styles.subtitle}>Connect with drivers traveling to or from MIET College.</Text>
+        <Text style={styles.subtitle}>
+          {organizationHub
+            ? `Connect with drivers traveling to or from ${organizationHub.label}.`
+            : 'Your organization has no transportation hub configured yet.'}
+        </Text>
       </View>
 
       <Card title="Where are you traveling?" variant="elevated">
         <View style={styles.directionRow}>
           <Button
-            label={DIRECTION_LABELS.to_miet}
+            label={`TO ${organizationName}`}
             variant={direction === 'to_miet' ? 'primary' : 'secondary'}
             fullWidth
             onPress={() => {
@@ -156,7 +163,7 @@ export function FindRidePanel() {
             style={styles.directionButton}
           />
           <Button
-            label={DIRECTION_LABELS.from_miet}
+            label={`FROM ${organizationName}`}
             variant={direction === 'from_miet' ? 'primary' : 'secondary'}
             fullWidth
             onPress={() => {
@@ -167,10 +174,12 @@ export function FindRidePanel() {
             style={styles.directionButton}
           />
         </View>
-        {direction && (
+        {direction && organizationHub && (
           <View style={styles.directionNoteContainer}>
             <Text style={styles.directionNote}>
-              {DIRECTION_DESCRIPTIONS[direction]}
+              {direction === 'to_miet'
+                ? `Going TO ${organizationName}`
+                : `Going FROM ${organizationName}`}
             </Text>
           </View>
         )}
@@ -218,9 +227,9 @@ export function FindRidePanel() {
               <View style={styles.fieldGap}>
                 <Input
                   label="Destination"
-                  value={MIET_COLLEGE_NAME}
+                  value={hubLabel}
                   editable={false}
-                  helperText="MIET College is the fixed destination."
+                  helperText={`Fixed destination for ${organizationName}.`}
                 />
               </View>
             </>
@@ -228,9 +237,9 @@ export function FindRidePanel() {
             <>
               <Input
                 label="Starting Point"
-                value={MIET_COLLEGE_NAME}
+                value={hubLabel}
                 editable={false}
-                helperText="MIET College is the fixed starting point."
+                helperText={`Fixed starting point for ${organizationName}.`}
               />
               <View style={styles.fieldGap}>
                 <LocationAutocomplete

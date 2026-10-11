@@ -4,6 +4,8 @@ export interface Organization {
   id: string;
   name: string;
   location: string;
+  latitude: number | null;
+  longitude: number | null;
   status: string;
   users: number;
   activeRides: number;
@@ -11,6 +13,39 @@ export interface Organization {
   bookings: number;
   created: string;
   lastActivity: string;
+}
+
+export async function createOrganization(input: {
+  name: string;
+  location: string;
+  latitude: number;
+  longitude: number;
+}): Promise<Organization> {
+  const response = await fetch('/api/organizations/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: input.name.trim(),
+      transport_hub: input.location.trim(),
+      transport_hub_lat: input.latitude,
+      transport_hub_lng: input.longitude,
+      config: { location: input.location.trim() },
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Could not create organization.');
+  return data;
+}
+
+export async function updateOrganization(id: string, status: string): Promise<Organization> {
+  const response = await fetch(`/api/organizations/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: status.toLowerCase() }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Could not update organization.');
+  return data;
 }
 
 export const useOrganizations = () => {
@@ -36,7 +71,15 @@ export const useOrganizations = () => {
                 (organization.config as { location?: string } | undefined)?.location ||
                 '—',
             ),
-            status: String(organization.status || 'Active'),
+            latitude:
+              typeof organization.transport_hub_lat === 'number'
+                ? organization.transport_hub_lat
+                : null,
+            longitude:
+              typeof organization.transport_hub_lng === 'number'
+                ? organization.transport_hub_lng
+                : null,
+            status: String(organization.status || 'active').replace(/^./, (char) => char.toUpperCase()),
             users: Number(organization.users || 0),
             activeRides: Number(organization.activeRides || organization.active_rides || 0),
             admins: Number(organization.admins || 0),

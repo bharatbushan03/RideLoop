@@ -100,7 +100,7 @@ export async function searchAvailableRides(
       distance_routing_method: null,
       duration_seconds: null,
       rating_multiplier: null,
-      direction: (ride as any).direction || 'to_miet', // Default for backward compatibility
+      direction: ride.direction || 'to_miet',
       driver: drivers.get(ride.driver_id) ?? null,
       match: {
         startKm: match_start_km,

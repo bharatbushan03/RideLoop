@@ -28,6 +28,10 @@ const SUPER_NAV = [
 
 const ORG_NAV = [
   ['/org/users/ORG_MIET_001', 'Users', Users],
+  ['/org/rides/ORG_MIET_001', 'Rides', Car],
+  ['/org/bookings/ORG_MIET_001', 'Bookings', Ticket],
+  ['/org/reports/ORG_MIET_001', 'Reports', BarChart3],
+  ['/org/analytics/ORG_MIET_001', 'Analytics', BarChart3],
 ] as const;
 
 export default function Layout({ role }: { role: 'super' | 'org' }) {
@@ -93,6 +97,16 @@ export default function Layout({ role }: { role: 'super' | 'org' }) {
               {!collapsed && <span>{label}</span>}
             </NavLink>
           ))}
+          {isSuper && (
+            <Link
+              to="/organizations/create"
+              onClick={() => setDrawerOpen(false)}
+              className="mt-3 flex items-center gap-3 rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2 text-sm text-teal-300 transition-colors hover:bg-teal-500/20 hover:text-teal-200"
+            >
+              <Building2 size={18} />
+              {!collapsed && <span>+ Create organization</span>}
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 border-t border-white/10 p-3">
@@ -154,6 +168,16 @@ export default function Layout({ role }: { role: 'super' | 'org' }) {
                   <span>{label}</span>
                 </NavLink>
               ))}
+              {isSuper && (
+                <Link
+                  to="/organizations/create"
+                  onClick={() => setDrawerOpen(false)}
+                  className="mt-3 flex items-center gap-3 rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2 text-sm text-teal-300"
+                >
+                  <Building2 size={18} />
+                  <span>+ Create organization</span>
+                </Link>
+              )}
             </nav>
           </div>
         </div>

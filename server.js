@@ -48,12 +48,38 @@ app.get('/api/organizations/:id', async (req, res) => {
   }
 });
 
-app.post('/api/organizations', async (req, res) => {
+const createOrganization = async (req, res) => {
   try {
-    const { name, status = 'active', config } = req.body;
+    const { name, status = 'active', transport_hub, transport_hub_lat, transport_hub_lng } = req.body;
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      typeof transport_hub !== 'string' ||
+      !transport_hub.trim() ||
+      typeof transport_hub_lat !== 'number' ||
+      typeof transport_hub_lng !== 'number' ||
+      transport_hub_lat < -90 ||
+      transport_hub_lat > 90 ||
+      transport_hub_lng < -180 ||
+      transport_hub_lng > 180
+    ) {
+      return res.status(400).json({
+        error: 'Name, location, latitude, and longitude are required.',
+      };
+
+      app.post('/api/organizations', createOrganization);
+      app.post('/api/organizations/create', createOrganization);
+    }
     const { data, error } = await supabase
       .from('organizations')
-      .insert({ name, status, config })
+      .insert({
+        name: name.trim(),
+        status,
+        transport_hub: transport_hub.trim(),
+        transport_hub_lat,
+        transport_hub_lng,
+        config: { location: transport_hub.trim() },
+      })
       .select()
       .single();
     
