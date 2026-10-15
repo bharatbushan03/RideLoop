@@ -86,7 +86,7 @@ android {
     defaultConfig {
         applicationId 'com.rideloop.pilot'
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion 35
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersionName
         manifestPlaceholders = [

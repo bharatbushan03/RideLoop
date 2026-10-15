@@ -40,6 +40,13 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# generated native outputs
 /ios
-/android
+android/.gradle/
+android/.gradle_home/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/index.android.bundle
