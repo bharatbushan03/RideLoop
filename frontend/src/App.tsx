@@ -1,12 +1,19 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import { ToastProvider } from './components/ui';
+import { RequireAuth, useAdmin } from './auth';
 import * as P from './pages/pages';
 
+function OrgHome() {
+  const admin = useAdmin();
+  const target = admin?.organizationId ? `users/${admin.organizationId}` : 'users';
+  return <Navigate to={target} replace />;
+}
+
 export default function App() {
-  // Get current role from path
   return (
     <ToastProvider>
+      <RequireAuth>
       <Routes>
         <Route path="/" element={<Navigate to="/admin" replace />} />
 
@@ -30,16 +37,22 @@ export default function App() {
 
         {/* Organization Admin Routes */}
         <Route path="/org" element={<Layout role="org" />}>
-          <Route index element={<Navigate to="users/ORG_MIET_001" replace />} />
+          <Route index element={<OrgHome />} />
+          <Route path="users" element={<P.UserManager />} />
           <Route path="users/:orgId" element={<P.UserManager />} />
+          <Route path="rides" element={<P.RideManager />} />
           <Route path="rides/:orgId" element={<P.RideManager />} />
+          <Route path="bookings" element={<P.BookingManager />} />
           <Route path="bookings/:orgId" element={<P.BookingManager />} />
+          <Route path="reports" element={<P.ReportManager />} />
           <Route path="reports/:orgId" element={<P.ReportManager />} />
+          <Route path="analytics" element={<P.AnalyticsPage />} />
           <Route path="analytics/:orgId" element={<P.AnalyticsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
+      </RequireAuth>
     </ToastProvider>
   );
 }

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
+import { useAdmin } from '../auth';
+import { supabase } from '../lib/supabase';
 import {
   LayoutDashboard,
   Building2,
@@ -26,22 +28,23 @@ const SUPER_NAV = [
   ['/admin/settings', 'Settings', Settings],
 ] as const;
 
-const ORG_NAV = [
-  ['/org/users/ORG_MIET_001', 'Users', Users],
-  ['/org/rides/ORG_MIET_001', 'Rides', Car],
-  ['/org/bookings/ORG_MIET_001', 'Bookings', Ticket],
-  ['/org/reports/ORG_MIET_001', 'Reports', BarChart3],
-  ['/org/analytics/ORG_MIET_001', 'Analytics', BarChart3],
-] as const;
-
 export default function Layout({ role }: { role: 'super' | 'org' }) {
+  const admin = useAdmin();
+  const orgScope = admin?.organizationId;
+  const orgNav = [
+    [orgScope ? `/org/users/${orgScope}` : '/org/users', 'Users', Users],
+    [orgScope ? `/org/rides/${orgScope}` : '/org/rides', 'Rides', Car],
+    [orgScope ? `/org/bookings/${orgScope}` : '/org/bookings', 'Bookings', Ticket],
+    [orgScope ? `/org/reports/${orgScope}` : '/org/reports', 'Reports', BarChart3],
+    [orgScope ? `/org/analytics/${orgScope}` : '/org/analytics', 'Analytics', BarChart3],
+  ] as const;
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const items = role === 'super' ? SUPER_NAV : ORG_NAV;
+  const items = role === 'super' ? SUPER_NAV : orgNav;
   const isSuper = role === 'super';
   const crumbs = location.pathname.split('/').filter(Boolean);
 
@@ -290,13 +293,20 @@ export default function Layout({ role }: { role: 'super' | 'org' }) {
                       {!isSuper ? '✓' : ''}
                     </span>
                   </button>
+                  <button
+                    role="menuitem"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/5 transition-colors"
+                    onClick={() => supabase.auth.signOut()}
+                  >
+                    Sign out
+                  </button>
                 </div>
               )}
             </div>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 overflow-auto p-4 md:p-6">
           <Outlet />
         </main>
       </div>

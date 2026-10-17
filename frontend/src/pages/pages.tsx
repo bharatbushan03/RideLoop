@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import {
   createOrganization,
   updateOrganization,
@@ -15,6 +15,8 @@ import { useReports, type Report } from '../services/reports';
 import { useAnalytics, type SeriesData, type OrgBar } from '../services/analytics';
 import { useAdmins, type Admin } from '../services/admins';
 import { Modal } from '../components/ui';
+import { staffRows } from '../lib/staff';
+import { supabase } from '../lib/supabase';
 
 const PageContainer = styled.div`
   padding: 20px;
@@ -325,21 +327,37 @@ const AnalyticsPage: React.FC = () => {
       {series.length > 0 ? (
         <ChartContainer>
           <h2>Activity Dashboard</h2>
-          <LineChart width={1000} height={350} data={series}>
-            <XAxis dataKey="d" stroke="#94a3b8" />
-            <YAxis stroke="#94a3b8" />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#334155',
-                borderColor: '#475569',
-                borderRadius: '8px',
-              }}
-            />
-            <Legend />
-            <Line type="monotone" dataKey="users" stroke="#667eea" strokeWidth={2} name="Users" />
-            <Line type="monotone" dataKey="rides" stroke="#22c55e" strokeWidth={2} name="Rides" />
-            <Bar dataKey="bookings" fill="#764ba2" name="Bookings" />
-          </LineChart>
+          <div style={{ width: '100%', height: 350 }}>
+            <ResponsiveContainer>
+              <LineChart data={series}>
+                <XAxis dataKey="d" stroke="#94a3b8" />
+                <YAxis stroke="#94a3b8" allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#334155',
+                    borderColor: '#475569',
+                    borderRadius: '8px',
+                  }}
+                />
+                <Legend />
+                <Line type="monotone" dataKey="rides" stroke="#22c55e" strokeWidth={2} name="Rides" />
+                <Line
+                  type="monotone"
+                  dataKey="bookings"
+                  stroke="#764ba2"
+                  strokeWidth={2}
+                  name="Bookings"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="completed"
+                  stroke="#667eea"
+                  strokeWidth={2}
+                  name="Completed"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </ChartContainer>
       ) : (
         <div style={{ textAlign: 'center', padding: '40px' }}>No data available</div>
@@ -359,7 +377,8 @@ const Profile: React.FC<Profile & { onEdit?: () => void; onDelete?: () => void }
   onDelete,
 }) => (
   <TableRow>
-    <TableData style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+    <TableData>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
       <div
         style={{
           width: '36px',
@@ -379,6 +398,7 @@ const Profile: React.FC<Profile & { onEdit?: () => void; onDelete?: () => void }
       <div>
         <div style={{ color: '#fff' }}>{name}</div>
         <div style={{ fontSize: '12px', color: '#94a3b8' }}>{email}</div>
+      </div>
       </div>
     </TableData>
     <TableData>{role}</TableData>
@@ -455,7 +475,7 @@ const Booking: React.FC<Booking> = ({
     <TableData>{date}</TableData>
     <TableData>{seats} seat(s)</TableData>
     <TableData>
-      <StatusBadgeNormal active={status === 'Confirmed'}>{status}</StatusBadgeNormal>
+      <StatusBadgeNormal active={['accepted', 'confirmed', 'completed'].includes(status.toLowerCase())}>{status}</StatusBadgeNormal>
     </TableData>
     <TableData>{new Date(created).toLocaleString()}</TableData>
   </TableRow>
@@ -574,13 +594,39 @@ const AdminSettings: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/platform/${org ? 'org-' + org + '/settings' : 'settings'}`)
-      .then((res) => res.json())
-      .then((data) => setSettings(data))
-      .then(() => fetch('/api/platform/audit-logs'))
-      .then((res) => res.json())
-      .then((data) => setAuditLogs(data))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    Promise.all([
+      supabase.rpc('get_pilot_config_bools'),
+      staffRows<Record<string, unknown>>('admin_list_audit_logs'),
+    ])
+      .then(([flags, logs]) => {
+        if (cancelled) return;
+        const value = (key: string, fallback: boolean) => {
+          const row = (flags.data ?? []).find((item: { key: string }) => item.key === key);
+          return row ? Boolean(row.value) : fallback;
+        };
+        setSettings({
+          maintenanceMode: false,
+          maxRideAge: 10,
+          requireLicense: value('REQUIRE_DRIVER_VERIFICATION', true),
+          requireInsurance: value('REQUIRE_INSURANCE_VERIFICATION', false),
+        });
+        setAuditLogs(
+          logs.map((log) => ({
+            id: log.log_id,
+            created_at: log.created_at,
+            action: log.action,
+            status: 'Success',
+            actor: { full_name: log.actor_name },
+          })),
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [org]);
 
   if (loading) return <div>Loading settings...</div>;
@@ -1037,7 +1083,7 @@ const UserManager: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {profiles.slice(0, 10).map((profile) => (
+          {profiles.map((profile) => (
             <Profile
               key={profile.id}
               id={profile.id}
@@ -1084,7 +1130,7 @@ const RideManager: React.FC = () => {
   const { org, orgId } = useParams();
   const [searchParams] = useSearchParams();
   const scopedOrg = orgId || org || searchParams.get('org') || undefined;
-  const { rides, loading } = useRides(scopedOrg);
+  const { rides, loading, error } = useRides(scopedOrg);
 
   if (loading) return <div>Loading rides...</div>;
 
@@ -1094,6 +1140,7 @@ const RideManager: React.FC = () => {
         <h1>Rides Management</h1>
         <Button>+ Create Ride</Button>
       </Header>
+      {error && <p role="alert">{error}</p>}
       <Table>
         <thead>
           <tr>
@@ -1105,7 +1152,7 @@ const RideManager: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {rides.slice(0, 10).map((ride) => (
+          {rides.map((ride) => (
             <Ride
               key={ride.id}
               id={ride.id}
@@ -1130,7 +1177,7 @@ const BookingManager: React.FC = () => {
   const { org, orgId } = useParams();
   const [searchParams] = useSearchParams();
   const scopedOrg = orgId || org || searchParams.get('org') || undefined;
-  const { bookings, loading } = useBookings(scopedOrg);
+  const { bookings, loading, error } = useBookings(scopedOrg);
 
   if (loading) return <div>Loading bookings...</div>;
 
@@ -1140,6 +1187,7 @@ const BookingManager: React.FC = () => {
         <h1>Bookings Management</h1>
         <Button>+ New Booking</Button>
       </Header>
+      {error && <p role="alert">{error}</p>}
       <Table>
         <thead>
           <tr>
@@ -1153,7 +1201,7 @@ const BookingManager: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {bookings.slice(0, 10).map((booking) => (
+          {bookings.map((booking) => (
             <Booking
               key={booking.id}
               id={booking.id}
@@ -1177,7 +1225,7 @@ const ReportManager: React.FC = () => {
   const { org, orgId } = useParams();
   const [searchParams] = useSearchParams();
   const scopedOrg = orgId || org || searchParams.get('org') || undefined;
-  const { reports, loading } = useReports(scopedOrg);
+  const { reports, loading, error } = useReports(scopedOrg);
 
   if (loading) return <div>Loading reports...</div>;
 
@@ -1187,6 +1235,7 @@ const ReportManager: React.FC = () => {
         <h1>Reports & Safety</h1>
         <Button>+ File Report</Button>
       </Header>
+      {error && <p role="alert">{error}</p>}
       <Table>
         <thead>
           <tr>
@@ -1199,7 +1248,7 @@ const ReportManager: React.FC = () => {
           </tr>
         </thead>
         <tbody>
-          {reports.slice(0, 10).map((report) => (
+          {reports.map((report) => (
             <Report
               key={report.id}
               id={report.id}

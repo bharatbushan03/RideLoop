@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { staffRows, titleCase } from '../lib/staff';
+
 export interface Admin {
   id: string;
   name: string;
@@ -11,16 +13,40 @@ export interface Admin {
   created: string;
 }
 
-export const useAdmins = (org?: string) => {
+export const useAdmins = (_org?: string) => {
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/admins?org=${org || ''}`)
-      .then((res) => res.json())
-      .then((data) => setAdmins(data))
-      .finally(() => setLoading(false));
-  }, [org]);
+    let cancelled = false;
+    staffRows<Record<string, unknown>>('admin_list_users')
+      .then((rows) => {
+        if (cancelled) return;
+        setAdmins(
+          rows
+            .filter((row) => row.role === 'admin' || row.role === 'moderator')
+            .map((row) => ({
+              id: String(row.user_id || ''),
+              name: String(row.full_name || 'Unknown'),
+              email: '',
+              org: '—',
+              role: titleCase(row.role),
+              status: titleCase(row.account_status || 'active'),
+              lastLogin: '',
+              created: '',
+            })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setAdmins([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return { admins, loading };
 };

@@ -18,6 +18,8 @@ module.exports = [
       'supabase/functions/*',
       'scripts/*',
       'build/*',
+      'api/*',
+      'frontend/*',
     ],
   },
   ...compat.extends('@react-native/eslint-config'),

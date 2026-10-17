@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+import { staffRows, titleCase } from '../lib/staff';
+import { api } from '../lib/api';
+
 export interface Profile {
   id: string;
   name: string;
@@ -16,7 +19,7 @@ export async function createProfile(profile: {
   phone?: string;
   organization_id: string;
 }): Promise<Profile> {
-  const response = await fetch('/api/profiles', {
+  const response = await api('/api/profiles', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(profile),
@@ -34,43 +37,35 @@ export const useProfiles = (org?: string) => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    const query = org ? `?org=${encodeURIComponent(org)}` : '';
-    fetch(`/api/profiles${query}`, { signal: controller.signal })
-      .then(async (res) => {
-        const data = await res.json().catch(() => null);
-        if (!res.ok) {
-          throw new Error(data?.error || 'Could not load users.');
-        }
-        if (!Array.isArray(data)) {
-          throw new Error('The users response was invalid.');
-        }
-        return data;
+    staffRows<Record<string, unknown>>('admin_list_users')
+      .then((rows) => {
+        if (cancelled) return;
+        const mapped = rows.map((row) => ({
+          id: String(row.user_id || ''),
+          name: String(row.full_name || 'Unknown'),
+          org: '—',
+          email: '',
+          phone: '',
+          role: titleCase(row.role || row.role_hint || 'rider'),
+          status: titleCase(row.account_status || 'active'),
+        }));
+        setProfiles(org ? mapped.filter((row) => row.org === org) : mapped);
       })
-      .then((data) =>
-        setProfiles(
-          data.map((profile: Record<string, unknown>) => ({
-            id: String(profile.id || ''),
-            name: String(profile.name || profile.full_name || 'Unknown'),
-            org: String(profile.org || profile.organization_id || 'Unknown'),
-            email: String(profile.email || ''),
-            phone: String(profile.phone || ''),
-            role: String(profile.role || profile.role_hint || 'Rider'),
-            status: String(profile.status || profile.account_status || 'Active'),
-          })),
-        ),
-      )
       .catch((err: unknown) => {
-        if ((err as { name?: string }).name !== 'AbortError') {
+        if (!cancelled) {
           setProfiles([]);
           setError(err instanceof Error ? err.message : 'Could not load users.');
         }
       })
-      .finally(() => setLoading(false));
-
-    return () => controller.abort();
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [org]);
 
   return { profiles, loading, error };
