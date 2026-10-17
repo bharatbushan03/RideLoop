@@ -9,5 +9,12 @@ export const supabaseConfigured =
 export const supabase = createClient(
   supabaseConfigured ? url : 'http://127.0.0.1:54321',
   supabaseConfigured ? key : 'public-anon-key',
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } },
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'implicit',
+    },
+  },
 );

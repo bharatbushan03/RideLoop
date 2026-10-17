@@ -10,6 +10,6 @@ export const tabBarStyle = {
   right: 0,
   borderTopWidth: 1,
   borderTopColor: colors.surface.border,
-  paddingTop: 2,
-  paddingBottom: 45,
+  paddingTop: 12,
+  paddingBottom: 35,
 };

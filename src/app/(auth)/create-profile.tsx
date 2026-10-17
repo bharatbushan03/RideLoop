@@ -56,6 +56,25 @@ export default function CreateProfileScreen() {
   );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('organizations')
+      .select('id, name')
+      .eq('status', 'active')
+      .order('name')
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setOrganizations(data);
+        if (data.length === 1) setOrganizationId(data[0].id);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Synchronize defaults if session finishes loading after mount
   useEffect(() => {
@@ -117,6 +136,10 @@ export default function CreateProfileScreen() {
       setError('Please enter your full name.');
       return;
     }
+    if (organizations.length > 0 && !organizationId) {
+      setError('Choose your organization.');
+      return;
+    }
 
     setError(null);
     setLoading(true);
@@ -130,6 +153,7 @@ export default function CreateProfileScreen() {
       email: finalEmail,
       avatarUri,
       roleHint,
+      organizationId,
     });
 
     if (!result.ok) {
@@ -159,7 +183,7 @@ export default function CreateProfileScreen() {
         vehicle_model: null,
         vehicle_color: null,
         vehicle_plate: null,
-        organization_id: null,
+        organization_id: organizationId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
@@ -249,6 +273,33 @@ export default function CreateProfileScreen() {
           />
 
           <RoleHintSelector value={roleHint} onChange={setRoleHint} />
+
+          {organizations.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <Text style={styles.subtitle}>Organization</Text>
+              {organizations.map((org) => {
+                const selected = org.id === organizationId;
+                return (
+                  <Pressable
+                    key={org.id}
+                    onPress={() => {
+                      setError(null);
+                      setOrganizationId(org.id);
+                    }}
+                    style={{
+                      padding: spacing.md,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.brand.primary : colors.surface.border,
+                      backgroundColor: selected ? colors.brand.primarySoft : colors.surface.card,
+                    }}
+                  >
+                    <Text style={{ color: colors.text.primary }}>{org.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
 
           <Button
             label="Get Started"

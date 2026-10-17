@@ -1,15 +1,8 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type ReactNode,
-} from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 
-import { supabase, supabaseConfigured } from './lib/supabase';
+import { apiBase, apiJson } from './lib/api';
+import { supabase } from './lib/supabase';
 
 export type AdminSession = {
   id: string;
@@ -17,6 +10,7 @@ export type AdminSession = {
   organizationId: string | null;
   name: string;
   email: string;
+  devOpen?: boolean;
 };
 
 const AdminContext = createContext<AdminSession | null>(null);
@@ -25,125 +19,115 @@ export function useAdmin() {
   return useContext(AdminContext);
 }
 
+/** Local only. Leave unset in production so the dashboard requires a real admin session. */
+export const adminDevOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+
+const openAdmin: AdminSession = {
+  id: 'local',
+  role: 'admin',
+  organizationId: null,
+  name: 'Platform admin',
+  email: 'Local dashboard',
+  devOpen: true,
+};
+
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [admin, setAdmin] = useState<AdminSession | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const location = useLocation();
+  const [admin, setAdmin] = useState<AdminSession | null>(adminDevOpen ? openAdmin : null);
+  const [ready, setReady] = useState(adminDevOpen);
 
   useEffect(() => {
-    if (!supabaseConfigured) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setAdmin(null);
-      setError(null);
+    if (adminDevOpen) return;
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      if (!data.session) {
+        setReady(true);
+        return;
+      }
+      try {
+        const me = await apiJson<AdminSession>('/api/me');
+        if (active) setAdmin({ ...me, devOpen: false });
+      } catch {
+        if (active) setAdmin(null);
+      } finally {
+        if (active) setReady(true);
+      }
     });
-    return () => data.subscription.unsubscribe();
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        setAdmin(null);
+        setReady(true);
+      }
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    Promise.all([
-      supabase.rpc('user_role'),
-      supabase
-        .from('profiles')
-        .select('full_name, email, organization_id')
-        .eq('id', session.user.id)
-        .maybeSingle(),
-    ])
-      .then(([roleResult, profileResult]) => {
-        if (roleResult.error) throw new Error(roleResult.error.message);
-        if (profileResult.error) throw new Error(profileResult.error.message);
-        const role = String(roleResult.data || 'user');
-        if (role !== 'admin' && role !== 'moderator') {
-          throw new Error(
-            'This account is not an admin. Add a user_roles row with role admin or moderator.',
-          );
-        }
-        const profile = profileResult.data;
-        return {
-          id: session.user.id,
-          role,
-          organizationId: profile?.organization_id ?? null,
-          name: profile?.full_name || profile?.email || session.user.email || 'Admin',
-          email: profile?.email || session.user.email || '',
-        } satisfies AdminSession;
-      })
-      .then((body) => {
-        if (!cancelled) setAdmin(body);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not open the admin session.');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  if (!supabaseConfigured) {
+  if (!ready) {
+    return <p style={{ padding: 24, color: '#94a3b8' }}>Checking your session…</p>;
+  }
+  if (!admin) return <SignIn onSignedIn={setAdmin} />;
+  if (!admin.devOpen && admin.role === 'moderator' && !admin.organizationId) {
     return (
-      <Gate
-        title="Admin API is not configured"
-        body="Copy frontend/.env.example to frontend/.env and set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to the same project the mobile app uses."
-      />
+      <p style={{ padding: 24 }}>
+        This account is an organization admin, but it is not assigned to an organization yet.
+      </p>
     );
   }
-  if (session === undefined) return <Gate title="Loading…" body="" />;
-  if (!session) return <SignIn />;
-  if (error) {
-    return (
-      <Gate
-        title="Access denied"
-        body={error}
-        action="Sign out"
-        onAction={() => supabase.auth.signOut()}
-      />
-    );
+  if (!admin.devOpen && admin.role === 'moderator' && admin.organizationId) {
+    const own = `/org/${admin.organizationId}`;
+    const path = location.pathname;
+    const allowed = path === own || path.startsWith(`${own}/`);
+    if (!allowed) return <Navigate to={own} replace />;
   }
-  if (!admin) return <Gate title="Checking access…" body="" />;
   return <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>;
 }
 
-function SignIn() {
+function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminSession) => void }) {
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function sendCode(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: otpError } = await supabase.auth.signInWithOtp({ email: email.trim() });
+    const { error: signInError } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: window.location.origin },
+    });
     setBusy(false);
-    if (otpError) {
-      setError(otpError.message);
+    if (signInError) {
+      setError(signInError.message);
       return;
     }
     setSent(true);
   }
 
-  async function verify(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: code.trim(),
-      type: 'email',
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!session) return;
+      try {
+        const me = await apiJson<AdminSession>('/api/me');
+        onSignedIn({ ...me, devOpen: false });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'This account is not an admin.');
+        await supabase.auth.signOut();
+      }
     });
-    setBusy(false);
-    if (verifyError) setError(verifyError.message);
-  }
+    return () => data.subscription.unsubscribe();
+  }, [onSignedIn]);
 
   return (
-    <form onSubmit={sent ? verify : sendCode} style={card}>
+    <form onSubmit={(event) => void submit(event)} style={card}>
       <h1 style={{ marginTop: 0 }}>RideLoop Admin</h1>
       <p style={{ color: '#94a3b8' }}>
-        Sign in with the same email you use in the app. The account needs an admin or moderator
-        role.
+        Sign in with the email that has a platform or organization admin role. First-time members
+        still use the invitation link from their email.
       </p>
       <input
         type="email"
@@ -153,45 +137,78 @@ function SignIn() {
         onChange={(event) => setEmail(event.target.value)}
         style={field}
       />
-      {sent && (
-        <input
-          required
-          inputMode="numeric"
-          placeholder="Email code"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          style={field}
-        />
-      )}
       {error && <p style={{ color: '#fca5a5' }}>{error}</p>}
+      {sent && <p style={{ color: '#99f6e4' }}>Check your email and open the sign-in link.</p>}
       <button type="submit" disabled={busy} style={button}>
-        {busy ? 'Please wait…' : sent ? 'Verify code' : 'Email me a code'}
+        {busy ? 'Sending…' : 'Email me a sign-in link'}
       </button>
     </form>
   );
 }
 
-function Gate({
-  title,
-  body,
-  action,
-  onAction,
-}: {
-  title: string;
-  body: string;
-  action?: string;
-  onAction?: () => void;
-}) {
+async function redeemInvitation(email: string, code: string) {
+  const response = await fetch(`${apiBase}/api/auth/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'Could not redeem the invitation.');
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash: payload.token_hash,
+    type: payload.type || 'magiclink',
+  });
+  if (error) throw new Error(error.message);
+}
+
+export function JoinPage() {
+  const params = new URLSearchParams(window.location.search);
+  const [email, setEmail] = useState(params.get('email') || '');
+  const [code, setCode] = useState(params.get('code') || '');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await redeemInvitation(email.trim(), code.trim());
+      window.location.assign('/');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sign in.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div style={card}>
-      <h1 style={{ marginTop: 0 }}>{title}</h1>
-      {body && <p style={{ color: '#94a3b8' }}>{body}</p>}
-      {action && onAction && (
-        <button type="button" onClick={onAction} style={button}>
-          {action}
-        </button>
-      )}
-    </div>
+    <form onSubmit={submit} style={card}>
+      <h1 style={{ marginTop: 0 }}>First sign-in</h1>
+      <p style={{ color: '#94a3b8' }}>
+        Enter the invitation code from your email. You only do this once. Later sign-ins use your
+        email alone.
+      </p>
+      <input
+        type="email"
+        required
+        placeholder="Email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        style={field}
+      />
+      <input
+        required
+        placeholder="Invitation code"
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        style={field}
+      />
+      {error && <p style={{ color: '#fca5a5' }}>{error}</p>}
+      <button type="submit" disabled={busy} style={button}>
+        {busy ? 'Please wait…' : 'Sign in'}
+      </button>
+    </form>
   );
 }
 

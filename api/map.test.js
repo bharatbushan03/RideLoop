@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { analytics, mapRide, organizationStatus, parseCoordinate, scopedOrg } from './map.js';
+import {
+  analytics,
+  mapRide,
+  organizationStatus,
+  pageWindow,
+  parseCoordinate,
+  reportDecision,
+  scopedOrg,
+  toCsv,
+} from './map.js';
 
 test('ride seats are remaining seats plus accepted bookings', () => {
   const ride = mapRide({
@@ -22,6 +31,18 @@ test('ride seats are remaining seats plus accepted bookings', () => {
   assert.equal(ride.booked, 1);
   assert.equal(ride.date, '2026-10-17');
   assert.equal(ride.time, '10:00');
+});
+
+test('list pages reject unbounded limits', () => {
+  assert.deepEqual(pageWindow({}), { limit: 50, offset: 0 });
+  assert.deepEqual(pageWindow({ limit: '5000', offset: '-4' }), { limit: 100, offset: 0 });
+  assert.equal(toCsv([{ name: 'A, B', note: 'say "hi"' }]), '"name","note"\n"A, B","say ""hi"""');
+});
+
+test('report decisions only allow the stored statuses', () => {
+  assert.equal(reportDecision('deleted'), null);
+  assert.equal(reportDecision('open')?.resolved_at, null);
+  assert.equal(reportDecision('actioned', new Date('2026-10-17T00:00:00.000Z'))?.status, 'actioned');
 });
 
 test('moderators cannot widen their org filter', () => {

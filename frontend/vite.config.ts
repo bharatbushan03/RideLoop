@@ -9,7 +9,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ mode }) => {
   const local = loadEnv(mode, here, '');
   const shared = loadEnv(mode, path.resolve(here, '..'), '');
-  const supabaseUrl = local.VITE_SUPABASE_URL || shared.SUPABASE_URL || '';
+  const hosted = (value: string | undefined) =>
+    value?.includes('.supabase.co') ? value : '';
+  const supabaseUrl = local.VITE_SUPABASE_URL || hosted(local.SUPABASE_URL) || hosted(shared.SUPABASE_URL);
   const supabaseAnonKey = local.VITE_SUPABASE_ANON_KEY || shared.SUPABASE_ANON_KEY || '';
 
   return {
@@ -23,6 +25,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
       'import.meta.env.VITE_API_URL': JSON.stringify(local.VITE_API_URL || ''),
+      'import.meta.env.VITE_ADMIN_DEV_OPEN': JSON.stringify(local.VITE_ADMIN_DEV_OPEN || ''),
     },
   };
 });

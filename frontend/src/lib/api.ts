@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 
-const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+export const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const base = apiBase;
 
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const { data } = await supabase.auth.getSession();
@@ -9,4 +10,13 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   return fetch(`${base}${path}`, { ...init, headers });
+}
+
+export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await api(path, init);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || 'Request failed.');
+  }
+  return payload as T;
 }

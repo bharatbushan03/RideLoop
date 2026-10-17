@@ -22,6 +22,7 @@ export type CompleteProfileInput = {
   email?: string;
   avatarUri?: string | null;
   roleHint: RoleHint;
+  organizationId?: string | null;
 };
 
 export type UpdateProfileInput = Omit<CompleteProfileInput, 'avatarUri'> & {
@@ -284,8 +285,7 @@ export async function completeProfile(
     });
 
     if (!rpcError) {
-      trackEvent('signup_completed', { roleHint: input.roleHint });
-      return { ok: true };
+      return finishProfile(userId, input.organizationId, input.roleHint);
     }
 
     // 2. Direct upsert fallback if RPC fails
@@ -307,8 +307,7 @@ export async function completeProfile(
       return { ok: false, error: mapSupabaseAuthError(upsertError) };
     }
 
-    trackEvent('signup_completed', { roleHint: input.roleHint });
-    return { ok: true };
+    return finishProfile(userId, input.organizationId, input.roleHint);
   } catch (error) {
     // Attempt direct fallback even on exception
     try {
@@ -327,8 +326,7 @@ export async function completeProfile(
       );
 
       if (!fallbackError) {
-        trackEvent('signup_completed', { roleHint: input.roleHint });
-        return { ok: true };
+        return finishProfile(userId, input.organizationId, input.roleHint);
       }
     } catch {
       // Return original error
@@ -336,6 +334,24 @@ export async function completeProfile(
 
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
+}
+
+async function finishProfile(
+  userId: string,
+  organizationId: string | null | undefined,
+  roleHint: RoleHint,
+): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  if (organizationId) {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ organization_id: organizationId, updated_at: new Date().toISOString() })
+      .eq('id', userId);
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+  }
+  trackEvent('signup_completed', { roleHint });
+  return { ok: true };
 }
 
 export async function updateProfile(

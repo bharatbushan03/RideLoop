@@ -4,6 +4,23 @@ const ZONE = 'Asia/Kolkata';
 
 const ORG_STATUSES = new Set(['active', 'inactive', 'suspended', 'banned']);
 
+/** List pages stay bounded. Callers pass limit and offset; anything else falls back to the first 50. */
+export function pageWindow(query = {}) {
+  const limitValue = Number(query.limit);
+  const offsetValue = Number(query.offset);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.trunc(limitValue))) : 50;
+  const offset = Number.isFinite(offsetValue) ? Math.max(0, Math.trunc(offsetValue)) : 0;
+  return { limit, offset };
+}
+
+export function toCsv(rows) {
+  const list = rows ?? [];
+  if (!list.length) return '';
+  const keys = Object.keys(list[0]);
+  const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  return [keys.map(cell).join(','), ...list.map((row) => keys.map((key) => cell(row[key])).join(','))].join('\n');
+}
+
 export function isUuid(value) {
   return (
     typeof value === 'string' &&
@@ -85,6 +102,17 @@ export function mapBooking(row) {
     seats: 1,
     status: row.status || 'pending',
     created: row.created_at || '',
+  };
+}
+
+const REPORT_STATUSES = new Set(['open', 'dismissed', 'actioned']);
+
+/** Returns the columns to persist for a report decision, or null when the status is not allowed. */
+export function reportDecision(status, now = new Date()) {
+  if (!REPORT_STATUSES.has(status)) return null;
+  return {
+    status,
+    resolved_at: status === 'open' ? null : now.toISOString(),
   };
 }
 

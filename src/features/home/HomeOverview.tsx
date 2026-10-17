@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { RideCard } from '@/components/rides/RideCard';
@@ -15,6 +16,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useUpcomingRide } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
+import { supabase } from '@/lib/supabase';
 import type { TabParamList } from '@/navigation';
 import { formatRelativeDeparture } from '@/utils/rides';
 
@@ -24,6 +26,22 @@ export function HomeOverview() {
   const navigation = useNavigation<HomeNavigationProp>();
   const { profile } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
+  const [notices, setNotices] = useState<{ id: string; title: string; body: string }[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('announcements')
+      .select('id, title, body')
+      .order('created_at', { ascending: false })
+      .limit(3)
+      .then(({ data }) => {
+        if (!cancelled && data) setNotices(data);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.organization_id]);
 
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
 
@@ -80,6 +98,18 @@ export function HomeOverview() {
           />
         </View>
       </View>
+
+      {notices.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={styles.sectionTitle}>Announcements</Text>
+          {notices.map((notice) => (
+            <Card key={notice.id}>
+              <Text style={styles.actionTitle}>{notice.title}</Text>
+              <Text style={styles.actionDescription}>{notice.body}</Text>
+            </Card>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.sectionHeading}>
         <Text style={styles.sectionTitle}>Your upcoming carpool</Text>
