@@ -10,7 +10,7 @@ const path = require('path');
 const config = {
   resolver: {
     extraNodeModules: {
-      '@': path.resolve(__dirname, './'),
+      '@': path.resolve(__dirname, './src'),
     },
   },
   watchFolders: [path.resolve(__dirname, './')],

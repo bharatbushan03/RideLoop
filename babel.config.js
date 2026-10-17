@@ -44,9 +44,9 @@ module.exports = {
     [
       'module-resolver',
       {
-        root: ['./'],
+        root: ['./src'],
         alias: {
-          '@': './',
+          '@': './src',
         },
         extensions: [
           '.ios.ts',

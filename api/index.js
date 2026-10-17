@@ -1,6 +1,7 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import https from 'node:https';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -33,6 +34,35 @@ const supabase = createClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+if (new URL(supabaseUrl).hostname.endsWith('onrender.com')) {
+  console.error('SUPABASE_URL on the API must be the Supabase project URL, not the Render URL.');
+  process.exit(1);
+}
+
+const PROXY_PREFIXES = ['/rest', '/auth', '/storage', '/realtime', '/functions'];
+
+function proxySupabase(req, res) {
+  const target = new URL(supabaseUrl);
+  const headers = { ...req.headers, host: target.host };
+  const upstream = https.request(
+    {
+      hostname: target.hostname,
+      port: 443,
+      method: req.method,
+      path: req.originalUrl,
+      headers,
+    },
+    (proxied) => {
+      res.writeHead(proxied.statusCode || 502, proxied.headers);
+      proxied.pipe(res);
+    },
+  );
+  upstream.on('error', () => {
+    if (!res.headersSent) res.status(502).json({ error: 'Supabase is unavailable.' });
+  });
+  req.pipe(upstream);
+}
+
 const origins = (process.env.CORS_ORIGIN || '')
   .split(',')
   .map((origin) => origin.trim())
@@ -40,6 +70,9 @@ const origins = (process.env.CORS_ORIGIN || '')
 
 const app = express();
 app.use(cors({ origin: origins.length > 0 ? origins : true }));
+for (const prefix of PROXY_PREFIXES) {
+  app.use(prefix, proxySupabase);
+}
 app.use(express.json());
 
 function unwrap(result) {

@@ -53,7 +53,7 @@ npx supabase status      # Copy API URL + anon key into .env
 - Auth routes: `/(auth)/welcome`, `/(auth)/sign-in`, `/(auth)/enter-otp`, `/(auth)/create-profile`
 - Tab routes: `/(tabs)/account`, plus ride/feature routes
 - `@/` alias maps to `./` (tsconfig `paths` + babel `module-resolver` alias)
-- Screens are `.tsx` files under `app/`
+- Screens are `.tsx` files under `src/app/`
 
 ## Code quality constraints
 
@@ -68,14 +68,17 @@ npx supabase status      # Copy API URL + anon key into .env
 
 ## Project structure
 
-- `app/` — Expo Router screens
-- `components/ui/` — Design system primitives (Button, Input, Card, LoadingState, EmptyState, ErrorState, Badge)
-- `features/` — Feature-oriented UI modules (admin, auth, home, profile, ratings, rides, safety, verification)
-- `lib/` — Env, Supabase client, providers, query client, storage (Keychain/memory)
-- `services/` — Maps, notifications, pilot integrations
-- `types/` — TypeScript type definitions
-- `constants/` — Theme tokens (colors, typography, spacing/radius) and app constants
-- `__tests__/` — Jest tests with mock Supabase
+- `src/app/` — phone screens
+- `src/components/ui/` — design system primitives (Button, Input, Card, LoadingState, EmptyState, ErrorState, Badge)
+- `src/features/` — feature UI (admin, auth, home, profile, ratings, rides, safety, verification)
+- `src/lib/` — env, Supabase client, providers, query client, storage
+- `src/services/` — maps, notifications, pilot integrations
+- `src/types/` — TypeScript types
+- `src/constants/` — theme tokens and app constants
+- `src/__tests__/` — Jest tests with mock Supabase
+- `api/` — deployable backend
+- `frontend/` — admin site
+- `supabase/` — database migrations
 
 ## Auth flow
 

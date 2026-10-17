@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SplashScreen from 'react-native-splash-screen';
 
-import { RootNavigator } from '@/src/navigation';
+import { RootNavigator } from '@/navigation';
 import { AppProviders } from '@/lib/providers';
 import { colors } from '@/constants/colors';
 import { completeOAuthSignIn, OAUTH_CALLBACK_URL } from '@/services/auth';

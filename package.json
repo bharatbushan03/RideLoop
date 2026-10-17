@@ -72,13 +72,13 @@
   "jest": {
     "testEnvironment": "node",
     "testMatch": [
-      "<rootDir>/__tests__/**/*.test.ts"
+      "<rootDir>/src/__tests__/**/*.test.ts"
     ],
     "transform": {
       "^.+\\.(t|j)s$": "babel-jest"
     },
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/$1"
+      "^@/(.*)$": "<rootDir>/src/$1"
     }
   },
   "overrides": {

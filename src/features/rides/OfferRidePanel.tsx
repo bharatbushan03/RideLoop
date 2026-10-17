@@ -1,0 +1,504 @@
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { LocationAutocomplete, MapLocationPicker, MapPreview } from '@/components/location';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { colors } from '@/constants/colors';
+import { routes } from '@/constants/routes';
+import { spacing } from '@/constants/spacing';
+import { typography } from '@/constants/typography';
+import { useAuth } from '@/lib/auth-provider';
+import { supabase } from '@/lib/supabase';
+import type { RideFlowTabNavigationProp, TabParamList } from '@/navigation';
+import type { SelectedLocation } from '@/types/location';
+import {
+  buildCreateRideInput,
+  hasRideDraftErrors,
+  locationFromRide,
+  MAX_SEATS,
+  type RideDraftErrors,
+  validateRideDraft,
+} from '@/utils/ride-validation';
+import { RidePilotGate } from '@/features/rides/RidePilotGate';
+
+type OfferRidePanelNavigationProp = RideFlowTabNavigationProp<'Offer'>;
+type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
+
+export function OfferRidePanel() {
+  const navigation = useNavigation<OfferRidePanelNavigationProp>();
+  const route = useRoute<OfferRideRouteProp>();
+  const { session, organization: org } = useAuth();
+  const userId = session?.user.id;
+
+  const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
+  const [start, setStart] = useState<SelectedLocation | null>(null);
+  const [destination, setDestination] = useState<SelectedLocation | null>(null);
+  const [departureDate, setDepartureDate] = useState('');
+  const [departureTime, setDepartureTime] = useState('');
+  const [seatsInput, setSeatsInput] = useState('3');
+  const [isFree, setIsFree] = useState(false);
+  const [priceInput, setPriceInput] = useState('');
+  const [errors, setErrors] = useState<RideDraftErrors>({});
+  const [showMap, setShowMap] = useState(false);
+
+  const organizationHub: SelectedLocation | null =
+    org?.transport_hub_lat != null && org.transport_hub_lng != null
+      ? locationFromRide(
+          org.id,
+          org.transport_hub ?? org.name,
+          org.transport_hub_lat,
+          org.transport_hub_lng,
+        )
+      : null;
+  const organizationName = org?.name ?? '';
+  const hubLabel = organizationHub?.label ?? 'organization hub';
+
+  // Update fixed endpoint when direction changes
+  useEffect(() => {
+    if (direction === 'to_miet') {
+      setDestination(organizationHub);
+    } else if (direction === 'from_miet') {
+      setStart(organizationHub);
+    }
+  }, [direction, organizationHub]);
+
+  const resetForm = useCallback(() => {
+    setDirection(null);
+    setStart(null);
+    setDestination(null);
+    setDepartureDate('');
+    setDepartureTime('');
+    setSeatsInput('3');
+    setIsFree(false);
+    setPriceInput('');
+    setErrors({});
+  }, []);
+
+  useEffect(() => {
+    if (route.params?.reset) {
+      resetForm();
+      navigation.setParams({ reset: undefined });
+    }
+  }, [route.params?.reset, resetForm, navigation]);
+
+  const clearError = (field: keyof RideDraftErrors) => {
+    setErrors((current) => {
+      if (!current[field]) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const handlePreview = async () => {
+    // Get organization_id from user profile
+    let organizationId: string | undefined;
+    if (userId) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('organization_id')
+        .eq('id', userId)
+        .maybeSingle();
+      organizationId = profile?.organization_id ?? undefined;
+    }
+
+    const nextErrors = await validateRideDraft(
+      {
+        start,
+        end: destination,
+        departureDate,
+        departureTime,
+        seatsInput,
+        isFree,
+        priceInput,
+        direction,
+      },
+      organizationId,
+    );
+    setErrors(nextErrors);
+
+    if (hasRideDraftErrors(nextErrors)) {
+      return;
+    }
+
+    const input = await buildCreateRideInput({
+      start,
+      end: destination,
+      departureDate,
+      departureTime,
+      seatsInput,
+      isFree,
+      priceInput,
+      direction: direction!,
+    });
+
+    navigation.navigate(routes.ridePreview, {
+      startPlaceId: start?.placeId ?? '',
+      startLabel: input.startLabel,
+      startLat: input.startLat,
+      startLng: input.startLng,
+      endPlaceId: destination?.placeId ?? '',
+      endLabel: input.endLabel,
+      endLat: input.endLat,
+      endLng: input.endLng,
+      departureTime: input.departureTime,
+      seatsAvailable: input.seatsAvailable,
+      isFree: input.isFree,
+      pricePerKm: input.pricePerKm ?? null,
+      direction: input.direction,
+    });
+  };
+
+  const adjustSeats = (delta: number) => {
+    clearError('seats');
+    const current = Number.parseInt(seatsInput, 10);
+    const next = Number.isFinite(current) ? current + delta : delta > 0 ? 1 : 0;
+    setSeatsInput(String(Math.min(MAX_SEATS, Math.max(1, next))));
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title} accessibilityRole="header">
+        Offer Ride
+      </Text>
+      <Text style={styles.subtitle}>
+      {organizationHub
+        ? `${hubLabel} is the fixed transportation hub for your organization.`
+        : 'Your organization has no transportation hub configured yet.'}{' '}
+      Select your direction to publish a ride.
+      </Text>
+
+      <RidePilotGate
+        onGoToDriverVerification={() => navigation.navigate(routes.driverVerification)}
+      >
+        {!session ? (
+          <Text style={styles.error}>Sign in to offer a ride.</Text>
+        ) : !org || !organizationHub ? (
+          <Text style={styles.error}>
+            Ask your organization administrator to configure a transportation hub.
+          </Text>
+        ) : (
+          <>
+            <Card title="Which direction are you traveling?">
+              <View style={styles.directionRow}>
+                <Button
+                  label={`TO ${organizationName}`}
+                  variant={direction === 'to_miet' ? 'primary' : 'secondary'}
+                  fullWidth
+                  onPress={() => {
+                    setDirection('to_miet');
+                    clearError('start');
+                    clearError('end');
+                  }}
+                  style={styles.directionButton}
+                />
+                <Button
+                  label={`FROM ${organizationName}`}
+                  variant={direction === 'from_miet' ? 'primary' : 'secondary'}
+                  fullWidth
+                  onPress={() => {
+                    setDirection('from_miet');
+                    clearError('start');
+                    clearError('end');
+                  }}
+                  style={styles.directionButton}
+                />
+              </View>
+              {direction ? (
+                <Text style={styles.directionNote}>
+                  {direction === 'to_miet'
+                    ? `Going TO ${organizationName}`
+                    : `Going FROM ${organizationName}`}
+                </Text>
+              ) : null}
+            </Card>
+
+            {direction && (
+              <Card title="Route details">
+                <Button
+                  label="Choose location on map"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => setShowMap(true)}
+                />
+                {showMap ? (
+                  <MapLocationPicker
+                    start={start}
+                    destination={destination}
+                    onStartChange={(location) => {
+                      setStart(location);
+                      clearError('start');
+                    }}
+                    onDestinationChange={(location) => {
+                      setDestination(location);
+                      clearError('end');
+                    }}
+                    onClose={() => setShowMap(false)}
+                    fixedEndpoint={
+                      direction === 'to_miet'
+                        ? 'destination'
+                        : direction === 'from_miet'
+                          ? 'start'
+                          : null
+                    }
+                  />
+                ) : null}
+
+                {direction === 'to_miet' ? (
+                  <>
+                    <LocationAutocomplete
+                      label="Starting Point"
+                      placeholder="Where you leave from"
+                      variant="start"
+                      value={start}
+                      onChange={(location) => {
+                        setStart(location);
+                        clearError('start');
+                      }}
+                      errorText={errors.start}
+                    />
+                    <View style={styles.fieldGap}>
+                      <Input
+                        label="Destination"
+                        value={hubLabel}
+                        editable={false}
+                        helperText={`Fixed destination for rides TO ${organizationName}.`}
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      label="Starting Point"
+                      value={hubLabel}
+                      editable={false}
+                      helperText={`Fixed starting point for rides FROM ${organizationName}.`}
+                    />
+                    <View style={styles.fieldGap}>
+                      <LocationAutocomplete
+                        label="Destination"
+                        placeholder="Where you are headed"
+                        variant="destination"
+                        value={destination}
+                        onChange={(location) => {
+                          setDestination(location);
+                          clearError('end');
+                        }}
+                        errorText={errors.end}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {start && destination ? <MapPreview start={start} end={destination} /> : null}
+              </Card>
+            )}
+
+            <Card title="Departure">
+              <Input
+                label="Date"
+                placeholder="YYYY-MM-DD"
+                value={departureDate}
+                onChangeText={(value) => {
+                  setDepartureDate(value);
+                  clearError('departureDate');
+                }}
+                helperText="Local departure date, e.g. 2026-08-20."
+                errorText={errors.departureDate}
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+              />
+              <Input
+                label="Time"
+                placeholder="HH:MM"
+                value={departureTime}
+                onChangeText={(value) => {
+                  setDepartureTime(value);
+                  clearError('departureTime');
+                }}
+                helperText="24-hour local time, e.g. 08:30."
+                errorText={errors.departureTime}
+                autoCapitalize="none"
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+                containerStyle={styles.fieldGap}
+              />
+            </Card>
+
+            <Card title="Seats & price">
+              <Text style={styles.fieldLabel}>Seats available</Text>
+              <View style={styles.seatsRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease seats"
+                  onPress={() => adjustSeats(-1)}
+                  style={styles.seatButton}
+                >
+                  <Text style={styles.seatButtonLabel}>−</Text>
+                </Pressable>
+                <Input
+                  label=""
+                  value={seatsInput}
+                  onChangeText={(value) => {
+                    setSeatsInput(value.replace(/[^0-9]/g, ''));
+                    clearError('seats');
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  errorText={errors.seats}
+                  containerStyle={styles.seatsInput}
+                  textAlign="center"
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase seats"
+                  onPress={() => adjustSeats(1)}
+                  style={styles.seatButton}
+                >
+                  <Text style={styles.seatButtonLabel}>+</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.toggleRow}>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: isFree }}
+                  onPress={() => {
+                    setIsFree((value) => !value);
+                    clearError('price');
+                  }}
+                  style={[styles.toggle, isFree && styles.toggleActive]}
+                >
+                  <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>
+                    Free ride
+                  </Text>
+                </Pressable>
+              </View>
+
+              {!isFree ? (
+                <Input
+                  label="Price per km (₹)"
+                  placeholder="12.00"
+                  value={priceInput}
+                  onChangeText={(value) => {
+                    setPriceInput(value.replace(',', '.'));
+                    clearError('price');
+                  }}
+                  keyboardType="decimal-pad"
+                  helperText="Total fare is paid by the rider to the driver — no in-app payments."
+                  errorText={errors.price}
+                  containerStyle={styles.fieldGap}
+                />
+              ) : null}
+            </Card>
+
+            <Button label="Preview ride" fullWidth onPress={handlePreview} />
+            <Button
+              label="View my driving rides"
+              variant="ghost"
+              fullWidth
+              onPress={() => navigation.navigate(routes.myRides)}
+            />
+          </>
+        )}
+      </RidePilotGate>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: spacing.lg,
+  },
+  title: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size['2xl'],
+    color: colors.text.primary,
+  },
+  subtitle: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.md,
+    color: colors.text.secondary,
+    lineHeight: typography.size.md * typography.lineHeight.normal,
+  },
+  directionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  directionButton: {
+    flex: 1,
+  },
+  directionNote: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+    marginTop: spacing.md,
+  },
+  fieldGap: {
+    marginTop: spacing.md,
+  },
+  fieldLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+  },
+  seatsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginTop: spacing.xs,
+  },
+  seatsInput: {
+    flex: 1,
+  },
+  seatButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    backgroundColor: colors.surface.backgroundElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seatButtonLabel: {
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size['2xl'],
+    color: colors.brand.primary,
+  },
+  toggleRow: {
+    marginTop: spacing.lg,
+  },
+  toggle: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    backgroundColor: colors.surface.backgroundElevated,
+  },
+  toggleActive: {
+    backgroundColor: colors.brand.primarySoft,
+    borderColor: colors.brand.primary,
+  },
+  toggleLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+  },
+  toggleLabelActive: {
+    color: colors.brand.primary,
+  },
+  error: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.state.error,
+  },
+});

@@ -3,6 +3,11 @@
 # dependencies
 node_modules/
 
+# editors
+.vs/
+.idea/
+.devin/
+
 # Expo
 .expo/
 dist/
