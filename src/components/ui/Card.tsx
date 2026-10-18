@@ -25,7 +25,9 @@ export function Card({
   variant = 'default',
 }: CardProps) {
   return (
-    <View style={[styles.card, styles[variant], padded && styles.padded, { elevation: elev }, style]}>
+    <View
+      style={[styles.card, styles[variant], padded && styles.padded, { elevation: elev }, style]}
+    >
       {title ? <Text style={styles.title}>{title}</Text> : null}
       {subtitle ? (
         <Text style={styles.subtitle} numberOfLines={2} ellipsizeMode="tail">

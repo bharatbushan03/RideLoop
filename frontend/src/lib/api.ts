@@ -2,6 +2,16 @@ import { supabase } from './supabase';
 
 export const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const base = apiBase;
+const devOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const { data } = await supabase.auth.getSession();
@@ -9,14 +19,18 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   const token = data.session?.access_token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(`${base}${path}`, { ...init, headers });
+  return fetch(`${base}${path}`, { ...init, headers, signal: init.signal });
 }
 
 export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await api(path, init);
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    if (!devOpen) window.dispatchEvent(new Event('rideloop-session-expired'));
+    throw new ApiError('Your session has expired. Sign in again.', 401);
+  }
   if (!response.ok) {
-    throw new Error(payload.error || 'Request failed.');
+    throw new ApiError(payload.error || 'Request failed.', response.status);
   }
   return payload as T;
 }

@@ -328,6 +328,15 @@ export async function createRide(
     if (error.message?.includes('Seats available must be at least 1')) {
       throw new Error('Number of seats must be at least 1.');
     }
+    if (error.message?.includes('Only active pilot accounts')) {
+      throw new Error('Finish your profile before publishing a ride.');
+    }
+    if (error.message?.includes('Only approved pilot participants')) {
+      throw new Error('Your account still needs approval before you can publish a ride.');
+    }
+    if (error.message?.includes('row-level security')) {
+      throw new Error('Join your organization before publishing a ride.');
+    }
     throw error;
   }
 

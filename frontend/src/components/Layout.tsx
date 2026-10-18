@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
-import { Building2, Car, ClipboardList, LayoutDashboard, Mail, Megaphone, ScrollText, Ticket, Users } from 'lucide-react';
+import {
+  Activity,
+  Building2,
+  Car,
+  ClipboardList,
+  LayoutDashboard,
+  Mail,
+  Megaphone,
+  ScrollText,
+  Shield,
+  Ticket,
+  Users,
+} from 'lucide-react';
 
 import { useAdmin } from '../auth';
 import { apiJson } from '../lib/api';
@@ -17,6 +29,8 @@ const PLATFORM_NAV = [
   ['/admin/bookings', 'Bookings', Ticket],
   ['/admin/reports', 'Reports', ClipboardList],
   ['/admin/announcements', 'Announcements', Megaphone],
+  ['/admin/health', 'System Health', Activity],
+  ['/admin/security', 'Security', Shield],
   ['/admin/audit', 'Audit log', ScrollText],
 ] as const;
 
@@ -40,6 +54,8 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
         [`${base}/bookings`, 'Bookings', Ticket],
         [`${base}/reports`, 'Reports', ClipboardList],
         [`${base}/announcements`, 'Announcements', Megaphone],
+        [`${base}/health`, 'System Health', Activity],
+        [`${base}/security`, 'Security', Shield],
       ] as const);
 
   useEffect(() => {
@@ -56,10 +72,12 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      <aside className="flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <aside className="fixed inset-y-0 left-0 z-20 flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="px-5 py-5">
           <p className="text-lg font-semibold text-slate-900">RideLoop</p>
-          <p className={`mt-1 text-xs font-medium ${platform ? 'text-indigo-700' : 'text-teal-700'}`}>
+          <p
+            className={`mt-1 text-xs font-medium ${platform ? 'text-indigo-700' : 'text-teal-700'}`}
+          >
             {platform ? 'Superadmin · entire application' : 'Organization admin'}
           </p>
         </div>
@@ -87,19 +105,19 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
             {orgError ? <p className="mt-2 text-xs text-red-600">{orgError}</p> : null}
           </div>
         ) : null}
-        <nav className="flex-1 space-y-1 px-3" aria-label="Main">
+        <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3" aria-label="Main">
           {items.map(([to, label, Icon]) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/admin' || to === base}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
+                `flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
                   isActive
                     ? platform
-                      ? 'bg-indigo-50 text-indigo-800'
-                      : 'bg-teal-50 text-teal-800'
-                    : 'text-slate-600 hover:bg-slate-50'
+                      ? 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                      : 'border-teal-200 bg-teal-50 text-teal-800'
+                    : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50'
                 }`
               }
             >
@@ -109,7 +127,9 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
           ))}
         </nav>
         <div className="border-t border-slate-200 p-4 text-sm">
-          <p className="font-medium">{admin?.name || (platform ? 'All organizations' : current?.name || 'Organization')}</p>
+          <p className="font-medium">
+            {admin?.name || (platform ? 'All organizations' : current?.name || 'Organization')}
+          </p>
           <p className="text-xs text-slate-500">
             {admin?.devOpen
               ? 'Local development access. Production requires a signed-in admin.'
@@ -130,7 +150,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
           ) : null}
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6">
+      <main className="ml-72 min-w-0 flex-1 p-6">
         <Outlet />
       </main>
     </div>

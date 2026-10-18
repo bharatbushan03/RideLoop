@@ -1,6 +1,6 @@
 /**
  * RideLoop Design System
- * 
+ *
  * Centralized export for all design tokens and utilities
  */
 

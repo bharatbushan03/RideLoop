@@ -66,7 +66,15 @@ type Booking = {
   status: string;
 };
 
-function Page({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+function Page({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-6">
@@ -79,12 +87,20 @@ function Page({ title, subtitle, children }: { title: string; subtitle?: string;
 }
 
 function Banner({ text }: { text: string }) {
-  return <p className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">{text}</p>;
+  return (
+    <p className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">
+      {text}
+    </p>
+  );
 }
 
 function ErrorText({ text }: { text: string | null }) {
   if (!text) return null;
-  return <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{text}</p>;
+  return (
+    <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      {text}
+    </p>
+  );
 }
 
 async function downloadCsv(path: string, filename: string) {
@@ -191,10 +207,20 @@ function Pager({
       </span>
       {total > limit ? (
         <span className="flex gap-2">
-          <button type="button" className="btn" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - limit))}>
+          <button
+            type="button"
+            className="btn"
+            disabled={offset === 0}
+            onClick={() => onPage(Math.max(0, offset - limit))}
+          >
             Previous
           </button>
-          <button type="button" className="btn" disabled={offset + limit >= total} onClick={() => onPage(offset + limit)}>
+          <button
+            type="button"
+            className="btn"
+            disabled={offset + limit >= total}
+            onClick={() => onPage(offset + limit)}
+          >
             Next
           </button>
         </span>
@@ -305,8 +331,8 @@ export function OverviewPage() {
     >
       {health.value && health.value.privileged === false ? (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          The API key in api/.env is not the service role key, so these numbers stay empty until that key is
-          replaced and the API is restarted.
+          The API key in api/.env is not the service role key, so these numbers stay empty until
+          that key is replaced and the API is restarted.
         </p>
       ) : null}
       <ErrorText text={orgs.error || summary.error || activity.error} />
@@ -453,7 +479,10 @@ export function OrganizationsPage() {
   }
 
   return (
-    <Page title="Organizations" subtitle="Create a campus or company, then invite its first administrator.">
+    <Page
+      title="Organizations"
+      subtitle="Create a campus or company, then invite its first administrator."
+    >
       <ErrorText text={error || formError} />
       {notice ? <Banner text={notice} /> : null}
       <form onSubmit={create} className="card mb-6 grid gap-3 p-4 md:grid-cols-2">
@@ -462,7 +491,12 @@ export function OrganizationsPage() {
         <input className="inp" name="transport_hub_lat" required placeholder="Latitude" />
         <input className="inp" name="transport_hub_lng" required placeholder="Longitude" />
         <input className="inp" name="admin_name" placeholder="First admin name (optional)" />
-        <input className="inp" name="admin_email" type="email" placeholder="First admin email (optional)" />
+        <input
+          className="inp"
+          name="admin_email"
+          type="email"
+          placeholder="First admin email (optional)"
+        />
         <button className="btn btn-p md:col-span-2" type="submit">
           Create organization
         </button>
@@ -656,9 +690,8 @@ export function MembersPage() {
 
 export function InvitationsPage() {
   const { platform, query } = useScope();
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<Invitation>(
-    `/api/invitations${query}`,
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<Invitation>(`/api/invitations${query}`);
   return (
     <Page
       title="Invitations"
@@ -691,8 +724,20 @@ export function InvitationsPage() {
             ))}
           </tbody>
         </table>
-        <LoadNote loading={loading} error={error} empty={!loading && !error && rows.length === 0} noun="invitations" onRetry={reload} />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <LoadNote
+          loading={loading}
+          error={error}
+          empty={!loading && !error && rows.length === 0}
+          noun="invitations"
+          onRetry={reload}
+        />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );
@@ -700,9 +745,8 @@ export function InvitationsPage() {
 
 export function RidesPage() {
   const { platform, query } = useScope();
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<Ride>(
-    `/api/rides${query}`,
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<Ride>(`/api/rides${query}`);
   const [exportError, setExportError] = useState<string | null>(null);
   return (
     <Page title="Rides">
@@ -750,8 +794,20 @@ export function RidesPage() {
             ))}
           </tbody>
         </table>
-        <LoadNote loading={loading} error={error} empty={!loading && !error && rows.length === 0} noun="rides" onRetry={reload} />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <LoadNote
+          loading={loading}
+          error={error}
+          empty={!loading && !error && rows.length === 0}
+          noun="rides"
+          onRetry={reload}
+        />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );
@@ -759,9 +815,8 @@ export function RidesPage() {
 
 export function BookingsPage() {
   const { platform, query } = useScope();
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<Booking>(
-    `/api/bookings${query}`,
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<Booking>(`/api/bookings${query}`);
   const [exportError, setExportError] = useState<string | null>(null);
   return (
     <Page title="Bookings">
@@ -801,8 +856,20 @@ export function BookingsPage() {
             ))}
           </tbody>
         </table>
-        <LoadNote loading={loading} error={error} empty={!loading && !error && rows.length === 0} noun="bookings" onRetry={reload} />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <LoadNote
+          loading={loading}
+          error={error}
+          empty={!loading && !error && rows.length === 0}
+          noun="bookings"
+          onRetry={reload}
+        />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );
@@ -828,9 +895,8 @@ type AuditRow = {
 
 export function ReportsPage() {
   const { platform, query } = useScope();
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<Report>(
-    `/api/reports${query}`,
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<Report>(`/api/reports${query}`);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -852,7 +918,11 @@ export function ReportsPage() {
   return (
     <Page
       title="Reports"
-      subtitle={platform ? 'Safety reports from every organization.' : 'Safety reports from this organization.'}
+      subtitle={
+        platform
+          ? 'Safety reports from every organization.'
+          : 'Safety reports from this organization.'
+      }
     >
       {notice ? <Banner text={notice} /> : null}
       <ErrorText text={formError} />
@@ -889,19 +959,33 @@ export function ReportsPage() {
             ))}
           </tbody>
         </table>
-        <LoadNote loading={loading} error={error} empty={!loading && !error && rows.length === 0} noun="reports" onRetry={reload} />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <LoadNote
+          loading={loading}
+          error={error}
+          empty={!loading && !error && rows.length === 0}
+          noun="reports"
+          onRetry={reload}
+        />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );
 }
 
 export function AuditPage() {
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<AuditRow>(
-    '/api/platform/audit-logs',
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<AuditRow>('/api/platform/audit-logs');
   return (
-    <Page title="Audit log" subtitle="Platform actions recorded by the server. Organization admins cannot open this page.">
+    <Page
+      title="Audit log"
+      subtitle="Platform actions recorded by the server. Organization admins cannot open this page."
+    >
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500">
@@ -924,8 +1008,20 @@ export function AuditPage() {
             })}
           </tbody>
         </table>
-        <LoadNote loading={loading} error={error} empty={!loading && !error && rows.length === 0} noun="audit events" onRetry={reload} />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <LoadNote
+          loading={loading}
+          error={error}
+          empty={!loading && !error && rows.length === 0}
+          noun="audit events"
+          onRetry={reload}
+        />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );
@@ -941,9 +1037,8 @@ type Announcement = {
 
 export function AnnouncementsPage() {
   const { platform, orgId, query } = useScope();
-  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } = useRows<Announcement>(
-    `/api/announcements${query}`,
-  );
+  const { rows, error, loading, reload, offset, limit, total, truncated, setOffset } =
+    useRows<Announcement>(`/api/announcements${query}`);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -983,7 +1078,14 @@ export function AnnouncementsPage() {
       <ErrorText text={formError} />
       <form onSubmit={(event) => void create(event)} className="card mb-6 grid gap-3 p-4">
         <input className="inp" name="title" required maxLength={120} placeholder="Title" />
-        <textarea className="inp" name="body" required maxLength={2000} placeholder="Message" rows={4} />
+        <textarea
+          className="inp"
+          name="body"
+          required
+          maxLength={2000}
+          placeholder="Message"
+          rows={4}
+        />
         <button className="btn btn-p" type="submit">
           Post announcement
         </button>
@@ -1014,7 +1116,13 @@ export function AnnouncementsPage() {
           noun="announcements"
           onRetry={reload}
         />
-        <Pager offset={offset} limit={limit} total={total} truncated={truncated} onPage={setOffset} />
+        <Pager
+          offset={offset}
+          limit={limit}
+          total={total}
+          truncated={truncated}
+          onPage={setOffset}
+        />
       </div>
     </Page>
   );

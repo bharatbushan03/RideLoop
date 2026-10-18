@@ -29,9 +29,7 @@ class UnconfiguredMapsProvider implements MapsService {
   }
 
   async resolveLocation(): Promise<never> {
-    throw new Error(
-      'Maps is not configured. Enable MAPS_USE_MOCK=true for local development.',
-    );
+    throw new Error('Maps is not configured. Enable MAPS_USE_MOCK=true for local development.');
   }
 
   async estimateRouteDistance(): Promise<never> {

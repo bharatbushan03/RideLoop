@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { JoinPage, RequireAuth } from './auth';
 import Layout from './components/Layout';
+import { SecurityPage, SystemHealthPage } from './pages/system-health';
 import {
   AnnouncementsPage,
   AuditPage,
@@ -37,6 +38,8 @@ export default function App() {
                 <Route path="bookings" element={<BookingsPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="announcements" element={<AnnouncementsPage />} />
+                <Route path="health" element={<SystemHealthPage />} />
+                <Route path="security" element={<SecurityPage />} />
                 <Route path="audit" element={<AuditPage />} />
               </Route>
               <Route path="/org/:orgId" element={<Layout mode="organization" />}>
@@ -47,6 +50,8 @@ export default function App() {
                 <Route path="bookings" element={<BookingsPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="announcements" element={<AnnouncementsPage />} />
+                <Route path="health" element={<SystemHealthPage />} />
+                <Route path="security" element={<SecurityPage />} />
               </Route>
               <Route path="*" element={<RootRedirect />} />
             </Routes>

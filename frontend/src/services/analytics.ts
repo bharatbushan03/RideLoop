@@ -50,9 +50,7 @@ export const useAnalytics = (_org?: string) => {
           });
         }
         setSeries(days);
-        setOrgBars([
-          { name: 'All organizations', rides: rides.length, bookings: bookings.length },
-        ]);
+        setOrgBars([{ name: 'All organizations', rides: rides.length, bookings: bookings.length }]);
       })
       .catch(() => {
         if (!cancelled) {

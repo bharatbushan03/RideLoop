@@ -176,13 +176,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return await loadProfile(currentUserId);
   }, [loadProfile, session]);
 
-  const loadOrganization = useCallback(async (userId: string): Promise<Organization | null> => {
-    const profile = await loadProfile(userId);
-    if (!profile || !profile.organization_id) {
-      return null;
-    }
-    return await fetchOrganization(profile.organization_id);
-  }, [loadProfile]);
+  const loadOrganization = useCallback(
+    async (userId: string): Promise<Organization | null> => {
+      const profile = await loadProfile(userId);
+      if (!profile || !profile.organization_id) {
+        return null;
+      }
+      return await fetchOrganization(profile.organization_id);
+    },
+    [loadProfile],
+  );
 
   const refreshOrganization = useCallback(async (): Promise<Organization | null> => {
     let currentUserId = session?.user.id;
@@ -279,7 +282,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setOrganization,
       logout,
     }),
-    [session, profile, organization, isLoading, authError, refreshProfile, refreshOrganization, logout],
+    [
+      session,
+      profile,
+      organization,
+      isLoading,
+      authError,
+      refreshProfile,
+      refreshOrganization,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

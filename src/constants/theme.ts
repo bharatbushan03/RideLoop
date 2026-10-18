@@ -1,6 +1,6 @@
 /**
  * RideLoop Design System Theme
- * 
+ *
  * Complete theme configuration combining colors, typography, spacing, and layout.
  * Use this as the single source of truth for all design tokens.
  */

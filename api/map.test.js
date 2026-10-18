@@ -42,7 +42,10 @@ test('list pages reject unbounded limits', () => {
 test('report decisions only allow the stored statuses', () => {
   assert.equal(reportDecision('deleted'), null);
   assert.equal(reportDecision('open')?.resolved_at, null);
-  assert.equal(reportDecision('actioned', new Date('2026-10-17T00:00:00.000Z'))?.status, 'actioned');
+  assert.equal(
+    reportDecision('actioned', new Date('2026-10-17T00:00:00.000Z'))?.status,
+    'actioned',
+  );
 });
 
 test('moderators cannot widen their org filter', () => {

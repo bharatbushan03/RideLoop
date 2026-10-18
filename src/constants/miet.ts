@@ -12,7 +12,7 @@ export const MIET_COLLEGE_NAME = 'MIET College';
  */
 export const MIET_COLLEGE_LOCATION = {
   latitude: 32.7273, // Placeholder latitude - update with actual MIET College coordinates
-  longitude: 74.8570, // Placeholder longitude - update with actual MIET College coordinates
+  longitude: 74.857, // Placeholder longitude - update with actual MIET College coordinates
 };
 
 /**

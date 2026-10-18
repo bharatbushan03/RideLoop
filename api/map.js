@@ -8,7 +8,9 @@ const ORG_STATUSES = new Set(['active', 'inactive', 'suspended', 'banned']);
 export function pageWindow(query = {}) {
   const limitValue = Number(query.limit);
   const offsetValue = Number(query.offset);
-  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.trunc(limitValue))) : 50;
+  const limit = Number.isFinite(limitValue)
+    ? Math.min(100, Math.max(1, Math.trunc(limitValue)))
+    : 50;
   const offset = Number.isFinite(offsetValue) ? Math.max(0, Math.trunc(offsetValue)) : 0;
   return { limit, offset };
 }
@@ -18,7 +20,10 @@ export function toCsv(rows) {
   if (!list.length) return '';
   const keys = Object.keys(list[0]);
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-  return [keys.map(cell).join(','), ...list.map((row) => keys.map((key) => cell(row[key])).join(','))].join('\n');
+  return [
+    keys.map(cell).join(','),
+    ...list.map((row) => keys.map((key) => cell(row[key])).join(',')),
+  ].join('\n');
 }
 
 export function isUuid(value) {
@@ -29,7 +34,8 @@ export function isUuid(value) {
 }
 
 export function parseCoordinate(value, min, max) {
-  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
+  const number =
+    typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
   if (!Number.isFinite(number) || number < min || number > max) return null;
   return number;
 }

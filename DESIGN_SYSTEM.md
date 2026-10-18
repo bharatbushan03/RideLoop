@@ -30,100 +30,108 @@ import { componentStyles } from '@/constants/componentStyles';
 ## Colors
 
 ### Primary - Deep Midnight Navy (#0F2942)
+
 Used for primary CTAs, headers, navigation, and high-emphasis elements. Provides institutional stability.
 
 ```tsx
-theme.colors.primary.DEFAULT     // #0F2942 - Main primary color
-theme.colors.primary.light       // #314863 - Lighter variant
-theme.colors.primary.dark        // #001428 - Darker variant
-theme.colors.primary.container   // Container background
+theme.colors.primary.DEFAULT; // #0F2942 - Main primary color
+theme.colors.primary.light; // #314863 - Lighter variant
+theme.colors.primary.dark; // #001428 - Darker variant
+theme.colors.primary.container; // Container background
 ```
 
 ### Secondary - Emerald Green (#10B981)
+
 Dedicated to trust mechanics: verification badges, confirmations, completed checkpoints.
 
 ```tsx
-theme.colors.secondary.DEFAULT   // #10B981 - Main secondary
-theme.colors.state.success       // Same as secondary
-theme.colors.special.verifiedBg  // #ECFDF5 - Badge background
+theme.colors.secondary.DEFAULT; // #10B981 - Main secondary
+theme.colors.state.success; // Same as secondary
+theme.colors.special.verifiedBg; // #ECFDF5 - Badge background
 ```
 
 ### Tertiary - Warm Amber (#F59E0B)
+
 Non-punitive operational notices: seat warnings, detour alerts.
 
 ```tsx
-theme.colors.tertiary.DEFAULT    // #F59E0B
-theme.colors.state.warning       // Same as tertiary
+theme.colors.tertiary.DEFAULT; // #F59E0B
+theme.colors.state.warning; // Same as tertiary
 ```
 
 ### Surface Colors - Light and Airy
+
 Light backgrounds creating a calm, open feel.
 
 ```tsx
-theme.colors.background.DEFAULT          // #f8f9ff - Main background
-theme.colors.surface.containerLowest     // #ffffff - Cards
-theme.colors.surface.container           // #e5eeff - Subtle containers
+theme.colors.background.DEFAULT; // #f8f9ff - Main background
+theme.colors.surface.containerLowest; // #ffffff - Cards
+theme.colors.surface.container; // #e5eeff - Subtle containers
 ```
 
 ### Text Colors
+
 High contrast for readability.
 
 ```tsx
-theme.colors.text.primary       // #0b1c30 - Main text
-theme.colors.text.secondary     // #43474d - Secondary text
-theme.colors.text.tertiary      // #64748B - Subtle text
+theme.colors.text.primary; // #0b1c30 - Main text
+theme.colors.text.secondary; // #43474d - Secondary text
+theme.colors.text.tertiary; // #64748B - Subtle text
 ```
 
 ## Typography
 
 ### Headlines - Plus Jakarta Sans
+
 Friendly, contemporary tone for structural elements.
 
 ```tsx
-theme.typography.headline.xl    // 32px/40px - Hero headlines
-theme.typography.headline.lg    // 24px/32px - Screen titles
-theme.typography.headline.md    // 20px/28px - Section headers
-theme.typography.headline.sm    // 18px/24px - Subsection headers
+theme.typography.headline.xl; // 32px/40px - Hero headlines
+theme.typography.headline.lg; // 24px/32px - Screen titles
+theme.typography.headline.md; // 20px/28px - Section headers
+theme.typography.headline.sm; // 18px/24px - Subsection headers
 ```
 
 ### Body - Inter
+
 High-density functional data.
 
 ```tsx
-theme.typography.body.lg        // 16px/24px - Primary content
-theme.typography.body.md        // 14px/20px - Secondary content
-theme.typography.body.sm        // 12px/16px - Small text
+theme.typography.body.lg; // 16px/24px - Primary content
+theme.typography.body.md; // 14px/20px - Secondary content
+theme.typography.body.sm; // 12px/16px - Small text
 ```
 
 ### Labels - Inter (Medium-weight)
 
 ```tsx
-theme.typography.label.lg       // 14px/20px - Button text
-theme.typography.label.md       // 12px/16px - Chips, badges
-theme.typography.label.sm       // 11px/14px - Micro labels
+theme.typography.label.lg; // 14px/20px - Button text
+theme.typography.label.md; // 12px/16px - Chips, badges
+theme.typography.label.sm; // 11px/14px - Micro labels
 ```
 
 ### Numeric - Tabular Figures
+
 For prices, seat counts, timestamps.
 
 ```tsx
-theme.typography.numeric.lg     // With tabular-nums
-theme.typography.numeric.md
-theme.typography.numeric.sm
+theme.typography.numeric.lg; // With tabular-nums
+theme.typography.numeric.md;
+theme.typography.numeric.sm;
 ```
 
 ## Spacing
 
 ```tsx
-theme.spacing.xs          // 4px - Tight within components
-theme.spacing.sm          // 8px - Related components
-theme.spacing.md          // 16px - Independent sections
-theme.spacing.lg          // 24px - Large gaps
-theme.spacing.xl          // 32px - Extra large
+theme.spacing.xs; // 4px - Tight within components
+theme.spacing.sm; // 8px - Related components
+theme.spacing.md; // 16px - Independent sections
+theme.spacing.lg; // 24px - Large gaps
+theme.spacing.xl; // 32px - Extra large
 
 // Semantic
-theme.spacing.gutter      // 16px - Screen margins (mobile)
-theme.spacing.cardPadding // 16px - Card internal padding
+theme.spacing.gutter; // 16px - Screen margins (mobile)
+theme.spacing.cardPadding; // 16px - Card internal padding
 ```
 
 ## Layout
@@ -131,20 +139,20 @@ theme.spacing.cardPadding // 16px - Card internal padding
 ### Border Radius
 
 ```tsx
-theme.layout.radius.sm        // 4px - Small elements
-theme.layout.radius.md        // 12px - Buttons, inputs
-theme.layout.radius.lg        // 16px - Cards
-theme.layout.radius.xl        // 24px - Modal tops
-theme.layout.radius.full      // 9999px - Pills, badges
+theme.layout.radius.sm; // 4px - Small elements
+theme.layout.radius.md; // 12px - Buttons, inputs
+theme.layout.radius.lg; // 16px - Cards
+theme.layout.radius.xl; // 24px - Modal tops
+theme.layout.radius.full; // 9999px - Pills, badges
 ```
 
 ### Component Heights
 
 ```tsx
-theme.layout.height.button        // 48px
-theme.layout.height.input         // 48px
-theme.layout.height.avatar        // 44px
-theme.layout.height.chip          // 32px
+theme.layout.height.button; // 48px
+theme.layout.height.input; // 48px
+theme.layout.height.avatar; // 44px
+theme.layout.height.chip; // 32px
 ```
 
 ## Elevation
@@ -152,9 +160,9 @@ theme.layout.height.chip          // 32px
 Soft, tinted ambient shadows (not heavy drop-shadows).
 
 ```tsx
-theme.elevation.level1    // Cards & modules
-theme.elevation.level2    // Floating trays
-theme.elevation.level3    // Modals & overlays
+theme.elevation.level1; // Cards & modules
+theme.elevation.level2; // Floating trays
+theme.elevation.level3; // Modals & overlays
 ```
 
 ## Component Styles
@@ -195,11 +203,11 @@ Pre-built styles for common components:
 ### Inputs
 
 ```tsx
-<TextInput 
+<TextInput
   style={[
     componentStyles.input,
     isFocused && componentStyles.inputFocused,
-    hasError && componentStyles.inputError
+    hasError && componentStyles.inputError,
   ]}
 />
 ```
@@ -248,17 +256,19 @@ Pre-built styles for common components:
 ## Best Practices
 
 ### 1. Use Light Backgrounds
+
 The design system prioritizes light, airy surfaces. Avoid dark themes or heavy backgrounds.
 
 ```tsx
 // ✅ Good
-backgroundColor: theme.colors.background.DEFAULT // #f8f9ff
+backgroundColor: theme.colors.background.DEFAULT; // #f8f9ff
 
 // ❌ Avoid
-backgroundColor: '#000000' // Too dark
+backgroundColor: '#000000'; // Too dark
 ```
 
 ### 2. Emphasize Verification
+
 Trust mechanics should be visually prominent using emerald green.
 
 ```tsx
@@ -317,38 +327,41 @@ Trust mechanics should be visually prominent using emerald green.
 If you're updating existing components:
 
 1. Replace old color references:
+
    ```tsx
    // Old
-   colors.brand.primary
-   
+   colors.brand.primary;
+
    // New
-   theme.colors.primary.DEFAULT
+   theme.colors.primary.DEFAULT;
    ```
 
 2. Update typography:
+
    ```tsx
    // Old
    fontFamily: 'Outfit_600SemiBold'
    fontSize: 18
-   
+
    // New
    ...theme.typography.headline.sm
    ```
 
 3. Use spacing tokens:
+
    ```tsx
    // Old
-   padding: 16
-   
+   padding: 16;
+
    // New
-   padding: theme.spacing.md
+   padding: theme.spacing.md;
    ```
 
 4. Apply component styles:
    ```tsx
    // Old
    <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
-   
+
    // New
    <View style={componentStyles.card}>
    ```

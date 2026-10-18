@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import { apiBase, apiJson } from './lib/api';
@@ -35,6 +43,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [admin, setAdmin] = useState<AdminSession | null>(adminDevOpen ? openAdmin : null);
   const [ready, setReady] = useState(adminDevOpen);
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     if (adminDevOpen) return;
@@ -60,16 +69,33 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         setReady(true);
       }
     });
+    const onExpired = () => {
+      setExpired(true);
+      setAdmin(null);
+      void supabase.auth.signOut();
+    };
+    window.addEventListener('rideloop-session-expired', onExpired);
     return () => {
       active = false;
       listener.subscription.unsubscribe();
+      window.removeEventListener('rideloop-session-expired', onExpired);
     };
   }, []);
 
   if (!ready) {
     return <p style={{ padding: 24, color: '#94a3b8' }}>Checking your session…</p>;
   }
-  if (!admin) return <SignIn onSignedIn={setAdmin} />;
+  if (!admin) {
+    return (
+      <SignIn
+        expired={expired}
+        onSignedIn={(session) => {
+          setExpired(false);
+          setAdmin(session);
+        }}
+      />
+    );
+  }
   if (!admin.devOpen && admin.role === 'moderator' && !admin.organizationId) {
     return (
       <p style={{ padding: 24 }}>
@@ -86,7 +112,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>;
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminSession) => void }) {
+function SignIn({
+  expired,
+  onSignedIn,
+}: {
+  expired: boolean;
+  onSignedIn: (admin: AdminSession) => void;
+}) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,9 +158,12 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminSession) => void }) {
     <form onSubmit={(event) => void submit(event)} style={card}>
       <h1 style={{ marginTop: 0 }}>RideLoop Admin</h1>
       <p style={{ color: '#94a3b8' }}>
-        Sign in with the email that has a platform or organization admin role. First-time members
-        still use the invitation link from their email.
+        Sign in with the email that has a platform or organization admin role. RideLoop uses an
+        email link, not a password. First-time members still use the invitation link.
       </p>
+      {expired ? (
+        <p style={{ color: '#fcd34d' }}>Your session expired. Request a new sign-in link.</p>
+      ) : null}
       <input
         type="email"
         required

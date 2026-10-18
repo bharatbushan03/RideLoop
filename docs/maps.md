@@ -23,22 +23,22 @@ Strict **A → B** only:
 
 ## Environment variables
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `MAPS_USE_OSM` | Optional | Set `true` to use OpenStreetMap and Nominatim. |
-| `GOOGLE_MAPS_API_KEY` | Optional | Google provider key when OSM is disabled. |
-| `GOOGLE_PLACES_API_KEY` | Optional | Google Places REST key when OSM is disabled. |
-| `MAPS_USE_MOCK` | Optional | Set `true` to force the **mock provider** in non-production builds. |
-| `APP_ENV` | Optional | When `production`, mock provider is **always disabled**. |
+| Variable                | Required | Description                                                         |
+| ----------------------- | -------- | ------------------------------------------------------------------- |
+| `MAPS_USE_OSM`          | Optional | Set `true` to use OpenStreetMap and Nominatim.                      |
+| `GOOGLE_MAPS_API_KEY`   | Optional | Google provider key when OSM is disabled.                           |
+| `GOOGLE_PLACES_API_KEY` | Optional | Google Places REST key when OSM is disabled.                        |
+| `MAPS_USE_MOCK`         | Optional | Set `true` to force the **mock provider** in non-production builds. |
+| `APP_ENV`               | Optional | When `production`, mock provider is **always disabled**.            |
 
 ## Providers
 
-| Provider | When active | Production |
-| --- | --- | --- |
-| **OpenStreetMap** | `MAPS_USE_OSM=true` or Google is not configured | Yes |
-| **Google Maps** | OSM is disabled and `GOOGLE_MAPS_API_KEY` is configured | Yes |
-| **Mock** | `MAPS_USE_MOCK=true` | No when production |
-| **None** | Google Maps is not configured | Empty results and errors |
+| Provider          | When active                                             | Production               |
+| ----------------- | ------------------------------------------------------- | ------------------------ |
+| **OpenStreetMap** | `MAPS_USE_OSM=true` or Google is not configured         | Yes                      |
+| **Google Maps**   | OSM is disabled and `GOOGLE_MAPS_API_KEY` is configured | Yes                      |
+| **Mock**          | `MAPS_USE_MOCK=true`                                    | No when production       |
+| **None**          | Google Maps is not configured                           | Empty results and errors |
 
 Mock predictions are labeled **"MOCK — development only"**. Mock coordinates use deterministic Bay Area pilot locations.
 

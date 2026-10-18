@@ -1,7 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { colors } from '@/constants/colors';
-import { tabBarStyle } from '@/constants/tab-bar';
+import { tabBarItemStyle, tabBarStyle } from '@/constants/tab-bar';
 import { typography } from '@/constants/typography';
 
 // Import tab screens
@@ -53,6 +53,7 @@ export function TabNavigator() {
           marginTop: 1,
         },
         tabBarStyle,
+        tabBarItemStyle,
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -70,6 +71,7 @@ export function TabNavigator() {
         component={FindScreen}
         options={{
           title: 'Find Ride',
+          tabBarLabel: 'Find',
           tabBarAccessibilityLabel: 'Find Ride tab',
           tabBarIcon: ({ color }) => <TabIcon glyph="⌕" color={color} />,
         }}
@@ -79,6 +81,7 @@ export function TabNavigator() {
         component={OfferScreen}
         options={{
           title: 'Offer Ride',
+          tabBarLabel: 'Offer',
           tabBarAccessibilityLabel: 'Offer Ride tab',
           tabBarIcon: ({ color }) => <TabIcon glyph="▷" color={color} />,
         }}
@@ -88,6 +91,7 @@ export function TabNavigator() {
         component={MyRidesScreen}
         options={{
           title: 'My Rides',
+          tabBarLabel: 'Rides',
           tabBarAccessibilityLabel: 'My Rides tab',
           tabBarIcon: ({ color }) => <TabIcon glyph="☰" color={color} />,
         }}

@@ -244,7 +244,8 @@ export async function createMember(supabase, admin, body) {
       });
       if (invited.error || !invited.data.user) {
         const existingId = await authUserId(email);
-        if (!existingId) throw new Error(invited.error?.message || 'Could not email the invitation.');
+        if (!existingId)
+          throw new Error(invited.error?.message || 'Could not email the invitation.');
         return attachExisting(supabase, invite.id, existingId, {
           full_name: name,
           phone,
@@ -285,7 +286,9 @@ export async function createMember(supabase, admin, body) {
 export async function listInvitations(supabase, organizationId) {
   const { data, error } = await supabase
     .from('pilot_invitations')
-    .select('id, code, email, role_hint, status, uses, max_uses, created_by, created_at, expires_at, used_at')
+    .select(
+      'id, code, email, role_hint, status, uses, max_uses, created_by, created_at, expires_at, used_at',
+    )
     .order('created_at', { ascending: false })
     .limit(1000);
   if (error) throw error;

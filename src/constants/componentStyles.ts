@@ -1,6 +1,6 @@
 /**
  * RideLoop Component Styles
- * 
+ *
  * Pre-defined component styles following the design system.
  * Use these as base styles for consistent UI components.
  */

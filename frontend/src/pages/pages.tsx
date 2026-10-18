@@ -340,7 +340,13 @@ const AnalyticsPage: React.FC = () => {
                   }}
                 />
                 <Legend />
-                <Line type="monotone" dataKey="rides" stroke="#22c55e" strokeWidth={2} name="Rides" />
+                <Line
+                  type="monotone"
+                  dataKey="rides"
+                  stroke="#22c55e"
+                  strokeWidth={2}
+                  name="Rides"
+                />
                 <Line
                   type="monotone"
                   dataKey="bookings"
@@ -379,26 +385,26 @@ const Profile: React.FC<Profile & { onEdit?: () => void; onDelete?: () => void }
   <TableRow>
     <TableData>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-      <div
-        style={{
-          width: '36px',
-          height: '36px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle at 30% 30%, #667eea, #764ba2)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '14px',
-          fontWeight: 'bold',
-          color: 'white',
-        }}
-      >
-        {name.charAt(0).toUpperCase()}
-      </div>
-      <div>
-        <div style={{ color: '#fff' }}>{name}</div>
-        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{email}</div>
-      </div>
+        <div
+          style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '50%',
+            background: 'radial-gradient(circle at 30% 30%, #667eea, #764ba2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '14px',
+            fontWeight: 'bold',
+            color: 'white',
+          }}
+        >
+          {name.charAt(0).toUpperCase()}
+        </div>
+        <div>
+          <div style={{ color: '#fff' }}>{name}</div>
+          <div style={{ fontSize: '12px', color: '#94a3b8' }}>{email}</div>
+        </div>
       </div>
     </TableData>
     <TableData>{role}</TableData>
@@ -475,7 +481,11 @@ const Booking: React.FC<Booking> = ({
     <TableData>{date}</TableData>
     <TableData>{seats} seat(s)</TableData>
     <TableData>
-      <StatusBadgeNormal active={['accepted', 'confirmed', 'completed'].includes(status.toLowerCase())}>{status}</StatusBadgeNormal>
+      <StatusBadgeNormal
+        active={['accepted', 'confirmed', 'completed'].includes(status.toLowerCase())}
+      >
+        {status}
+      </StatusBadgeNormal>
     </TableData>
     <TableData>{new Date(created).toLocaleString()}</TableData>
   </TableRow>
@@ -844,9 +854,18 @@ const OrganizationManager: React.FC = () => {
                 {selectedOrganization.status}
               </StatusBadgeNormal>
             </StatValue>
-            <ItemRow><ItemName>Location</ItemName><ItemValue>{selectedOrganization.location}</ItemValue></ItemRow>
-            <ItemRow><ItemName>Users</ItemName><ItemValue>{selectedOrganization.users}</ItemValue></ItemRow>
-            <ItemRow><ItemName>Admins</ItemName><ItemValue>{selectedOrganization.admins}</ItemValue></ItemRow>
+            <ItemRow>
+              <ItemName>Location</ItemName>
+              <ItemValue>{selectedOrganization.location}</ItemValue>
+            </ItemRow>
+            <ItemRow>
+              <ItemName>Users</ItemName>
+              <ItemValue>{selectedOrganization.users}</ItemValue>
+            </ItemRow>
+            <ItemRow>
+              <ItemName>Admins</ItemName>
+              <ItemValue>{selectedOrganization.admins}</ItemValue>
+            </ItemRow>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {[
                 ['Users', 'users'],
@@ -867,89 +886,106 @@ const OrganizationManager: React.FC = () => {
             </div>
             <Button
               onClick={async () => {
-                const nextStatus = selectedOrganization.status === 'Active' ? 'Suspended' : 'Active';
+                const nextStatus =
+                  selectedOrganization.status === 'Active' ? 'Suspended' : 'Active';
                 setSaving(true);
                 try {
                   await updateOrganization(selectedOrganization.id, nextStatus);
                   window.location.reload();
                 } catch (err) {
-                  setSaveError(err instanceof Error ? err.message : 'Could not update organization.');
+                  setSaveError(
+                    err instanceof Error ? err.message : 'Could not update organization.',
+                  );
                 } finally {
                   setSaving(false);
                 }
               }}
               disabled={saving}
             >
-              {saving ? 'Saving…' : selectedOrganization.status === 'Active' ? 'Suspend organization' : 'Activate organization'}
+              {saving
+                ? 'Saving…'
+                : selectedOrganization.status === 'Active'
+                  ? 'Suspend organization'
+                  : 'Activate organization'}
             </Button>
             {saveError && <p role="alert">{saveError}</p>}
           </StatCard>
         </Grid>
-      ) : <Grid>
-        {organizations.map((org) => (
-          <StatCard
-            key={org.id}
-            style={{
-              background: `radial-gradient(circle at 30% 30%, ${org.status === 'Active' ? '#22c55e' : '#eab308'}22, ${org.status === 'Active' ? '#22c55e' : '#eab308'}11)`,
-              cursor: 'pointer',
-            }}
-            onClick={() => navigate(`/admin/organizations/${encodeURIComponent(org.id)}`)}
-          >
-            <StatLabel>Organization</StatLabel>
-            <StatValue
+      ) : (
+        <Grid>
+          {organizations.map((org) => (
+            <StatCard
+              key={org.id}
               style={{
-                background: '#000',
-                padding: '10px 20px',
-                borderRadius: '8px',
-                display: 'inline-block',
-                marginBottom: '15px',
+                background: `radial-gradient(circle at 30% 30%, ${org.status === 'Active' ? '#22c55e' : '#eab308'}22, ${org.status === 'Active' ? '#22c55e' : '#eab308'}11)`,
+                cursor: 'pointer',
               }}
+              onClick={() => navigate(`/admin/organizations/${encodeURIComponent(org.id)}`)}
             >
-              {org.name}
-            </StatValue>
-            <ItemRow>
-              <ItemName>Location</ItemName>
-              <ItemValue>{org.location}</ItemValue>
-            </ItemRow>
-            <ItemRow>
-              <ItemName>Users</ItemName>
-              <ItemValue>{org.users}</ItemValue>
-            </ItemRow>
-            <ItemRow>
-              <ItemName>Active Rides</ItemName>
-              <ItemValue>{org.activeRides}</ItemValue>
-            </ItemRow>
-            <ItemRow>
-              <ItemName>Admins</ItemName>
-              <ItemValue>{org.admins}</ItemValue>
-            </ItemRow>
-            <ItemRow>
-              <ItemName>Status</ItemName>
-              <ItemValue>
-                <StatusBadgeNormal active={org.status === 'Active'}>{org.status}</StatusBadgeNormal>
-              </ItemValue>
-            </ItemRow>
-            <Button onClick={(event) => {
-              event.stopPropagation();
-              navigate(`/admin/users?org=${encodeURIComponent(org.id)}`);
-            }}>
-              View organization users
-            </Button>
-          </StatCard>
-        ))}
-      </Grid>}
+              <StatLabel>Organization</StatLabel>
+              <StatValue
+                style={{
+                  background: '#000',
+                  padding: '10px 20px',
+                  borderRadius: '8px',
+                  display: 'inline-block',
+                  marginBottom: '15px',
+                }}
+              >
+                {org.name}
+              </StatValue>
+              <ItemRow>
+                <ItemName>Location</ItemName>
+                <ItemValue>{org.location}</ItemValue>
+              </ItemRow>
+              <ItemRow>
+                <ItemName>Users</ItemName>
+                <ItemValue>{org.users}</ItemValue>
+              </ItemRow>
+              <ItemRow>
+                <ItemName>Active Rides</ItemName>
+                <ItemValue>{org.activeRides}</ItemValue>
+              </ItemRow>
+              <ItemRow>
+                <ItemName>Admins</ItemName>
+                <ItemValue>{org.admins}</ItemValue>
+              </ItemRow>
+              <ItemRow>
+                <ItemName>Status</ItemName>
+                <ItemValue>
+                  <StatusBadgeNormal active={org.status === 'Active'}>
+                    {org.status}
+                  </StatusBadgeNormal>
+                </ItemValue>
+              </ItemRow>
+              <Button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  navigate(`/admin/users?org=${encodeURIComponent(org.id)}`);
+                }}
+              >
+                View organization users
+              </Button>
+            </StatCard>
+          ))}
+        </Grid>
+      )}
       {showAddModal && (
         <Modal title="Create organization" onClose={() => setShowAddModal(false)}>
           <div style={{ display: 'grid', gap: 12 }}>
             <input
               placeholder="Organization name"
               value={newOrganization.name}
-              onChange={(event) => setNewOrganization({ ...newOrganization, name: event.target.value })}
+              onChange={(event) =>
+                setNewOrganization({ ...newOrganization, name: event.target.value })
+              }
             />
             <input
               placeholder="Organization hub / location"
               value={newOrganization.location}
-              onChange={(event) => setNewOrganization({ ...newOrganization, location: event.target.value })}
+              onChange={(event) =>
+                setNewOrganization({ ...newOrganization, location: event.target.value })
+              }
             />
             <Button
               type="button"
@@ -1012,7 +1048,9 @@ const OrganizationManager: React.FC = () => {
                   setNewOrganization({ name: '', location: '', latitude: '', longitude: '' });
                   window.location.reload();
                 } catch (err) {
-                  setSaveError(err instanceof Error ? err.message : 'Could not create organization.');
+                  setSaveError(
+                    err instanceof Error ? err.message : 'Could not create organization.',
+                  );
                 } finally {
                   setSaving(false);
                 }
@@ -1070,7 +1108,11 @@ const UserManager: React.FC = () => {
         </div>
         {scopedOrg && <Button onClick={() => setShowInvite(true)}>+ Create User</Button>}
       </Header>
-      {loadError && <p role="alert" style={{ color: '#f87171' }}>{loadError}</p>}
+      {loadError && (
+        <p role="alert" style={{ color: '#f87171' }}>
+          {loadError}
+        </p>
+      )}
 
       <Table>
         <thead>
@@ -1112,9 +1154,22 @@ const UserManager: React.FC = () => {
       {showInvite && (
         <Modal title="Create organization user" onClose={() => setShowInvite(false)}>
           <div style={{ display: 'grid', gap: '12px' }}>
-            <input placeholder="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-            <input placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            <input placeholder="Phone (optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <input
+              placeholder="Full name"
+              value={form.full_name}
+              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+            />
+            <input
+              placeholder="Email"
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <input
+              placeholder="Phone (optional)"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
             {error && <div style={{ color: '#f87171' }}>{error}</div>}
             <Button onClick={() => void submitInvite()} disabled={saving}>
               {saving ? 'Creating…' : 'Create user'}

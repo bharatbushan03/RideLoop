@@ -2,6 +2,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import https from 'node:https';
+import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -29,6 +30,17 @@ import {
   redeemInvitation,
   validEmail,
 } from './members.js';
+import {
+  UNATTRIBUTED,
+  categoryFor,
+  createCollector,
+  incidentsFor,
+  mergeRows,
+  organizationRows,
+  shouldMeasure,
+  summarize,
+  windowMinutes,
+} from './metrics.js';
 
 dotenv.config();
 
@@ -95,6 +107,58 @@ const origins = (process.env.CORS_ORIGIN || '')
   .filter(Boolean);
 
 const app = express();
+const collector = createCollector();
+const orgCache = new Map();
+
+function bearerToken(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7) : '';
+}
+
+async function organizationForToken(token) {
+  const hash = createHash('sha256').update(token).digest('hex');
+  const cached = orgCache.get(hash);
+  if (cached && cached.expires > Date.now()) return cached.organizationId;
+  const { data, error } = await supabase.auth.getUser(token);
+  let organizationId = null;
+  if (!error && data.user) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('organization_id')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    organizationId = profile?.organization_id ?? null;
+  }
+  orgCache.set(hash, { organizationId, expires: Date.now() + 5 * 60 * 1000 });
+  return organizationId;
+}
+
+app.use((req, res, next) => {
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    if (!shouldMeasure(req.originalUrl)) return;
+    const sample = {
+      at: Date.now(),
+      path: req.originalUrl,
+      category: categoryFor(req.originalUrl),
+      status: res.statusCode,
+      ms: Number(process.hrtime.bigint() - started) / 1e6,
+      organizationId: req.metricsOrg || null,
+    };
+    const token = sample.organizationId ? '' : bearerToken(req);
+    if (!token) {
+      collector.add(sample);
+      return;
+    }
+    organizationForToken(token)
+      .then((organizationId) => {
+        sample.organizationId = organizationId;
+        collector.add(sample);
+      })
+      .catch(() => collector.add(sample));
+  });
+  next();
+});
 app.use(cors({ origin: origins.length > 0 ? origins : true }));
 for (const prefix of PROXY_PREFIXES) {
   app.use(prefix, proxySupabase);
@@ -122,7 +186,11 @@ async function requireAdmin(req, res, next) {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token && process.env.ADMIN_OPEN_ACCESS === 'true') {
-      const { data } = await supabase.from('user_roles').select('user_id').eq('role', 'admin').limit(1);
+      const { data } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'admin')
+        .limit(1);
       req.admin = {
         id: data?.[0]?.user_id ?? null,
         role: 'admin',
@@ -153,15 +221,20 @@ async function requireAdmin(req, res, next) {
     const profile = unwrap(
       await supabase
         .from('profiles')
-        .select('organization_id')
+        .select('organization_id, account_status')
         .eq('id', data.user.id)
         .maybeSingle(),
     );
+    if (profile?.account_status === 'suspended' || profile?.account_status === 'banned') {
+      res.status(403).json({ error: 'This account is disabled.' });
+      return;
+    }
     req.admin = {
       id: data.user.id,
       role,
       organizationId: profile?.organization_id ?? null,
     };
+    if (role === 'moderator' && profile?.organization_id) req.metricsOrg = profile.organization_id;
     next();
   } catch (err) {
     console.error(err);
@@ -170,16 +243,37 @@ async function requireAdmin(req, res, next) {
 }
 
 function health(_req, res) {
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    privileged: keyRole(serviceKey) === 'service_role',
-  });
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+}
+
+async function databaseState() {
+  const query = supabase.from('organizations').select('id').limit(1);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve('down'), 2000));
+  try {
+    const result = await Promise.race([
+      query.then(({ error }) => (error ? 'down' : 'up')),
+      timeout,
+    ]);
+    return result;
+  } catch {
+    return 'down';
+  }
 }
 
 app.get('/', health);
 app.get('/health', health);
 app.get('/api/health', health);
+app.get(
+  '/api/health/ready',
+  route(async (_req, res) => {
+    const database = await databaseState();
+    if (database !== 'up') {
+      res.status(503).json({ ready: false });
+      return;
+    }
+    res.json({ ready: true });
+  }),
+);
 
 app.post(
   '/api/auth/lookup',
@@ -196,7 +290,11 @@ app.post(
 app.post(
   '/api/auth/redeem',
   route(async (req, res) => {
-    const result = await redeemInvitation(supabase, normalizeEmail(req.body?.email), req.body?.code);
+    const result = await redeemInvitation(
+      supabase,
+      normalizeEmail(req.body?.email),
+      req.body?.code,
+    );
     if (result.error) {
       res.status(result.status || 400).json({ error: result.error });
       return;
@@ -206,7 +304,7 @@ app.post(
 );
 
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health') {
+  if (req.path === '/health' || req.path === '/health/ready') {
     next();
     return;
   }
@@ -260,16 +358,23 @@ app.get(
     const profile = unwrap(
       await supabase
         .from('profiles')
-        .select('full_name, email, organization_id')
+        .select('full_name, email, organization_id, account_status')
         .eq('id', req.admin.id)
         .maybeSingle(),
     );
+    let lastSignIn = null;
+    if (req.admin.id) {
+      const { data: authUser } = await supabase.auth.admin.getUserById(req.admin.id);
+      lastSignIn = authUser?.user?.last_sign_in_at ?? null;
+    }
     res.json({
       id: req.admin.id,
       role: req.admin.role,
       organizationId: req.admin.organizationId,
       name: profile?.full_name || profile?.email || 'Admin',
       email: profile?.email || '',
+      accountStatus: profile?.account_status || 'active',
+      lastSignIn,
     });
   }),
 );
@@ -402,11 +507,16 @@ app.put(
       }
       patch.status = status;
     }
-    if (typeof req.body?.name === 'string' && req.body.name.trim()) patch.name = req.body.name.trim();
+    if (typeof req.body?.name === 'string' && req.body.name.trim())
+      patch.name = req.body.name.trim();
     if (typeof req.body?.transport_hub === 'string' && req.body.transport_hub.trim()) {
       patch.transport_hub = req.body.transport_hub.trim();
     }
-    if (req.body?.config && typeof req.body.config === 'object' && !Array.isArray(req.body.config)) {
+    if (
+      req.body?.config &&
+      typeof req.body.config === 'object' &&
+      !Array.isArray(req.body.config)
+    ) {
       patch.config = req.body.config;
     }
     if (Object.keys(patch).length === 0) {
@@ -414,12 +524,7 @@ app.put(
       return;
     }
     const data = unwrap(
-      await supabase
-        .from('organizations')
-        .update(patch)
-        .eq('id', req.params.id)
-        .select()
-        .single(),
+      await supabase.from('organizations').update(patch).eq('id', req.params.id).select().single(),
     );
     res.json(data);
   }),
@@ -466,7 +571,10 @@ app.patch(
       res.status(400).json({ error: 'Status must be active, invited, suspended, or banned.' });
       return;
     }
-    let query = supabase.from('profiles').update({ account_status: status }).eq('id', req.params.id);
+    let query = supabase
+      .from('profiles')
+      .update({ account_status: status })
+      .eq('id', req.params.id);
     if (req.admin.role !== 'admin') {
       if (!req.admin.organizationId) {
         res.status(403).json({ error: 'Your account is not assigned to an organization.' });
@@ -633,7 +741,9 @@ app.get(
       supabase.from('ride_requests').select('ride_id, created_at'),
     ]);
     const orgRows = (unwrap(orgs) ?? []).filter((org) => !orgId || org.id === orgId);
-    const rideRows = (unwrap(rides) ?? []).filter((ride) => !orgId || ride.organization_id === orgId);
+    const rideRows = (unwrap(rides) ?? []).filter(
+      (ride) => !orgId || ride.organization_id === orgId,
+    );
     const rideIds = new Set(rideRows.map((ride) => ride.id));
     const profileRows = (unwrap(profiles) ?? []).filter(
       (profile) => !orgId || profile.organization_id === orgId,
@@ -641,7 +751,9 @@ app.get(
     const requestRows = (unwrap(requests) ?? []).filter((request) =>
       orgId ? rideIds.has(request.ride_id) : true,
     );
-    res.json(analytics({ orgs: orgRows, rides: rideRows, profiles: profileRows, requests: requestRows }));
+    res.json(
+      analytics({ orgs: orgRows, rides: rideRows, profiles: profileRows, requests: requestRows }),
+    );
   }),
 );
 
@@ -687,7 +799,9 @@ app.post(
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
     if (!title || title.length > 120 || !body || body.length > 2000) {
-      res.status(400).json({ error: 'Enter a title up to 120 characters and a message up to 2000.' });
+      res
+        .status(400)
+        .json({ error: 'Enter a title up to 120 characters and a message up to 2000.' });
       return;
     }
     if (!req.admin.id) {
@@ -739,10 +853,9 @@ app.get(
       if (resource === 'profiles') {
         query = supabase
           .from('profiles')
-          .select(
-            'full_name, email, role_hint, account_status, organization:organizations(name)',
-            { count: 'exact' },
-          )
+          .select('full_name, email, role_hint, account_status, organization:organizations(name)', {
+            count: 'exact',
+          })
           .order('created_at', { ascending: false });
         if (orgId) query = query.eq('organization_id', orgId);
       } else if (resource === 'rides') {
@@ -810,9 +923,75 @@ app.get(
     if (!adminOnly(req, res)) return;
     const query = supabase
       .from('admin_audit_logs')
-      .select('id, action, created_at, actor_id, actor:profiles!actor_id(full_name)', { count: 'exact' })
+      .select('id, action, created_at, actor_id, actor:profiles!actor_id(full_name)', {
+        count: 'exact',
+      })
       .order('created_at', { ascending: false });
     await sendPage(res, query, (row) => ({ ...row, status: 'Success' }), req);
+  }),
+);
+
+async function loadMetricRows(start) {
+  const { data, error } = await supabase
+    .from('api_metric_buckets')
+    .select(
+      'bucket_minute, organization_id, category, status_class, requests, duration_sum_ms, hist',
+    )
+    .gte('bucket_minute', start.toISOString())
+    .limit(5000);
+  if (error) return { rows: collector.snapshot(), persisted: false };
+  return { rows: mergeRows(data, collector.snapshot()), persisted: true };
+}
+
+async function flushMetrics() {
+  const drained = collector.drain();
+  if (!drained.length) return;
+  const { error } = await supabase.rpc('add_api_metrics', { p_rows: drained });
+  if (error) collector.restore(drained);
+}
+
+app.get(
+  '/api/system/health',
+  route(async (req, res) => {
+    const minutes = windowMinutes(req.query.minutes);
+    const end = new Date();
+    const start = new Date(end.getTime() - minutes * 60000);
+    const orgId = scopedOrg(req.admin, queryOrg(req));
+    const database = await databaseState();
+    const loaded = await loadMetricRows(start);
+    const summary = summarize(loaded.rows, { start, end, organizationId: orgId });
+    let organizations = [];
+    let organizationName = null;
+    if (req.admin.role === 'admin' && !orgId) {
+      const orgs = unwrap(await supabase.from('organizations').select('id, name, status')) ?? [];
+      organizations = organizationRows(loaded.rows, orgs, start, end);
+    } else if (orgId) {
+      const org = unwrap(
+        await supabase
+          .from('organizations')
+          .select('id, name, status')
+          .eq('id', orgId)
+          .maybeSingle(),
+      );
+      organizationName = org?.name ?? null;
+      if (org) organizations = organizationRows(loaded.rows, [org], start, end);
+    }
+    const unattributed = orgId
+      ? null
+      : summarize(loaded.rows, { start, end, organizationId: UNATTRIBUTED });
+    res.json({
+      scope: { type: orgId ? 'organization' : 'platform', organizationId: orgId },
+      window: { start: start.toISOString(), end: end.toISOString(), minutes },
+      availability: { process: 'up', database },
+      serviceRoleConfigured: keyRole(serviceKey) === 'service_role',
+      telemetry: loaded.persisted ? (summary.measured ? 'available' : 'empty') : 'memory',
+      ...summary,
+      organizations,
+      unattributedRequests: unattributed?.requests.total ?? 0,
+      incidents: incidentsFor({ summary, database, organizationName }),
+      lastUpdated: end.toISOString(),
+      alerting: 'dashboard-only',
+    });
   }),
 );
 
@@ -837,6 +1016,10 @@ const port = Number(process.env.PORT) || 4000;
 const server = app.listen(port, '0.0.0.0', () => {
   console.warn(`RideLoop API listening on ${port}`);
 });
+const metricTimer = setInterval(() => {
+  flushMetrics().catch(() => {});
+}, 20000);
+metricTimer.unref?.();
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {

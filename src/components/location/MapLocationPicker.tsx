@@ -46,12 +46,12 @@ export function MapLocationPicker({
   fixedEndpoint,
 }: MapLocationPickerProps) {
   const mapRef = useRef<MapView>(null);
-  
+
   // Determine which point is editable and set initial active point
   const isStartFixed = fixedEndpoint === 'start';
   const isDestinationFixed = fixedEndpoint === 'destination';
   const initialActivePoint = isStartFixed ? 'destination' : isDestinationFixed ? 'start' : 'start';
-  
+
   const [activePoint, setActivePoint] = useState<'start' | 'destination'>(initialActivePoint);
   const [isResolving, setIsResolving] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
@@ -61,13 +61,13 @@ export function MapLocationPicker({
     longitude: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
+
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
     : destination
-    ? { ...DEFAULT_REGION, latitude: destination.latitude, longitude: destination.longitude }
-    : DEFAULT_REGION;
-    
+      ? { ...DEFAULT_REGION, latitude: destination.latitude, longitude: destination.longitude }
+      : DEFAULT_REGION;
+
   // Update active point when fixedEndpoint changes
   useEffect(() => {
     if (isStartFixed) {
@@ -163,7 +163,10 @@ export function MapLocationPicker({
         <Pressable
           onPress={() => !isDestinationFixed && setActivePoint('destination')}
           accessibilityRole="button"
-          accessibilityState={{ selected: activePoint === 'destination', disabled: isDestinationFixed }}
+          accessibilityState={{
+            selected: activePoint === 'destination',
+            disabled: isDestinationFixed,
+          }}
           style={[
             styles.pointButton,
             activePoint === 'destination' && styles.pointButtonActive,

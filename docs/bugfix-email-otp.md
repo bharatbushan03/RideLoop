@@ -1,16 +1,20 @@
 # Bug Fix: Email OTP Instead of Magic Link
 
 ## Issue
+
 When users attempted to sign in with email, they received a magic link in their email instead of a numeric OTP (One-Time Password) code. This prevented users from completing the expected OTP-based authentication flow.
 
 ## Root Cause
+
 The `sendOtp` function in `services/auth/index.ts` was passing `emailRedirectTo: OAUTH_CALLBACK_URL` in the options when calling `supabase.auth.signInWithOtp()` for email authentication.
 
 According to Supabase documentation:
+
 - When `emailRedirectTo` is provided → Supabase sends a **magic link**
 - When `emailRedirectTo` is omitted → Supabase sends a **6-digit OTP code**
 
 ## Solution
+
 Removed the `emailRedirectTo` parameter from the email OTP request options.
 
 ### Code Changes
@@ -18,6 +22,7 @@ Removed the `emailRedirectTo` parameter from the email OTP request options.
 **File:** `services/auth/index.ts`
 
 **Before:**
+
 ```typescript
 const payload =
   channel === 'email'
@@ -29,6 +34,7 @@ const payload =
 ```
 
 **After:**
+
 ```typescript
 const payload =
   channel === 'email'
@@ -44,16 +50,20 @@ const payload =
 To ensure OTP emails are sent correctly, verify these settings in your Supabase Dashboard:
 
 ### 1. Email Templates
+
 Navigate to: **Authentication → Email Templates**
 
 Make sure the **Magic Link** template is NOT set as default for OTP. Instead:
+
 - Use the **Confirm signup** or **Email OTP** template
 - Template should contain the OTP code variable: `{{ .Token }}`
 
 ### 2. Auth Settings
+
 Navigate to: **Authentication → Settings**
 
 Verify:
+
 - **Enable Email OTP**: Should be enabled
 - **Email Template**: Use OTP template (not magic link template)
 
@@ -86,12 +96,14 @@ Verify:
 5. User is authenticated and can proceed
 
 ## Related Files
+
 - `services/auth/index.ts` - Contains `sendOtp()` function
 - `app/(auth)/sign-in.tsx` - Sign-in UI screen
 - `app/(auth)/enter-otp.tsx` - OTP entry screen
 - `lib/supabase.ts` - Supabase client configuration
 
 ## Notes
+
 - OAuth (Google sign-in) still uses magic links correctly - this fix only affects email OTP
 - Phone OTP was already working correctly (no changes needed)
 - Deep linking (`rideloop://auth/callback`) is still used for OAuth flows

@@ -90,12 +90,17 @@ export const useOrganizations = () => {
                 '—',
             ),
             latitude:
-              typeof organization.transport_hub_lat === 'number' ? organization.transport_hub_lat : null,
+              typeof organization.transport_hub_lat === 'number'
+                ? organization.transport_hub_lat
+                : null,
             longitude:
-              typeof organization.transport_hub_lng === 'number' ? organization.transport_hub_lng : null,
+              typeof organization.transport_hub_lng === 'number'
+                ? organization.transport_hub_lng
+                : null,
             status: titleCase(organization.status || 'active'),
-            users: (people.data ?? []).filter((person) => person.organization_id === organization.id)
-              .length,
+            users: (people.data ?? []).filter(
+              (person) => person.organization_id === organization.id,
+            ).length,
             activeRides: single ? rides.filter((ride) => ride.status === 'active').length : 0,
             admins: single ? staff.length : 0,
             bookings: single ? requests.length : 0,

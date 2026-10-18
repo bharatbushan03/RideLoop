@@ -7,16 +7,16 @@
 
 export const colors = {
   brand: {
-    primary: '#1E3A5F',      // Deep Navy Blue
-    primarySoft: '#E8EDF3',  // Soft Blue-Gray
+    primary: '#1E3A5F', // Deep Navy Blue
+    primarySoft: '#E8EDF3', // Soft Blue-Gray
     primaryMuted: '#5A6B7C', // Muted Blue-Gray
-    accent: '#2D6A4F',       // Forest Green
-    accentSoft: '#E8F0EC',   // Soft Green
+    accent: '#2D6A4F', // Forest Green
+    accentSoft: '#E8F0EC', // Soft Green
     // Additional accent colors
-    blue: '#3D5A80',         // Muted Blue
-    purple: '#6B5B7C',       // Muted Purple
-    orange: '#C17C3D',       // Muted Orange
-    teal: '#4A7C6B',         // Muted Teal
+    blue: '#3D5A80', // Muted Blue
+    purple: '#6B5B7C', // Muted Purple
+    orange: '#C17C3D', // Muted Orange
+    teal: '#4A7C6B', // Muted Teal
   },
 
   // Primary - Deep Navy Blue
@@ -146,15 +146,15 @@ export const colors = {
     seatText: '#1A1F23',
     seatLowBg: '#F5EDE4',
     seatLowText: '#5A3A1A',
-    
+
     // Price highlighting
     priceHighlight: '#1E3A5F',
     priceBg: '#E8EDF3',
-    
+
     // Premium features
     premiumBg: '#F5EDE4',
     premiumText: '#5A3A1A',
-    
+
     // Driver rating
     ratingBg: '#F5EDE4',
     ratingText: '#8B5A2A',

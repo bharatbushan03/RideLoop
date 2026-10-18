@@ -13,7 +13,6 @@ const config = {
       '@': path.resolve(__dirname, './src'),
     },
   },
-  watchFolders: [path.resolve(__dirname, './')],
 };
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), config);

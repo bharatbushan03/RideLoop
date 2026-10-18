@@ -83,9 +83,7 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
       </Text>
 
       <Card title="Trip">
-        {summary.directionLabel && (
-          <Text style={styles.direction}>{summary.directionLabel}</Text>
-        )}
+        {summary.directionLabel && <Text style={styles.direction}>{summary.directionLabel}</Text>}
         <Text style={styles.route}>{summary.routeLabel}</Text>
         <Text style={styles.row}>{summary.departureLabel}</Text>
         <Text style={styles.row}>{summary.seatsLabel}</Text>

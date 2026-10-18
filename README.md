@@ -62,14 +62,14 @@ Fill in `.env` with your keys (see below).
 
 ## Environment variables
 
-| Variable                        | Required           | Description                                                 |
-| ------------------------------- | ------------------ | ----------------------------------------------------------- |
-| `SUPABASE_URL`                  | Yes (for live API) | Supabase project URL                                        |
-| `SUPABASE_ANON_KEY`             | Yes (for live API) | Supabase anon/public key                                    |
-| `AZURE_MAPS_KEY`                | Production         | Azure Maps subscription key — restrict in Azure Portal      |
-| `MAPS_USE_MOCK`                 | Optional           | `true` to use mock provider in dev (disabled in production) |
-| `APP_ENV`                       | Optional           | `development` \| `staging` \| `production`                  |
-| `PILOT_NAME`                    | Optional           | Pilot badge label                                           |
+| Variable            | Required           | Description                                                 |
+| ------------------- | ------------------ | ----------------------------------------------------------- |
+| `SUPABASE_URL`      | Yes (for live API) | Supabase project URL                                        |
+| `SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key                                    |
+| `AZURE_MAPS_KEY`    | Production         | Azure Maps subscription key — restrict in Azure Portal      |
+| `MAPS_USE_MOCK`     | Optional           | `true` to use mock provider in dev (disabled in production) |
+| `APP_ENV`           | Optional           | `development` \| `staging` \| `production`                  |
+| `PILOT_NAME`        | Optional           | Pilot badge label                                           |
 
 Client variables are loaded from `.env` and inlined at build time. Restart Metro after changing `.env`.
 

@@ -1,5 +1,5 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete, MapLocationPicker, MapPreview } from '@/components/location';
@@ -44,24 +44,33 @@ export function OfferRidePanel() {
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
 
-  const organizationHub: SelectedLocation | null =
-    org?.transport_hub_lat != null && org.transport_hub_lng != null
-      ? locationFromRide(
-          org.id,
-          org.transport_hub ?? org.name,
-          org.transport_hub_lat,
-          org.transport_hub_lng,
-        )
-      : null;
+  const organizationHub = useMemo<SelectedLocation | null>(() => {
+    if (org?.transport_hub_lat == null || org.transport_hub_lng == null) {
+      return null;
+    }
+
+    return locationFromRide(
+      org.id,
+      org.transport_hub ?? org.name,
+      org.transport_hub_lat,
+      org.transport_hub_lng,
+    );
+  }, [org?.id, org?.name, org?.transport_hub, org?.transport_hub_lat, org?.transport_hub_lng]);
   const organizationName = org?.name ?? '';
   const hubLabel = organizationHub?.label ?? 'organization hub';
 
   // Update fixed endpoint when direction changes
   useEffect(() => {
+    if (!organizationHub) {
+      return;
+    }
+
     if (direction === 'to_miet') {
       setDestination(organizationHub);
+      setStart((current) => (current?.placeId === organizationHub.placeId ? null : current));
     } else if (direction === 'from_miet') {
       setStart(organizationHub);
+      setDestination((current) => (current?.placeId === organizationHub.placeId ? null : current));
     }
   }, [direction, organizationHub]);
 
@@ -167,10 +176,10 @@ export function OfferRidePanel() {
         Offer Ride
       </Text>
       <Text style={styles.subtitle}>
-      {organizationHub
-        ? `${hubLabel} is the fixed transportation hub for your organization.`
-        : 'Your organization has no transportation hub configured yet.'}{' '}
-      Select your direction to publish a ride.
+        {organizationHub
+          ? `${hubLabel} is the fixed transportation hub for your organization.`
+          : 'Your organization has no transportation hub configured yet.'}{' '}
+        Select your direction to publish a ride.
       </Text>
 
       <RidePilotGate
