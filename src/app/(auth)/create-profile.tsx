@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { PILOT_QUERY_KEYS } from '@/hooks/use-pilot';
+import { PILOT_QUERY_KEYS, useRedeemInvitation } from '@/hooks/use-pilot';
+import { apiJson } from '@/lib/api';
 import { useAuth } from '@/lib/auth-provider';
 import { supabase } from '@/lib/supabase';
 import { completeProfile } from '@/services/auth';
@@ -28,7 +29,7 @@ type CreateProfileScreenNavigationProp = NativeStackNavigationProp<
 
 export default function CreateProfileScreen() {
   const navigation = useNavigation<CreateProfileScreenNavigationProp>();
-  const { session, refreshProfile, setProfile } = useAuth();
+  const { session, refreshProfile } = useAuth();
   const queryClient = useQueryClient();
   const channel = useAuthStore((state) => state.channel);
   const contact = useAuthStore((state) => state.contact);
@@ -58,18 +59,21 @@ export default function CreateProfileScreen() {
   const [loading, setLoading] = useState(false);
   const [organizations, setOrganizations] = useState<{ id: string; name: string }[]>([]);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [invitationCode, setInvitationCode] = useState('');
+  const redeemInvitation = useRedeemInvitation();
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from('organizations')
-      .select('id, name')
-      .eq('status', 'active')
-      .order('name')
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        setOrganizations(data);
-        if (data.length === 1) setOrganizationId(data[0].id);
+    apiJson<{ rows: { id: string; name: string }[] }>('/api/mobile/organizations')
+      .then(({ rows }) => {
+        if (cancelled) return;
+        setOrganizations(rows);
+        if (rows.length === 1 && rows[0]) setOrganizationId(rows[0].id);
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          console.warn('Organization loading failed:', loadError);
+        }
       });
     return () => {
       cancelled = true;
@@ -162,32 +166,21 @@ export default function CreateProfileScreen() {
       return;
     }
 
+    if (invitationCode.trim()) {
+      try {
+        await redeemInvitation.mutateAsync(invitationCode.trim());
+      } catch (redeemError) {
+        setLoading(false);
+        setError(
+          redeemError instanceof Error ? redeemError.message : 'Could not redeem that invitation.',
+        );
+        return;
+      }
+    }
+
     resetAuthFlow();
 
-    // Optimistically update local profile & refresh backend state
-    const refreshed = await refreshProfile();
-    if (!refreshed && activeUserId) {
-      setProfile({
-        id: activeUserId,
-        full_name: trimmedName,
-        email: finalEmail ?? null,
-        phone: finalPhone ?? null,
-        avatar_url: avatarUri,
-        role_hint: roleHint,
-        account_status: 'active',
-        verification_status: 'unverified',
-        rating_avg: 0,
-        rating_count: 0,
-        pilot_cohort: null,
-        vehicle_make: null,
-        vehicle_model: null,
-        vehicle_color: null,
-        vehicle_plate: null,
-        organization_id: organizationId,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-    }
+    await refreshProfile();
 
     if (activeUserId) {
       await queryClient.invalidateQueries({ queryKey: PILOT_QUERY_KEYS.access(activeUserId) });
@@ -273,6 +266,18 @@ export default function CreateProfileScreen() {
           />
 
           <RoleHintSelector value={roleHint} onChange={setRoleHint} />
+
+          <Input
+            label="Invitation code (optional)"
+            placeholder="RL-XXXXXXXX"
+            value={invitationCode}
+            onChangeText={(text) => {
+              setError(null);
+              setInvitationCode(text.toUpperCase());
+            }}
+            autoCapitalize="characters"
+            helperText="If your pilot team sent you a code, enter it here."
+          />
 
           {organizations.length > 0 ? (
             <View style={{ gap: spacing.sm }}>

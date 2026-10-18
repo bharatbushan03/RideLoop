@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
-import { JoinPage, RequireAuth } from './auth';
+import { JoinPage, RequireAuth, SignInPage } from './auth';
 import Layout from './components/Layout';
 import { SecurityPage, SystemHealthPage } from './pages/system-health';
 import {
@@ -23,6 +23,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/join" element={<JoinPage />} />
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/login" element={<SignInPage />} />
+      <Route path="/admin/sign-in" element={<SignInPage audience="platform" />} />
+      <Route path="/organization/sign-in" element={<SignInPage audience="organization" />} />
       <Route
         path="*"
         element={

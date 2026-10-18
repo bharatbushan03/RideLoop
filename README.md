@@ -1,13 +1,11 @@
 # RIDELOOP
 
-Closed-pilot MVP shell for **RIDELOOP** — a carpool-matching app that connects:
+Closed-pilot MVP for **RIDELOOP** — a carpool-matching app that connects:
 
 1. **Drivers** already traveling A → B with spare seats
 2. **Riders** looking for a seat along the same route
 
-This repository is intentionally limited to foundations: Expo Router app shell, design system, Supabase client, secure session storage, React Query, Zustand, Azure Maps abstraction, and notifications plumbing.
-
-**Not included yet:** ride matching, payments, chat, or background checks.
+The mobile app and admin console use the deployable Express API as their application boundary. The API uses Supabase server-side for authentication, row-level security, database functions, and persistence. Payments, chat, and background checks remain outside this MVP.
 
 ## Stack
 
@@ -15,6 +13,7 @@ This repository is intentionally limited to foundations: Expo Router app shell, 
 - TypeScript (strict)
 - Expo Router
 - Supabase (PostgreSQL)
+- Express API (`api/`) for mobile and admin application operations
 - TanStack Query
 - Zustand
 - Expo Secure Store
@@ -66,6 +65,7 @@ Fill in `.env` with your keys (see below).
 | ------------------- | ------------------ | ----------------------------------------------------------- |
 | `SUPABASE_URL`      | Yes (for live API) | Supabase project URL                                        |
 | `SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key                                    |
+| `API_URL`           | Yes (mobile)       | RideLoop API origin, for example `https://api.example.com`  |
 | `AZURE_MAPS_KEY`    | Production         | Azure Maps subscription key — restrict in Azure Portal      |
 | `MAPS_USE_MOCK`     | Optional           | `true` to use mock provider in dev (disabled in production) |
 | `APP_ENV`           | Optional           | `development` \| `staging` \| `production`                  |
@@ -105,6 +105,29 @@ npx supabase db reset   # applies migrations + local seed
 npx supabase status     # copy API URL + anon key into .env
 ```
 
+### API setup
+
+The API needs the Supabase project URL, the anon key for user-scoped mobile requests and OTP, and the service-role key for server-side admin queries. Keep the service-role key only in `api/.env` or the API deployment environment.
+
+```bash
+copy api\.env.example api\.env
+cd api
+npm ci
+npm test
+npm start
+```
+
+Set these API variables before starting it:
+
+```text
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+WEB_APP_URL=http://localhost:5173
+```
+
+Set `API_URL=http://localhost:4000` in the mobile `.env` and `VITE_API_URL=http://localhost:4000` in `frontend/.env` for local development. For a physical phone, use an API URL reachable from the phone rather than `localhost`.
+
 ### Hosted project
 
 1. Create a project at [https://supabase.com](https://supabase.com).
@@ -121,6 +144,19 @@ Do **not** run `supabase/seed.sql` against production.
 Core tables: `profiles`, `rides`, `ride_requests`, `ratings`, plus `public_profiles` view.
 
 1. Keep Auth invite-only for the closed pilot (disable open sign-ups in Supabase Auth settings).
+
+### First superadmin
+
+The database's existing `admin` role is the platform superadmin role shown by the console. Create the first one out-of-band from the API host; there is deliberately no public bootstrap endpoint:
+
+```powershell
+cd api
+$env:SUPERADMIN_EMAIL = 'you@example.com'
+$env:SUPERADMIN_PASSWORD = 'use-a-strong-password'
+npm run bootstrap:superadmin
+```
+
+On macOS/Linux, set both `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` before running the command. The script requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `api/.env`, refuses to overwrite an existing admin by default, and prints the next sign-in steps. Never place the service-role key or admin password in either client `.env` file.
 
 ## Run
 
@@ -221,6 +257,10 @@ Phone/email OTP via Supabase Auth with Expo Router guards.
 - Identity verification is separate (`verification_status` on profile): _"Your identity has been verified."_
 
 Sessions persist via Expo Secure Store. Unauthenticated users are redirected to the auth flow; authenticated users with incomplete profiles go to Create Profile.
+
+OTP sending, OTP verification, profile completion, invitation redemption, pilot access checks, ride offering, ride search, ride requests, notifications, and ride lifecycle operations go through the authenticated API routes. The admin console uses `/api/admin/auth/login` with email and password and never creates users. Supabase remains used by the mobile client for session persistence, token exchange, OAuth callback handling, avatar storage, and existing non-core verification/safety/rating services; the requested core ride flow uses the API as its application data boundary.
+
+The admin console sends its invite-only login request to `/api/admin/auth/login` and all admin data/actions through the API. That endpoint only sends a link to an existing user with the `admin` or `moderator` role; it never creates a user. New organization admins must be invited through the console or the invitation flow. The browser never receives the service-role key.
 
 Verify locally:
 

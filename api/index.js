@@ -24,6 +24,7 @@ import {
 } from './map.js';
 import {
   createMember,
+  adminLoginAllowed,
   listInvitations,
   lookupInvitation,
   normalizeEmail,
@@ -41,14 +42,23 @@ import {
   summarize,
   windowMinutes,
 } from './metrics.js';
+import { registerMobileRoutes, validateAuthContact } from './mobile.js';
 
 dotenv.config();
 
 const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-if (!supabaseUrl || !serviceKey || serviceKey === 'your-service-role-key') {
+const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
+if (
+  !supabaseUrl ||
+  !serviceKey ||
+  serviceKey === 'your-service-role-key' ||
+  !anonKey ||
+  anonKey === 'your-anon-key'
+) {
   console.error(
-    'Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. On Render, add both under Environment.',
+    'Set SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY. ' +
+      'On Render, add all three under Environment.',
   );
   process.exit(1);
 }
@@ -70,6 +80,11 @@ if (keyRole(serviceKey) !== 'service_role') {
 
 const supabase = createClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
+});
+// This client is intentionally public/ephemeral. It is used only for OTP
+// operations; the service-role client above never leaves this server process.
+const publicAuth = createClient(supabaseUrl, anonKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
 
 if (new URL(supabaseUrl).hostname.endsWith('onrender.com')) {
@@ -302,6 +317,120 @@ app.post(
     res.json(result);
   }),
 );
+
+function allowedEmailRedirect(value) {
+  if (!value) return { error: 'Redirect URL is required.' };
+
+  let redirect;
+  try {
+    redirect = new URL(String(value));
+  } catch {
+    return { error: 'Redirect URL is invalid.' };
+  }
+
+  let configuredOrigin;
+  try {
+    configuredOrigin = new URL(process.env.WEB_APP_URL || '').origin;
+  } catch {
+    return { status: 500, error: 'WEB_APP_URL must be configured for admin email links.' };
+  }
+
+  if (!['http:', 'https:'].includes(redirect.protocol) || redirect.origin !== configuredOrigin) {
+    return { error: 'Redirect URL is not allowed.' };
+  }
+  return { value: redirect.toString() };
+}
+
+app.post(
+  '/api/admin/auth/login',
+  route(async (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!validEmail(email) || password.length < 1) {
+      res.status(400).json({ error: 'Email and password are required.' });
+      return;
+    }
+
+    const adminAuth = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data, error } = await adminAuth.auth.signInWithPassword({ email, password });
+    if (error || !data?.user || !data?.session) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    if (!(await adminLoginAllowed(supabase, email))) {
+      await adminAuth.auth.signOut({ scope: 'local' });
+      res.status(403).json({
+        error: 'This account is not authorized for the admin platform.',
+      });
+      return;
+    }
+
+    res.json({ session: data.session, user: data.user });
+  }),
+);
+
+app.post(
+  '/api/auth/otp',
+  route(async (req, res) => {
+    const validation = validateAuthContact(req.body?.channel, req.body?.contact);
+    if (validation.error) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+    const options = { shouldCreateUser: true };
+    if (req.body.channel === 'email' && req.body?.redirectTo) {
+      const redirect = allowedEmailRedirect(req.body.redirectTo);
+      if (redirect.error) {
+        res.status(redirect.status || 400).json({ error: redirect.error });
+        return;
+      }
+      options.emailRedirectTo = redirect.value;
+    }
+    const payload =
+      req.body.channel === 'email'
+        ? { email: validation.value, options }
+        : { phone: validation.value, options };
+    const { data, error } = await publicAuth.auth.signInWithOtp(payload);
+    if (error) {
+      res.status(400).json({ error: error.message || 'Could not send the verification code.' });
+      return;
+    }
+    res.json(data ?? {});
+  }),
+);
+
+app.post(
+  '/api/auth/verify',
+  route(async (req, res) => {
+    const validation = validateAuthContact(req.body?.channel, req.body?.contact);
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    if (validation.error) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+    if (!/^\d{4,20}$/.test(token)) {
+      res.status(400).json({ error: 'Enter a valid verification code.' });
+      return;
+    }
+    const payload =
+      req.body.channel === 'email'
+        ? { email: validation.value, token, type: 'email' }
+        : { phone: validation.value, token, type: 'sms' };
+    const { data, error } = await publicAuth.auth.verifyOtp(payload);
+    if (error || !data?.user || !data?.session) {
+      res.status(400).json({
+        error: error?.message || 'The verification code is invalid or expired.',
+      });
+      return;
+    }
+    res.json({ session: data.session, user: data.user });
+  }),
+);
+
+registerMobileRoutes(app, { supabase, supabaseUrl, anonKey });
 
 app.use('/api', (req, res, next) => {
   if (req.path === '/health' || req.path === '/health/ready') {

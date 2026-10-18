@@ -9,7 +9,11 @@ services:
     envVars:
       - key: SUPABASE_URL
         sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: WEB_APP_URL
         sync: false
       - key: CORS_ORIGIN
         sync: false

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { apiJson, ApiError } from '@/lib/api';
 import { signOut as authSignOut } from '@/services/auth';
 import { setAnalyticsUserId } from '@/services/analytics';
 import { supabase } from '@/lib/supabase';
@@ -53,70 +54,31 @@ function isTransientProfileError(error: { message?: string; status?: number }): 
   );
 }
 
-async function fetchProfile(userId: string): Promise<Profile | null> {
+type MobileMeResponse = {
+  profile: Profile | null;
+  organization: Organization | null;
+};
+
+async function fetchMobileMe(): Promise<MobileMeResponse> {
   for (let attempt = 0; attempt <= PROFILE_FETCH_RETRIES; attempt += 1) {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (!error) {
-        return data;
-      }
-
-      if (!isTransientProfileError(error) || attempt === PROFILE_FETCH_RETRIES) {
-        console.warn('fetchProfile error:', error.message);
-        return null;
-      }
+      return await apiJson<MobileMeResponse>('/api/mobile/me');
     } catch (error) {
-      const normalizedError = error instanceof Error ? error : { message: String(error) };
+      const normalizedError =
+        error instanceof ApiError
+          ? error
+          : error instanceof Error
+            ? { message: error.message }
+            : { message: String(error) };
       if (!isTransientProfileError(normalizedError) || attempt === PROFILE_FETCH_RETRIES) {
-        console.warn('fetchProfile exception:', normalizedError.message);
-        return null;
+        throw error;
       }
     }
 
     await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
   }
 
-  return null;
-}
-
-async function fetchOrganization(orgId: string | null): Promise<Organization | null> {
-  if (!orgId) {
-    return null;
-  }
-
-  for (let attempt = 0; attempt <= PROFILE_FETCH_RETRIES; attempt += 1) {
-    try {
-      const { data, error } = await supabase
-        .from('organizations')
-        .select('*')
-        .eq('id', orgId)
-        .maybeSingle();
-
-      if (!error) {
-        return data as Organization | null;
-      }
-
-      if (!isTransientProfileError(error) || attempt === PROFILE_FETCH_RETRIES) {
-        console.warn('fetchOrganization error:', error.message);
-        return null;
-      }
-    } catch (error) {
-      const normalizedError = error instanceof Error ? error : { message: String(error) };
-      if (!isTransientProfileError(normalizedError) || attempt === PROFILE_FETCH_RETRIES) {
-        console.warn('fetchOrganization exception:', normalizedError.message);
-        return null;
-      }
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-  }
-
-  return null;
+  throw new Error('Unable to load your RideLoop profile.');
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -127,10 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<AuthError | null>(null);
   const resetAuthFlow = useAuthStore((state) => state.reset);
 
-  const loadProfile = useCallback(async (userId: string): Promise<Profile | null> => {
+  const loadMe = useCallback(async (): Promise<MobileMeResponse | null> => {
     try {
-      const nextProfile = await fetchProfile(userId);
+      const response = await fetchMobileMe();
+      const nextProfile = response.profile;
       setProfile(nextProfile);
+      setOrganization(response.organization);
 
       if (nextProfile && isAccountDisabled(nextProfile.account_status)) {
         setAuthError({
@@ -148,11 +112,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setAuthError(null);
-      return nextProfile;
+      return response;
     } catch (error) {
       const mapped = mapSupabaseAuthError(error);
-      if (mapped.code === 'profile_not_found') {
+      const message = error instanceof Error ? error.message.toLowerCase() : '';
+      if (
+        mapped.code === 'profile_not_found' ||
+        (error instanceof ApiError &&
+          error.status === 403 &&
+          message.includes('complete your profile'))
+      ) {
         setProfile(null);
+        setOrganization(null);
         setAuthError(null);
       } else {
         setAuthError(mapped);
@@ -173,19 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!currentUserId) {
       return null;
     }
-    return await loadProfile(currentUserId);
-  }, [loadProfile, session]);
-
-  const loadOrganization = useCallback(
-    async (userId: string): Promise<Organization | null> => {
-      const profile = await loadProfile(userId);
-      if (!profile || !profile.organization_id) {
-        return null;
-      }
-      return await fetchOrganization(profile.organization_id);
-    },
-    [loadProfile],
-  );
+    const response = await loadMe();
+    return response?.profile ?? null;
+  }, [loadMe, session]);
 
   const refreshOrganization = useCallback(async (): Promise<Organization | null> => {
     let currentUserId = session?.user.id;
@@ -199,8 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!currentUserId) {
       return null;
     }
-    return await loadOrganization(currentUserId);
-  }, [loadOrganization]);
+    const response = await loadMe();
+    return response?.organization ?? null;
+  }, [loadMe, session]);
 
   useEffect(() => {
     let mounted = true;
@@ -212,13 +174,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setAnalyticsUserId(data.session?.user.id ?? null);
       if (data.session?.user.id) {
-        void loadProfile(data.session.user.id).finally(() => {
+        void loadMe().finally(() => {
           if (mounted) {
-            void loadOrganization(data.session.user.id).finally(() => {
-              if (mounted) {
-                setIsLoading(false);
-              }
-            });
+            setIsLoading(false);
           }
         });
       } else {
@@ -234,8 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (nextSession?.user.id) {
         setIsLoading(true);
-        await loadProfile(nextSession.user.id);
-        await loadOrganization(nextSession.user.id);
+        await loadMe();
       } else {
         setProfile(null);
         setOrganization(null);
@@ -250,7 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadProfile, loadOrganization]);
+  }, [loadMe]);
 
   const logout = useCallback(async () => {
     const result = await authSignOut();

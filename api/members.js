@@ -43,6 +43,26 @@ async function profileByEmail(supabase, email) {
   return data?.[0] ?? null;
 }
 
+/**
+ * Admin-console login is invite-only. The auth endpoint must not create a new
+ * Supabase user just because somebody knows the login URL; an existing profile
+ * with an assigned platform or organization-admin role is required first.
+ */
+export async function adminLoginAllowed(supabase, email) {
+  const profile = await profileByEmail(supabase, email);
+  if (!profile || ['suspended', 'banned'].includes(profile.account_status)) {
+    return false;
+  }
+
+  const { data: role, error } = await supabase
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', profile.id)
+    .maybeSingle();
+  if (error) throw error;
+  return role?.role === 'admin' || role?.role === 'moderator';
+}
+
 async function authUserId(email) {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

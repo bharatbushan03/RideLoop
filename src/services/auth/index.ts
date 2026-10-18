@@ -1,3 +1,4 @@
+import { apiJson } from '@/lib/api';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import { trackEvent } from '@/services/analytics';
@@ -15,6 +16,15 @@ export type SendOtpResult = { ok: true } | { ok: false; error: AuthError };
 export type VerifyOtpResult = { ok: true } | { ok: false; error: AuthError };
 export type OAuthStartResult = { ok: true; url: string } | { ok: false; error: AuthError };
 export type OAuthCompleteResult = { ok: true } | { ok: false; error: AuthError };
+
+type VerifyOtpResponse = {
+  session?: {
+    access_token?: string;
+    refresh_token?: string;
+  } | null;
+  access_token?: string;
+  refresh_token?: string;
+};
 
 export type CompleteProfileInput = {
   fullName: string;
@@ -68,18 +78,13 @@ export async function sendOtp(channel: AuthChannel, contact: string): Promise<Se
   }
 
   try {
-    const payload =
-      channel === 'email'
-        ? {
-            email: contact.trim(),
-            options: { shouldCreateUser: true },
-          }
-        : { phone: normalizePhoneInput(contact), options: { shouldCreateUser: true } };
-
-    const { error } = await supabase.auth.signInWithOtp(payload);
-    if (error) {
-      return { ok: false, error: mapSupabaseAuthError(error) };
-    }
+    await apiJson('/api/auth/otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        channel,
+        contact: channel === 'email' ? contact.trim() : normalizePhoneInput(contact),
+      }),
+    });
 
     trackEvent('signup_started', { channel });
     return { ok: true };
@@ -104,16 +109,31 @@ export async function verifyOtp(
   }
 
   try {
-    const payload =
-      channel === 'email'
-        ? { email: contact.trim(), token: code, type: 'email' as const }
-        : {
-            phone: normalizePhoneInput(contact),
-            token: code,
-            type: 'sms' as const,
-          };
+    const response = await apiJson<VerifyOtpResponse>('/api/auth/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        channel,
+        contact: channel === 'email' ? contact.trim() : normalizePhoneInput(contact),
+        token: code,
+      }),
+    });
 
-    const { error } = await supabase.auth.verifyOtp(payload);
+    const accessToken = response.session?.access_token ?? response.access_token;
+    const refreshToken = response.session?.refresh_token ?? response.refresh_token;
+    if (!accessToken || !refreshToken) {
+      return {
+        ok: false,
+        error: {
+          code: 'unknown',
+          message: 'Verification succeeded, but no session was returned. Please try again.',
+        },
+      };
+    }
+
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
     if (error) {
       return { ok: false, error: mapSupabaseAuthError(error) };
     }
@@ -128,6 +148,9 @@ export async function verifyOtp(
  * Starts an OAuth (e.g. Google) sign-in. Returns the authorization URL that
  * must be opened in a browser; Supabase redirects back to `OAUTH_CALLBACK_URL`
  * with a code, which `completeOAuthSignIn` exchanges for a session.
+ *
+ * OAuth intentionally remains on Supabase because native callback handling
+ * depends on Supabase's PKCE exchange and the rideloop:// callback URL.
  */
 export async function startOAuthSignIn(provider: Provider): Promise<OAuthStartResult> {
   const configError = ensureConfigured();
@@ -275,83 +298,23 @@ export async function completeProfile(
   const trimmedEmail = input.email?.trim() ?? null;
 
   try {
-    // 1. Attempt profile completion via RPC
-    const { error: rpcError } = await supabase.rpc('complete_pilot_profile', {
-      p_full_name: trimmedName,
-      p_phone: trimmedPhone,
-      p_email: trimmedEmail,
-      p_avatar_url: avatarUrl,
-      p_role_hint: input.roleHint,
-    });
-
-    if (!rpcError) {
-      return finishProfile(userId, input.organizationId, input.roleHint);
-    }
-
-    // 2. Direct upsert fallback if RPC fails
-    const { error: upsertError } = await supabase.from('profiles').upsert(
-      {
-        id: userId,
-        full_name: trimmedName,
+    await apiJson('/api/mobile/profile', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: trimmedName,
         phone: trimmedPhone,
         email: trimmedEmail,
-        avatar_url: avatarUrl,
-        role_hint: input.roleHint,
-        account_status: 'active',
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' },
-    );
+        avatarUrl,
+        roleHint: input.roleHint,
+        organizationId: input.organizationId ?? null,
+      }),
+    });
 
-    if (upsertError) {
-      return { ok: false, error: mapSupabaseAuthError(upsertError) };
-    }
-
-    return finishProfile(userId, input.organizationId, input.roleHint);
+    trackEvent('signup_completed', { roleHint: input.roleHint });
+    return { ok: true };
   } catch (error) {
-    // Attempt direct fallback even on exception
-    try {
-      const { error: fallbackError } = await supabase.from('profiles').upsert(
-        {
-          id: userId,
-          full_name: trimmedName,
-          phone: trimmedPhone,
-          email: trimmedEmail,
-          avatar_url: avatarUrl,
-          role_hint: input.roleHint,
-          account_status: 'active',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' },
-      );
-
-      if (!fallbackError) {
-        return finishProfile(userId, input.organizationId, input.roleHint);
-      }
-    } catch {
-      // Return original error
-    }
-
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
-}
-
-async function finishProfile(
-  userId: string,
-  organizationId: string | null | undefined,
-  roleHint: RoleHint,
-): Promise<{ ok: true } | { ok: false; error: AuthError }> {
-  if (organizationId) {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ organization_id: organizationId, updated_at: new Date().toISOString() })
-      .eq('id', userId);
-    if (error) {
-      return { ok: false, error: mapSupabaseAuthError(error) };
-    }
-  }
-  trackEvent('signup_completed', { roleHint });
-  return { ok: true };
 }
 
 export async function updateProfile(
@@ -365,21 +328,18 @@ export async function updateProfile(
 
   try {
     const avatarUrl = input.avatarUri ? await uploadAvatar(userId, input.avatarUri) : undefined;
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        full_name: input.fullName.trim(),
+    // The mobile API currently exposes profile writes as an idempotent POST.
+    await apiJson('/api/mobile/profile', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: input.fullName.trim(),
         phone: input.phone?.trim() || null,
         email: input.email?.trim() || null,
-        ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
-        role_hint: input.roleHint,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (error) {
-      return { ok: false, error: mapSupabaseAuthError(error) };
-    }
+        avatarUrl: avatarUrl ?? null,
+        roleHint: input.roleHint,
+        ...(input.organizationId ? { organizationId: input.organizationId } : {}),
+      }),
+    });
 
     return { ok: true };
   } catch (error) {

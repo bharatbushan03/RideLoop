@@ -110,6 +110,7 @@ export function TabNavigator() {
         component={VerificationScreen}
         options={{
           tabBarButton: () => null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
       <Tab.Screen
@@ -117,6 +118,7 @@ export function TabNavigator() {
         component={AdminReviewScreen}
         options={{
           tabBarButton: () => null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
       <Tab.Screen
@@ -124,6 +126,7 @@ export function TabNavigator() {
         component={AccountScreen}
         options={{
           tabBarButton: () => null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tab.Navigator>

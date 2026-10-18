@@ -1,3 +1,4 @@
+import { apiJson } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import type { RoleHint } from '@/types/database';
 import type { PilotConfigFlag, PilotInvitation, PilotMetrics, PilotMode } from '@/types/pilot';
@@ -32,34 +33,12 @@ export async function getPilotConfigFlags(): Promise<PilotConfigFlag[]> {
 }
 
 /** Server-side pilot membership check for a user (or the signed-in user). */
-export async function isUserPilotAllowed(userId?: string): Promise<boolean> {
-  try {
-    const { data, error } = await rpc('is_user_pilot_allowed', {
-      p_user_id: userId ?? null,
-    });
-    if (error) {
-      if (userId) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('account_status')
-          .eq('id', userId)
-          .maybeSingle();
-        return profile?.account_status === 'active';
-      }
-      return false;
-    }
-    return toBoolean(data);
-  } catch {
-    if (userId) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('account_status')
-        .eq('id', userId)
-        .maybeSingle();
-      return profile?.account_status === 'active';
-    }
-    return false;
-  }
+export async function isUserPilotAllowed(_userId?: string): Promise<boolean> {
+  // The API always evaluates the currently authenticated bearer token. The
+  // optional argument remains for hook compatibility; it is never trusted as
+  // an authorization subject by the client.
+  const response = await apiJson<{ allowed: boolean }>('/api/mobile/access');
+  return toBoolean(response.allowed);
 }
 
 /** Current pilot mode. */
@@ -73,10 +52,10 @@ export async function getPilotMode(): Promise<PilotMode> {
 
 /** Redeem an invitation code for the signed-in user. */
 export async function redeemInvitation(code: string): Promise<void> {
-  const { error } = await rpc('redeem_invitation', { p_code: code });
-  if (error) {
-    throw error;
-  }
+  await apiJson('/api/mobile/invitation/redeem', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
 }
 
 // ---------------------------------------------------------------------------

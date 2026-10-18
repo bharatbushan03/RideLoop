@@ -11,7 +11,6 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
-import { supabase } from '@/lib/supabase';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
@@ -30,8 +29,7 @@ type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
 export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const route = useRoute<OfferRideRouteProp>();
-  const { session, organization: org } = useAuth();
-  const userId = session?.user.id;
+  const { session, profile, organization: org } = useAuth();
 
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -105,16 +103,7 @@ export function OfferRidePanel() {
   };
 
   const handlePreview = async () => {
-    // Get organization_id from user profile
-    let organizationId: string | undefined;
-    if (userId) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('organization_id')
-        .eq('id', userId)
-        .maybeSingle();
-      organizationId = profile?.organization_id ?? undefined;
-    }
+    const organizationId = profile?.organization_id ?? undefined;
 
     const nextErrors = await validateRideDraft(
       {

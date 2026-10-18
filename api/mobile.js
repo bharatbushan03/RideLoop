@@ -1,0 +1,943 @@
+import { createClient } from '@supabase/supabase-js';
+
+import { isUuid } from './map.js';
+import { normalizeEmail, validEmail } from './members.js';
+
+const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
+const DIRECTIONS = new Set(['to_miet', 'from_miet']);
+const SORTS = new Set(['departure', 'route', 'price', 'rating']);
+const MAX_SEATS = 8;
+const PROFILE_SELECT = '*';
+
+export function normalizePhone(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  return trimmed.startsWith('+') ? `+${digits}` : `+1${digits}`;
+}
+
+export function validPhone(value) {
+  return /^\+\d{10,15}$/.test(normalizePhone(value));
+}
+
+export function validateAuthContact(channel, contact) {
+  if (channel !== 'email' && channel !== 'phone') {
+    return { error: "Channel must be 'email' or 'phone'." };
+  }
+  if (typeof contact !== 'string' || !contact.trim()) {
+    return { error: 'A contact is required.' };
+  }
+
+  if (channel === 'email') {
+    const email = normalizeEmail(contact);
+    return validEmail(email) ? { value: email } : { error: 'Enter a valid email address.' };
+  }
+
+  const phone = normalizePhone(contact);
+  return validPhone(phone)
+    ? { value: phone }
+    : { error: 'Enter a valid phone number with country code.' };
+}
+
+export function validateProfileInput(body = {}) {
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
+  const roleHint = typeof body.roleHint === 'string' ? body.roleHint.trim().toLowerCase() : '';
+  const hasPhone = body.phone != null && body.phone !== '';
+  const hasEmail = body.email != null && body.email !== '';
+  const hasAvatar = body.avatarUrl != null && body.avatarUrl !== '';
+  const phone = hasPhone && typeof body.phone === 'string' ? normalizePhone(body.phone) : null;
+  const email = hasEmail && typeof body.email === 'string' ? normalizeEmail(body.email) : null;
+  const avatarUrl = hasAvatar && typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : null;
+
+  if (!fullName || fullName.length > 200) {
+    return { error: 'Full name is required and must be at most 200 characters.' };
+  }
+  if (!ROLE_HINTS.has(roleHint)) {
+    return { error: 'Role hint must be rider, driver, or both.' };
+  }
+  if (hasPhone && (typeof body.phone !== 'string' || !phone || !validPhone(phone))) {
+    return { error: 'Enter a valid phone number with country code.' };
+  }
+  if (hasEmail && (typeof body.email !== 'string' || !email || !validEmail(email))) {
+    return { error: 'Enter a valid email address.' };
+  }
+  if (hasAvatar && (!avatarUrl || !/^https?:\/\//i.test(avatarUrl) || avatarUrl.length > 2000)) {
+    return { error: 'Avatar URL must be a valid HTTP or HTTPS URL.' };
+  }
+  if (body.organizationId != null && !isUuid(body.organizationId)) {
+    return { error: 'Organization id is invalid.' };
+  }
+
+  return {
+    value: {
+      fullName,
+      phone,
+      email,
+      roleHint,
+      organizationId: body.organizationId ?? null,
+      avatarUrl,
+    },
+  };
+}
+
+function numberValue(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function dateValue(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : value;
+}
+
+function coordinate(value, min, max) {
+  const number = numberValue(value);
+  return number != null && number >= min && number <= max ? number : null;
+}
+
+export function validateSearchInput(body = {}) {
+  const filters = body.filters && typeof body.filters === 'object' ? body.filters : body;
+  const startLat = coordinate(filters.startLat, -90, 90);
+  const startLng = coordinate(filters.startLng, -180, 180);
+  const endLat = coordinate(filters.endLat, -90, 90);
+  const endLng = coordinate(filters.endLng, -180, 180);
+  const startRadiusKm = numberValue(filters.startRadiusKm ?? 10);
+  const endRadiusKm = numberValue(filters.endRadiusKm ?? 10);
+  const departureFrom = dateValue(filters.departureFrom);
+  const departureTo = filters.departureTo == null ? null : dateValue(filters.departureTo);
+  const sortBy = filters.sortBy ?? 'departure';
+  const direction = body.direction ?? filters.direction ?? null;
+
+  if (startLat == null || startLng == null || endLat == null || endLng == null) {
+    return { error: 'Start and destination coordinates are required and must be valid.' };
+  }
+  if (
+    startRadiusKm == null ||
+    endRadiusKm == null ||
+    startRadiusKm <= 0 ||
+    endRadiusKm <= 0 ||
+    startRadiusKm > 500 ||
+    endRadiusKm > 500
+  ) {
+    return { error: 'Search radii must be greater than 0 and at most 500 km.' };
+  }
+  if (!departureFrom || (filters.departureTo != null && !departureTo)) {
+    return { error: 'A valid departure time window is required.' };
+  }
+  if (departureTo && new Date(departureTo).getTime() < new Date(departureFrom).getTime()) {
+    return { error: 'Departure end must be after departure start.' };
+  }
+  if (!SORTS.has(sortBy)) {
+    return { error: 'Sort must be departure, route, price, or rating.' };
+  }
+  if (direction != null && !DIRECTIONS.has(direction)) {
+    return { error: 'Direction must be to_miet or from_miet.' };
+  }
+
+  return {
+    value: {
+      startLat,
+      startLng,
+      endLat,
+      endLng,
+      startRadiusKm,
+      endRadiusKm,
+      departureFrom,
+      departureTo,
+      sortBy,
+      direction,
+    },
+  };
+}
+
+export function validateRideInput(body = {}, { partial = false } = {}) {
+  const fields = [
+    'startLabel',
+    'startLat',
+    'startLng',
+    'endLabel',
+    'endLat',
+    'endLng',
+    'departureTime',
+    'seatsAvailable',
+    'isFree',
+    'pricePerKm',
+    'direction',
+  ];
+  const hasField = (field) => Object.prototype.hasOwnProperty.call(body, field);
+
+  if (partial && !fields.some(hasField)) {
+    return { error: 'At least one route field is required.' };
+  }
+
+  const value = {
+    startLabel: body.startLabel,
+    startLat: body.startLat,
+    startLng: body.startLng,
+    endLabel: body.endLabel,
+    endLat: body.endLat,
+    endLng: body.endLng,
+    departureTime: body.departureTime,
+    seatsAvailable: body.seatsAvailable,
+    isFree: body.isFree,
+    pricePerKm: body.pricePerKm ?? null,
+    direction: body.direction,
+  };
+
+  if (partial) return { value };
+
+  if (
+    typeof value.startLabel !== 'string' ||
+    !value.startLabel.trim() ||
+    value.startLabel.trim().length > 200 ||
+    typeof value.endLabel !== 'string' ||
+    !value.endLabel.trim() ||
+    value.endLabel.trim().length > 200
+  ) {
+    return { error: 'Start and destination labels are required.' };
+  }
+  if (
+    coordinate(value.startLat, -90, 90) == null ||
+    coordinate(value.startLng, -180, 180) == null ||
+    coordinate(value.endLat, -90, 90) == null ||
+    coordinate(value.endLng, -180, 180) == null
+  ) {
+    return { error: 'Start and destination coordinates must be valid.' };
+  }
+  if (!dateValue(value.departureTime) || new Date(value.departureTime).getTime() <= Date.now()) {
+    return { error: 'Departure time must be a valid future time.' };
+  }
+  if (
+    !Number.isInteger(value.seatsAvailable) ||
+    value.seatsAvailable < 1 ||
+    value.seatsAvailable > MAX_SEATS
+  ) {
+    return { error: `Seats available must be a whole number between 1 and ${MAX_SEATS}.` };
+  }
+  if (typeof value.isFree !== 'boolean') {
+    return { error: 'isFree must be a boolean.' };
+  }
+  if (!DIRECTIONS.has(value.direction)) {
+    return { error: 'Direction must be to_miet or from_miet.' };
+  }
+  if (value.isFree) {
+    if (value.pricePerKm != null) return { error: 'Free rides cannot have a price per km.' };
+  } else if (
+    typeof value.pricePerKm !== 'number' ||
+    !Number.isFinite(value.pricePerKm) ||
+    value.pricePerKm < 0
+  ) {
+    return { error: 'Price per km must be a non-negative number.' };
+  }
+
+  return {
+    value: {
+      ...value,
+      startLabel: value.startLabel.trim(),
+      endLabel: value.endLabel.trim(),
+      startLat: Number(value.startLat),
+      startLng: Number(value.startLng),
+      endLat: Number(value.endLat),
+      endLng: Number(value.endLng),
+      pricePerKm: value.isFree ? null : value.pricePerKm,
+    },
+  };
+}
+
+function bearerToken(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+}
+
+function errorText(error) {
+  return String(error?.message || error || '').toLowerCase();
+}
+
+export function errorStatus(error) {
+  if (error?.status === 401 || error?.statusCode === 401) return 401;
+  if (error?.status === 403 || error?.statusCode === 403) return 403;
+  if (error?.status === 404 || error?.statusCode === 404 || error?.code === 'PGRST116') return 404;
+  if (['42501'].includes(error?.code)) return 403;
+  if (['P0002', '23503'].includes(error?.code)) return 404;
+
+  const message = errorText(error);
+  if (message.includes('not found') || message.includes('no rows')) return 404;
+  if (
+    message.includes('only the') ||
+    message.includes('not allowed') ||
+    message.includes('outside') ||
+    message.includes('disabled') ||
+    message.includes('blocked') ||
+    message.includes('permission')
+  ) {
+    return 403;
+  }
+  return 400;
+}
+
+function errorMessage(error) {
+  if (error?.code === 'PGRST116') return 'Resource not found.';
+  return error?.message || 'Request failed.';
+}
+
+function sendError(res, error) {
+  const status = errorStatus(error);
+  res.status(status).json({ error: errorMessage(error) });
+}
+
+function asyncRoute(handler) {
+  return (req, res) => {
+    Promise.resolve(handler(req, res)).catch((error) => sendError(res, error));
+  };
+}
+
+function unwrap(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+function publicProfileSelect() {
+  return 'id, full_name, avatar_url, role_hint, rating_avg, rating_count, identity_verified';
+}
+
+async function fetchPublicProfiles(client, ids) {
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  if (uniqueIds.length === 0) return new Map();
+  const { data, error } = await client
+    .from('public_profiles')
+    .select(publicProfileSelect())
+    .in('id', uniqueIds);
+  if (error) throw error;
+  return new Map((data ?? []).filter((row) => row.id).map((row) => [row.id, row]));
+}
+
+function withDriver(row, drivers) {
+  return { ...row, driver: drivers.get(row.driver_id) ?? null };
+}
+
+function mapSearchRow(row, drivers, organizationId) {
+  const {
+    match_start_km: matchStartKm,
+    match_end_km: matchEndKm,
+    match_score: matchScore,
+    ...ride
+  } = row;
+  return {
+    ...ride,
+    organization_id: row.organization_id ?? organizationId ?? null,
+    cost_per_km: null,
+    estimated_revenue: null,
+    vehicle_make: null,
+    vehicle_model: null,
+    vehicle_plate: null,
+    avg_distance_km: null,
+    efficiency_score: null,
+    distance_routing_method: null,
+    duration_seconds: null,
+    rating_multiplier: null,
+    direction: row.direction || 'to_miet',
+    match_start_km: matchStartKm ?? null,
+    match_end_km: matchEndKm ?? null,
+    match_score: matchScore ?? null,
+    driver: drivers.get(row.driver_id) ?? null,
+    match: {
+      startKm: matchStartKm ?? null,
+      endKm: matchEndKm ?? null,
+      score:
+        typeof matchScore === 'number' && Number.isFinite(matchScore)
+          ? Math.max(0, Math.min(1, 1 - matchScore))
+          : null,
+    },
+  };
+}
+
+async function organizationForProfile(client, organizationId) {
+  if (!organizationId) return null;
+  const { data, error } = await client
+    .from('organizations')
+    .select('*')
+    .eq('id', organizationId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function loadOwnProfile(client, userId) {
+  const { data, error } = await client
+    .from('profiles')
+    .select(PROFILE_SELECT)
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export function createRequireUser({ supabase, supabaseUrl, anonKey }) {
+  return async function requireUser(req, res, next) {
+    const token = bearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Sign in required.' });
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data.user) {
+        res.status(401).json({ error: 'Sign in required.' });
+        return;
+      }
+
+      const client = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const profile = await loadOwnProfile(client, data.user.id);
+      if (!profile) {
+        res.status(403).json({ error: 'Complete your profile before using the mobile API.' });
+        return;
+      }
+      if (profile.account_status === 'suspended' || profile.account_status === 'banned') {
+        res.status(403).json({ error: 'This account is disabled.' });
+        return;
+      }
+
+      req.user = { id: data.user.id, authUser: data.user, profile, client, token };
+      req.metricsOrg = profile.organization_id ?? null;
+      next();
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+}
+
+function createRequirePilot() {
+  return async function requirePilot(req, res, next) {
+    try {
+      const { data, error } = await req.user.client.rpc('is_user_pilot_allowed', {
+        p_user_id: req.user.id,
+      });
+      if (error) throw error;
+      if (data !== true) {
+        res.status(403).json({ error: 'Your account is awaiting pilot approval.' });
+        return;
+      }
+      next();
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+}
+
+async function completeProfile(req, res) {
+  const parsed = validateProfileInput(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const input = parsed.value;
+  const currentOrg = req.user.profile.organization_id ?? null;
+
+  if (input.organizationId && currentOrg && input.organizationId !== currentOrg) {
+    res.status(403).json({ error: 'Your organization cannot be changed from this account.' });
+    return;
+  }
+
+  if (input.organizationId && !currentOrg) {
+    const { data: organization, error } = await req.user.client
+      .from('organizations')
+      .select('id, name, status')
+      .eq('id', input.organizationId)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (error) throw error;
+    if (!organization) {
+      res.status(404).json({ error: 'Active organization not found.' });
+      return;
+    }
+  }
+
+  const { error: rpcError } = await req.user.client.rpc('complete_pilot_profile', {
+    p_full_name: input.fullName,
+    p_phone: input.phone,
+    p_email: input.email,
+    p_avatar_url: input.avatarUrl,
+    p_role_hint: input.roleHint,
+  });
+  if (rpcError) throw rpcError;
+
+  if (input.organizationId && !currentOrg) {
+    const { error } = await req.user.client
+      .from('profiles')
+      .update({ organization_id: input.organizationId })
+      .eq('id', req.user.id);
+    if (error) throw error;
+  }
+
+  const profile = await loadOwnProfile(req.user.client, req.user.id);
+  const organization = await organizationForProfile(
+    req.user.client,
+    profile?.organization_id ?? null,
+  );
+  res.json({ profile, organization });
+}
+
+async function pilotAccess(req, res) {
+  const { data, error } = await req.user.client.rpc('is_user_pilot_allowed', {
+    p_user_id: req.user.id,
+  });
+  if (error) throw error;
+  res.json({ allowed: data === true });
+}
+
+async function redeemInvitation(req, res) {
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  if (!code || code.length > 100) {
+    res.status(400).json({ error: 'Invitation code is required.' });
+    return;
+  }
+  res.json(unwrap(await req.user.client.rpc('redeem_invitation', { p_code: code.toUpperCase() })));
+}
+
+async function listOrganizations(req, res) {
+  const { data, error } = await req.user.client
+    .from('organizations')
+    .select('*')
+    .eq('status', 'active')
+    .order('name', { ascending: true });
+  if (error) throw error;
+  res.json({ rows: data ?? [] });
+}
+
+async function searchRides(req, res) {
+  const parsed = validateSearchInput(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const filters = parsed.value;
+  const verification = await req.user.client.rpc('driver_verification_required');
+  const { data, error } = await req.user.client.rpc('search_rides', {
+    p_start_lat: filters.startLat,
+    p_start_lng: filters.startLng,
+    p_end_lat: filters.endLat,
+    p_end_lng: filters.endLng,
+    p_start_radius_km: filters.startRadiusKm,
+    p_end_radius_km: filters.endRadiusKm,
+    p_departure_from: filters.departureFrom,
+    p_departure_to: filters.departureTo,
+    p_verified_driver_only: verification.error ? true : Boolean(verification.data),
+    p_sort: filters.sortBy,
+    p_direction: filters.direction,
+    // Scope is always derived from the authenticated profile inside the RPC.
+    p_organization_filter: true,
+  });
+  if (error) throw error;
+  const rows = data ?? [];
+  const drivers = await fetchPublicProfiles(
+    req.user.client,
+    rows.map((row) => row.driver_id),
+  );
+  res.json({
+    rows: rows.map((row) => mapSearchRow(row, drivers, req.user.profile.organization_id)),
+  });
+}
+
+function rideInsert(input, organizationId, userId) {
+  return {
+    driver_id: userId,
+    organization_id: organizationId,
+    start_lat: input.startLat,
+    start_lng: input.startLng,
+    start_label: input.startLabel,
+    end_lat: input.endLat,
+    end_lng: input.endLng,
+    end_label: input.endLabel,
+    departure_time: input.departureTime,
+    seats_available: input.seatsAvailable,
+    is_free: input.isFree,
+    price_per_km: input.pricePerKm,
+    direction: input.direction,
+    status: 'active',
+  };
+}
+
+async function createRide(req, res) {
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.status(403).json({ error: 'Join an active organization before offering a ride.' });
+    return;
+  }
+  const parsed = validateRideInput(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const { data, error } = await req.user.client
+    .from('rides')
+    .insert(rideInsert(parsed.value, organizationId, req.user.id))
+    .select('*')
+    .single();
+  if (error) throw error;
+  res.status(201).json(data);
+}
+
+async function updateRide(req, res) {
+  if (!isUuid(req.params.id)) {
+    res.status(400).json({ error: 'Ride id is invalid.' });
+    return;
+  }
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.status(403).json({ error: 'Your account is not assigned to an organization.' });
+    return;
+  }
+
+  const parsedPatch = validateRideInput(req.body ?? {}, { partial: true });
+  if (parsedPatch.error) {
+    res.status(400).json({ error: parsedPatch.error });
+    return;
+  }
+  const { data: existing, error: existingError } = await req.user.client
+    .from('rides')
+    .select('*')
+    .eq('id', req.params.id)
+    .eq('driver_id', req.user.id)
+    .eq('organization_id', organizationId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (existingError) throw existingError;
+  if (!existing) {
+    res.status(404).json({ error: 'Active ride not found.' });
+    return;
+  }
+
+  const patch = parsedPatch.value;
+  const merged = {
+    startLabel: patch.startLabel ?? existing.start_label,
+    startLat: patch.startLat ?? existing.start_lat,
+    startLng: patch.startLng ?? existing.start_lng,
+    endLabel: patch.endLabel ?? existing.end_label,
+    endLat: patch.endLat ?? existing.end_lat,
+    endLng: patch.endLng ?? existing.end_lng,
+    departureTime: patch.departureTime ?? existing.departure_time,
+    seatsAvailable: patch.seatsAvailable ?? existing.seats_available,
+    isFree: patch.isFree ?? existing.is_free,
+    pricePerKm: patch.pricePerKm ?? existing.price_per_km,
+    direction: patch.direction ?? existing.direction,
+  };
+  if (merged.isFree) merged.pricePerKm = null;
+  const validated = validateRideInput(merged);
+  if (validated.error) {
+    res.status(400).json({ error: validated.error });
+    return;
+  }
+
+  const { data, error } = await req.user.client
+    .from('rides')
+    .update({
+      start_lat: validated.value.startLat,
+      start_lng: validated.value.startLng,
+      start_label: validated.value.startLabel,
+      end_lat: validated.value.endLat,
+      end_lng: validated.value.endLng,
+      end_label: validated.value.endLabel,
+      departure_time: validated.value.departureTime,
+      seats_available: validated.value.seatsAvailable,
+      is_free: validated.value.isFree,
+      price_per_km: validated.value.pricePerKm,
+      direction: validated.value.direction,
+    })
+    .eq('id', req.params.id)
+    .eq('driver_id', req.user.id)
+    .eq('organization_id', organizationId)
+    .eq('status', 'active')
+    .select('*')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    res.status(404).json({ error: 'Active ride not found.' });
+    return;
+  }
+  res.json(data);
+}
+
+async function drivingRides(req, res) {
+  const { data, error } = await req.user.client
+    .from('rides')
+    .select('*')
+    .eq('driver_id', req.user.id)
+    .order('departure_time', { ascending: false });
+  if (error) throw error;
+  const rows = data ?? [];
+  const drivers = await fetchPublicProfiles(
+    req.user.client,
+    rows.map((row) => row.driver_id),
+  );
+  res.json({ rows: rows.map((row) => withDriver(row, drivers)) });
+}
+
+async function drivingRideItems(req, res) {
+  const { data: rides, error: ridesError } = await req.user.client
+    .from('rides')
+    .select('*')
+    .eq('driver_id', req.user.id)
+    .order('departure_time', { ascending: false });
+  if (ridesError) throw ridesError;
+  const rideRows = rides ?? [];
+  if (rideRows.length === 0) {
+    res.json({ rows: [] });
+    return;
+  }
+
+  const rideIds = rideRows.map((ride) => ride.id);
+  const { data: accepted, error: requestError } = await req.user.client
+    .from('ride_requests')
+    .select('id, ride_id, rider_id')
+    .in('ride_id', rideIds)
+    .eq('status', 'accepted');
+  if (requestError) throw requestError;
+
+  const requestRows = accepted ?? [];
+  const drivers = await fetchPublicProfiles(
+    req.user.client,
+    rideRows.map((ride) => ride.driver_id),
+  );
+  const riders = await fetchPublicProfiles(
+    req.user.client,
+    requestRows.map((request) => request.rider_id),
+  );
+  const passengersByRide = new Map();
+  for (const request of requestRows) {
+    const rider = riders.get(request.rider_id);
+    if (!rider) continue;
+    const passengers = passengersByRide.get(request.ride_id) ?? [];
+    passengers.push({ ...rider, requestId: request.id });
+    passengersByRide.set(request.ride_id, passengers);
+  }
+
+  res.json({
+    rows: rideRows.map((ride) => ({
+      ...withDriver(ride, drivers),
+      passengers: passengersByRide.get(ride.id) ?? [],
+    })),
+  });
+}
+
+async function requestedRides(req, res) {
+  const { data, error } = await req.user.client
+    .from('ride_requests')
+    .select('*, ride:rides(*)')
+    .eq('rider_id', req.user.id)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  const rows = (data ?? []).filter((row) => row.ride);
+  const drivers = await fetchPublicProfiles(
+    req.user.client,
+    rows.map((row) => row.ride?.driver_id),
+  );
+  res.json({
+    rows: rows.map((row) => ({ ...row, driver: drivers.get(row.ride.driver_id) ?? null })),
+  });
+}
+
+async function upcomingRide(req, res) {
+  const now = new Date().toISOString();
+  const [drivingResult, requestedResult] = await Promise.all([
+    req.user.client
+      .from('rides')
+      .select('*')
+      .eq('driver_id', req.user.id)
+      .eq('status', 'active')
+      .gte('departure_time', now)
+      .order('departure_time', { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    req.user.client
+      .from('ride_requests')
+      .select('status, ride:rides(*)')
+      .eq('rider_id', req.user.id)
+      .in('status', ['pending', 'accepted'])
+      .order('created_at', { ascending: false }),
+  ]);
+  if (drivingResult.error) throw drivingResult.error;
+  if (requestedResult.error) throw requestedResult.error;
+
+  const riderRow = (requestedResult.data ?? [])
+    .filter((row) => row.ride && row.ride.status === 'active' && row.ride.departure_time >= now)
+    .sort((a, b) => a.ride.departure_time.localeCompare(b.ride.departure_time))[0];
+  const driverIds = [drivingResult.data?.driver_id, riderRow?.ride?.driver_id].filter(Boolean);
+  const drivers = await fetchPublicProfiles(req.user.client, driverIds);
+  const driving = drivingResult.data
+    ? { role: 'driver', ride: withDriver(drivingResult.data, drivers) }
+    : null;
+  const rider = riderRow
+    ? {
+        role: 'rider',
+        ride: withDriver(riderRow.ride, drivers),
+        requestStatus: riderRow.status,
+      }
+    : null;
+
+  let result = null;
+  if (driving && rider) {
+    result =
+      new Date(driving.ride.departure_time).getTime() <=
+      new Date(rider.ride.departure_time).getTime()
+        ? driving
+        : rider;
+  } else {
+    result = driving || rider;
+  }
+  res.json(result);
+}
+
+async function driverRequests(req, res) {
+  const { data, error } = await req.user.client
+    .from('ride_requests')
+    .select('*, ride:rides(*)')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  const rows = (data ?? []).filter((row) => row.ride?.driver_id === req.user.id);
+  const riders = await fetchPublicProfiles(
+    req.user.client,
+    rows.map((row) => row.rider_id),
+  );
+  res.json({
+    rows: rows.map((row) => ({ ...row, rider: riders.get(row.rider_id) ?? null })),
+  });
+}
+
+async function notifications(req, res) {
+  const { data, error } = await req.user.client
+    .from('app_notifications')
+    .select('*')
+    .eq('user_id', req.user.id)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  res.json({ rows: data ?? [] });
+}
+
+async function markNotificationsRead(req, res) {
+  const { error } = await req.user.client
+    .from('app_notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('user_id', req.user.id)
+    .is('read_at', null);
+  if (error) throw error;
+  res.json({ ok: true });
+}
+
+function requireUuidParam(value, label) {
+  if (!isUuid(value)) {
+    const error = new Error(`${label} is invalid.`);
+    error.status = 400;
+    throw error;
+  }
+}
+
+async function requestRide(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  res.json(unwrap(await req.user.client.rpc('request_ride', { p_ride_id: req.params.id })));
+}
+
+async function respondRideRequest(req, res) {
+  requireUuidParam(req.params.id, 'Request id');
+  const decision = req.body?.decision;
+  if (decision !== 'accepted' && decision !== 'rejected') {
+    res.status(400).json({ error: 'Decision must be accepted or rejected.' });
+    return;
+  }
+  res.json(
+    unwrap(
+      await req.user.client.rpc('respond_ride_request', {
+        p_request_id: req.params.id,
+        p_decision: decision,
+      }),
+    ),
+  );
+}
+
+async function cancelRequest(req, res) {
+  requireUuidParam(req.params.id, 'Request id');
+  res.json(
+    unwrap(await req.user.client.rpc('cancel_ride_request', { p_request_id: req.params.id })),
+  );
+}
+
+async function cancelRide(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  res.json(unwrap(await req.user.client.rpc('cancel_ride', { p_ride_id: req.params.id })));
+}
+
+async function startRide(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  res.json(unwrap(await req.user.client.rpc('start_ride', { p_ride_id: req.params.id })));
+}
+
+async function completeRide(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  res.json(unwrap(await req.user.client.rpc('complete_ride', { p_ride_id: req.params.id })));
+}
+
+async function contact(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  const riderId = req.body?.riderId ?? null;
+  if (riderId != null && !isUuid(riderId)) {
+    res.status(400).json({ error: 'Rider id is invalid.' });
+    return;
+  }
+  const rows = unwrap(
+    await req.user.client.rpc('reveal_ride_contact', {
+      p_ride_id: req.params.id,
+      p_rider_id: riderId,
+    }),
+  );
+  res.json({ contact: rows?.[0] ?? null });
+}
+
+export function registerMobileRoutes(app, options) {
+  const requireUser = createRequireUser(options);
+  const requirePilot = createRequirePilot();
+  app.use('/api/mobile', requireUser);
+  app.use(['/api/mobile/rides', '/api/mobile/requests', '/api/mobile/notifications'], requirePilot);
+
+  app.get(
+    '/api/mobile/me',
+    asyncRoute(async (req, res) => {
+      const profile = await loadOwnProfile(req.user.client, req.user.id);
+      const organization = await organizationForProfile(
+        req.user.client,
+        profile?.organization_id ?? null,
+      );
+      res.json({ profile, organization });
+    }),
+  );
+  app.get('/api/mobile/access', asyncRoute(pilotAccess));
+  app.get('/api/mobile/organizations', asyncRoute(listOrganizations));
+  app.post('/api/mobile/profile', asyncRoute(completeProfile));
+  app.post('/api/mobile/invitation/redeem', asyncRoute(redeemInvitation));
+
+  app.post('/api/mobile/rides/search', asyncRoute(searchRides));
+  app.post('/api/mobile/rides', asyncRoute(createRide));
+  app.patch('/api/mobile/rides/:id', asyncRoute(updateRide));
+  app.get('/api/mobile/rides/driving', asyncRoute(drivingRides));
+  app.get('/api/mobile/rides/driving-items', asyncRoute(drivingRideItems));
+  app.get('/api/mobile/rides/requested', asyncRoute(requestedRides));
+  app.get('/api/mobile/rides/upcoming', asyncRoute(upcomingRide));
+  app.get('/api/mobile/rides/requests', asyncRoute(driverRequests));
+
+  app.get('/api/mobile/notifications', asyncRoute(notifications));
+  app.patch('/api/mobile/notifications/read', asyncRoute(markNotificationsRead));
+
+  app.post('/api/mobile/rides/:id/request', asyncRoute(requestRide));
+  app.post('/api/mobile/requests/:id/respond', asyncRoute(respondRideRequest));
+  app.post('/api/mobile/requests/:id/cancel', asyncRoute(cancelRequest));
+  app.post('/api/mobile/rides/:id/cancel', asyncRoute(cancelRide));
+  app.post('/api/mobile/rides/:id/start', asyncRoute(startRide));
+  app.post('/api/mobile/rides/:id/complete', asyncRoute(completeRide));
+  app.post('/api/mobile/rides/:id/contact', asyncRoute(contact));
+}
