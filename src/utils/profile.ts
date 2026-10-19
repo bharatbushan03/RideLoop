@@ -10,8 +10,16 @@ export function isProfileComplete(profile: Profile | null | undefined): boolean 
   // the auth provider, and pilot membership is enforced by the root gate via
   // is_user_pilot_allowed() (pending approval keeps the account 'invited').
   const hasName = Boolean(profile.full_name && profile.full_name.trim().length > 0);
+  if (!hasName) {
+    return false;
+  }
 
-  return hasName;
+  // Invited accounts still need onboarding (role choice, profile completion).
+  if (profile.account_status === 'invited') {
+    return false;
+  }
+
+  return true;
 }
 
 export function isAccountDisabled(status: AccountStatus | undefined): boolean {

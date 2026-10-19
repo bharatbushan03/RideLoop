@@ -160,14 +160,6 @@ export async function redeemInvitation(supabase, email, code) {
     .eq('id', invite.id);
   if (updateError) throw updateError;
 
-  if (userId) {
-    await supabase
-      .from('profiles')
-      .update({ account_status: 'active' })
-      .eq('id', userId)
-      .in('account_status', ['invited']);
-  }
-
   return {
     token_hash: linked.data.properties.hashed_token,
     type: linked.data.properties.verification_type || 'magiclink',
@@ -181,17 +173,28 @@ export async function createMember(supabase, admin, body) {
   const roleHint = ROLE_HINTS.has(body?.role_hint) ? body.role_hint : 'rider';
   const staffRole = STAFF_ROLES.has(body?.staff_role) ? body.staff_role : 'user';
   const requestedOrg = typeof body?.organization_id === 'string' ? body.organization_id.trim() : '';
-  const organizationId = admin.role === 'admin' ? requestedOrg : admin.organizationId;
+  const organizationId =
+    staffRole === 'admin'
+      ? null
+      : admin.role === 'admin'
+        ? requestedOrg
+        : admin.organizationId;
 
-  if (!name || !validEmail(email) || !organizationId) {
-    return { error: 'Name, email, and organization are required.', status: 400 };
+  if (!name || !validEmail(email)) {
+    return { error: 'Name and email are required.', status: 400 };
+  }
+  if (staffRole !== 'admin' && !organizationId) {
+    return { error: 'Organization is required for members and organization admins.', status: 400 };
   }
   if (staffRole === 'admin' && admin.role !== 'admin') {
     return { error: 'Only a platform admin can create another platform admin.', status: 403 };
   }
 
-  const organization = await organizationOrThrow(supabase, organizationId);
-  if (!organization) return { error: 'Organization not found.', status: 404 };
+  const organization =
+    organizationId != null ? await organizationOrThrow(supabase, organizationId) : null;
+  if (organizationId != null && !organization) {
+    return { error: 'Organization not found.', status: 404 };
+  }
 
   const existing = await profileByEmail(supabase, email);
   if (existing) {
@@ -236,7 +239,7 @@ export async function createMember(supabase, admin, body) {
       to: email,
       name,
       code,
-      organizationName: organization.name,
+      organizationName: organization?.name ?? 'RideLoop',
       url,
     });
     if (mailed) {

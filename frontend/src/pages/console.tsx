@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { CreateOrganizationModal } from '../components/CreateOrganizationModal';
+import { AdminRoleBadge, InviteMemberModal } from '../components/InviteMemberModal';
 import { api, apiJson } from '../lib/api';
 
 type Org = {
@@ -24,14 +26,6 @@ type Member = {
   status: string;
   org: string;
   organization_id: string | null;
-};
-
-type InviteResult = {
-  alreadyRegistered: boolean;
-  emailSent: boolean;
-  delivery?: string;
-  code?: string;
-  profile: Member;
 };
 
 type Invitation = {
@@ -69,17 +63,22 @@ type Booking = {
 function Page({
   title,
   subtitle,
+  actions,
   children,
 }: {
   title: string;
   subtitle?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+      <header className="mb-6 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+          {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+        </div>
+        {actions ? <div className="flex shrink-0 items-center gap-3">{actions}</div> : null}
       </header>
       {children}
     </div>
@@ -423,52 +422,6 @@ export function OverviewPage() {
 
 export function OrganizationsPage() {
   const { rows, error, reload } = useRows<Org>('/api/organizations');
-  const [notice, setNotice] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formEl = event.currentTarget;
-    const form = new FormData(formEl);
-    setFormError(null);
-    try {
-      const org = await apiJson<Org>('/api/organizations', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: form.get('name'),
-          transport_hub: form.get('transport_hub'),
-          transport_hub_lat: form.get('transport_hub_lat'),
-          transport_hub_lng: form.get('transport_hub_lng'),
-          status: 'active',
-        }),
-      });
-      const adminEmail = String(form.get('admin_email') || '').trim();
-      const adminName = String(form.get('admin_name') || '').trim();
-      if (adminEmail && adminName) {
-        const member = await apiJson<InviteResult>('/api/profiles', {
-          method: 'POST',
-          body: JSON.stringify({
-            full_name: adminName,
-            email: adminEmail,
-            organization_id: org.id,
-            role_hint: 'both',
-            staff_role: 'moderator',
-          }),
-        });
-        setNotice(
-          member.alreadyRegistered
-            ? `${adminEmail} already had an account and is now this organization's admin.`
-            : `Organization created. Invitation code ${member.code} was emailed to ${adminEmail}.`,
-        );
-      } else {
-        setNotice(`${org.name} was created.`);
-      }
-      formEl.reset();
-      reload();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not create the organization.');
-    }
-  }
 
   async function setStatus(org: Org, status: string) {
     await apiJson(`/api/organizations/${org.id}`, {
@@ -481,26 +434,15 @@ export function OrganizationsPage() {
   return (
     <Page
       title="Organizations"
-      subtitle="Create a campus or company, then invite its first administrator."
+      subtitle="Manage campuses and companies on the platform."
+      actions={
+        <>
+          <AdminRoleBadge />
+          <CreateOrganizationModal onCreated={() => reload()} />
+        </>
+      }
     >
-      <ErrorText text={error || formError} />
-      {notice ? <Banner text={notice} /> : null}
-      <form onSubmit={create} className="card mb-6 grid gap-3 p-4 md:grid-cols-2">
-        <input className="inp" name="name" required placeholder="Organization name" />
-        <input className="inp" name="transport_hub" required placeholder="Campus or hub" />
-        <input className="inp" name="transport_hub_lat" required placeholder="Latitude" />
-        <input className="inp" name="transport_hub_lng" required placeholder="Longitude" />
-        <input className="inp" name="admin_name" placeholder="First admin name (optional)" />
-        <input
-          className="inp"
-          name="admin_email"
-          type="email"
-          placeholder="First admin email (optional)"
-        />
-        <button className="btn btn-p md:col-span-2" type="submit">
-          Create organization
-        </button>
-      </form>
+      <ErrorText text={error} />
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500">
@@ -546,41 +488,9 @@ export function OrganizationsPage() {
 }
 
 export function MembersPage() {
-  const { platform, orgId, query } = useScope();
+  const { platform, query } = useScope();
   const members = useRows<Member>(`/api/profiles${query}`);
-  const orgs = useRows<Org>('/api/organizations');
-  const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formEl = event.currentTarget;
-    const form = new FormData(formEl);
-    setFormError(null);
-    setNotice(null);
-    try {
-      const result = await apiJson<InviteResult>('/api/profiles', {
-        method: 'POST',
-        body: JSON.stringify({
-          full_name: form.get('full_name'),
-          email: form.get('email'),
-          phone: form.get('phone'),
-          role_hint: form.get('role_hint'),
-          staff_role: form.get('staff_role'),
-          organization_id: form.get('organization_id') || orgId,
-        }),
-      });
-      setNotice(
-        result.alreadyRegistered
-          ? `${result.profile.email} is already registered. They can sign in without an invitation code.`
-          : `Invitation emailed to ${result.profile.email}. First-time code: ${result.code}.`,
-      );
-      formEl.reset();
-      members.reload();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not add the member.');
-    }
-  }
 
   async function setStatus(member: Member, account_status: string) {
     await apiJson(`/api/profiles/${member.id}`, {
@@ -592,39 +502,16 @@ export function MembersPage() {
 
   return (
     <Page
-      title="Members"
-      subtitle="New emails receive a one-time invitation code. Existing accounts are added without one."
+      title={platform ? 'All members' : 'Members'}
+      subtitle="Manage members for this scope. New users receive an email invitation."
+      actions={
+        <>
+          <AdminRoleBadge />
+          <InviteMemberModal onInvited={() => members.reload()} />
+        </>
+      }
     >
       <ErrorText text={members.error || formError} />
-      {notice ? <Banner text={notice} /> : null}
-      <form onSubmit={create} className="card mb-6 grid gap-3 p-4 md:grid-cols-2">
-        <input className="inp" name="full_name" required placeholder="Full name" />
-        <input className="inp" name="email" type="email" required placeholder="Email" />
-        <input className="inp" name="phone" placeholder="Phone (optional)" />
-        <select className="inp" name="role_hint" defaultValue="rider">
-          <option value="rider">Rider</option>
-          <option value="driver">Driver</option>
-          <option value="both">Driver and rider</option>
-        </select>
-        <select className="inp" name="staff_role" defaultValue="user">
-          <option value="user">Member</option>
-          <option value="moderator">Organization admin</option>
-          {platform ? <option value="admin">Platform admin</option> : null}
-        </select>
-        {platform ? (
-          <select className="inp" name="organization_id" required defaultValue={orgId}>
-            <option value="">Organization</option>
-            {orgs.rows.map((org) => (
-              <option key={org.id} value={org.id}>
-                {org.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        <button className="btn btn-p md:col-span-2" type="submit">
-          Add member
-        </button>
-      </form>
       <button
         type="button"
         className="btn mb-4"

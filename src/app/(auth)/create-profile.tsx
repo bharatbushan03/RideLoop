@@ -212,6 +212,8 @@ export default function CreateProfileScreen() {
           </Text>
         </View>
 
+        <RoleHintSelector value={roleHint} onChange={setRoleHint} />
+
         <Pressable style={styles.avatarPicker} onPress={() => void pickPhoto()} hitSlop={8}>
           {avatarUri ? (
             <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
@@ -264,8 +266,6 @@ export default function CreateProfileScreen() {
             editable={channel !== 'phone'}
             helperText={channel === 'phone' ? 'Verified from sign-in' : undefined}
           />
-
-          <RoleHintSelector value={roleHint} onChange={setRoleHint} />
 
           <Input
             label="Invitation code (optional)"

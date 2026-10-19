@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
+import { AuthLayout, AuthLoading } from './components/AuthLayout';
 import { apiBase, apiJson } from './lib/api';
 import { supabase } from './lib/supabase';
 
@@ -92,7 +93,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, []);
 
   if (!ready) {
-    return <p style={{ padding: 24, color: '#94a3b8' }}>Checking your session…</p>;
+    return <AuthLoading message="Checking your session" />;
   }
   if (!admin) {
     const audience: SignInAudience = location.pathname.startsWith('/org/')
@@ -180,7 +181,7 @@ export function SignInPage({ audience = 'both' }: { audience?: SignInAudience })
   }, [navigate, next]);
 
   if (checking) {
-    return <p style={{ padding: 24, color: '#94a3b8' }}>Checking your session…</p>;
+    return <AuthLoading message="Checking your session" />;
   }
 
   return (
@@ -231,57 +232,62 @@ function SignIn({
     }
   }
 
-  const title =
+  const subtitle =
     audience === 'platform'
-      ? 'Platform admin sign-in'
+      ? 'Platform administrator'
       : audience === 'organization'
-        ? 'Organization admin sign-in'
-        : 'Admin workspace sign-in';
-  const description =
-    audience === 'platform'
-      ? 'Sign in to manage every organization and the full RideLoop platform.'
-      : audience === 'organization'
-        ? 'Sign in to manage members, rides, and bookings for your organization.'
-        : 'Platform admins and organization admins use the same secure sign-in.';
+        ? 'Organization administrator'
+        : undefined;
 
   return (
-    <form onSubmit={(event) => void submit(event)} style={card}>
-      <p style={eyebrow}>RIDELOOP ADMIN</p>
-      <h1 style={{ marginTop: 0, marginBottom: 8 }}>{title}</h1>
-      <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>{description}</p>
-      <p style={notice}>
-        Admin access is invitation-only. Use the email and password assigned to your authorized
-        admin account.
-      </p>
+    <AuthLayout title="Sign in" subtitle={subtitle}>
       {expired ? (
-        <p style={{ color: '#fcd34d' }}>Your session expired. Request a new sign-in link.</p>
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Your session expired. Sign in again to continue.
+        </p>
       ) : null}
-      <input
-        type="email"
-        required
-        placeholder="Email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        style={field}
-      />
-      <input
-        type="password"
-        required
-        placeholder="Password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        style={field}
-        autoComplete="current-password"
-      />
-      {error && <p style={{ color: '#fca5a5' }}>{error}</p>}
-      <button type="submit" disabled={busy} style={button}>
-        {busy ? 'Signing in…' : 'Sign in'}
-      </button>
-      <p style={footerText}>
-        There is no public admin registration. Platform and organization admins are created by
-        invitation or platform bootstrap.
+      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-slate-700">Email</span>
+          <input
+            className="inp"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-slate-700">Password</span>
+          <input
+            className="inp"
+            type="password"
+            required
+            placeholder="••••••••"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </label>
+        {error ? (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={busy}
+          className="btn btn-p w-full justify-center py-2.5 font-semibold disabled:opacity-60"
+        >
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+      <p className="mt-6 text-center text-xs text-slate-500">
+        Access is by invitation only. Contact your administrator if you need an account.
       </p>
-    </form>
+    </AuthLayout>
   );
 }
 
@@ -300,54 +306,205 @@ async function redeemInvitation(email: string, code: string) {
   if (error) throw new Error(error.message);
 }
 
+type RoleHint = 'rider' | 'driver' | 'both';
+
+const ROLE_OPTIONS: { value: RoleHint; label: string; hint: string }[] = [
+  { value: 'rider', label: 'Rider', hint: 'Find and book rides' },
+  { value: 'driver', label: 'Driver', hint: 'Offer rides to others' },
+  { value: 'both', label: 'Both', hint: 'Ride and drive when it suits you' },
+];
+
+function RoleHintPicker({
+  roleHint,
+  onChange,
+}: {
+  roleHint: RoleHint;
+  onChange: (value: RoleHint) => void;
+}) {
+  return (
+    <fieldset style={{ border: 0, margin: '0 0 12px', padding: 0 }}>
+      <legend style={{ color: '#94a3b8', fontSize: 13, marginBottom: 8 }}>I want to</legend>
+      <div style={{ display: 'grid', gap: 8 }}>
+        {ROLE_OPTIONS.map((option) => {
+          const selected = roleHint === option.value;
+          return (
+            <label
+              key={option.value}
+              style={{
+                display: 'block',
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: `1px solid ${selected ? '#0d9488' : 'rgba(255,255,255,0.12)'}`,
+                background: selected ? 'rgba(13,148,136,0.15)' : '#020617',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="radio"
+                name="roleHint"
+                value={option.value}
+                checked={selected}
+                onChange={() => onChange(option.value)}
+                style={{ marginRight: 8 }}
+              />
+              <span style={{ fontWeight: 600 }}>{option.label}</span>
+              <span style={{ color: '#94a3b8', marginLeft: 6 }}>— {option.hint}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function JoinPage() {
   const params = new URLSearchParams(window.location.search);
+  const [step, setStep] = useState<'role' | 'code' | 'profile' | 'done'>('role');
   const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState(params.get('code') || '');
+  const [fullName, setFullName] = useState('');
+  const [roleHint, setRoleHint] = useState<RoleHint>('rider');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
+  async function submitCode(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
       await redeemInvitation(email.trim(), code.trim());
-      window.location.assign('/');
+      const { data } = await supabase.auth.getSession();
+      const metaName = data.session?.user.user_metadata?.full_name;
+      if (typeof metaName === 'string' && metaName.trim()) {
+        setFullName(metaName.trim());
+      }
+      setStep('profile');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not sign in.');
+      setError(err instanceof Error ? err.message : 'Could not verify the invitation.');
     } finally {
       setBusy(false);
     }
   }
 
+  async function submitProfile(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await apiJson('/api/mobile/profile', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          roleHint,
+        }),
+      });
+      setStep('done');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not finish registration.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (step === 'done') {
+    return (
+      <div style={card}>
+        <h1 style={{ marginTop: 0 }}>You&apos;re all set</h1>
+        <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
+          Your profile is ready. Open the RideLoop mobile app and sign in with{' '}
+          <strong>{email}</strong> to start {roleHint === 'driver' ? 'offering' : 'finding'} rides.
+        </p>
+      </div>
+    );
+  }
+
+  if (step === 'profile') {
+    return (
+      <form onSubmit={(event) => void submitProfile(event)} style={card}>
+        <p style={eyebrow}>RIDELOOP</p>
+        <h1 style={{ marginTop: 0 }}>Complete registration</h1>
+        <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
+          Confirm your name to finish. You selected{' '}
+          <strong>{ROLE_OPTIONS.find((option) => option.value === roleHint)?.label}</strong>.
+        </p>
+        <input
+          required
+          placeholder="Full name"
+          value={fullName}
+          onChange={(event) => setFullName(event.target.value)}
+          style={field}
+        />
+        <button
+          type="button"
+          style={{ ...button, background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', marginBottom: 12 }}
+          onClick={() => setStep('role')}
+        >
+          Change rider / driver choice
+        </button>
+        {error && <p style={{ color: '#fca5a5' }}>{error}</p>}
+        <button type="submit" disabled={busy} style={button}>
+          {busy ? 'Saving…' : 'Finish registration'}
+        </button>
+      </form>
+    );
+  }
+
+  if (step === 'code') {
+    return (
+      <form onSubmit={(event) => void submitCode(event)} style={card}>
+        <p style={eyebrow}>RIDELOOP</p>
+        <h1 style={{ marginTop: 0 }}>Accept your invitation</h1>
+        <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
+          Enter the invitation code from your email, then confirm your name.
+        </p>
+        <input
+          type="email"
+          required
+          placeholder="Email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          style={field}
+        />
+        <input
+          required
+          placeholder="Invitation code"
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          style={field}
+        />
+        <button
+          type="button"
+          style={{
+            ...button,
+            background: 'transparent',
+            border: '1px solid rgba(255,255,255,0.2)',
+            marginBottom: 12,
+          }}
+          onClick={() => setStep('role')}
+        >
+          Back
+        </button>
+        {error ? <p style={{ color: '#fca5a5' }}>{error}</p> : null}
+        <button type="submit" disabled={busy} style={button}>
+          {busy ? 'Please wait…' : 'Continue'}
+        </button>
+      </form>
+    );
+  }
+
   return (
-    <form onSubmit={submit} style={card}>
-      <h1 style={{ marginTop: 0 }}>First sign-in</h1>
-      <p style={{ color: '#94a3b8' }}>
-        Enter the invitation code from your email. You only do this once. Later sign-ins use your
-        email alone.
+    <div style={card}>
+      <p style={eyebrow}>RIDELOOP</p>
+      <h1 style={{ marginTop: 0 }}>How will you use RideLoop?</h1>
+      <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
+        Choose this first. You&apos;ll enter your invitation code on the next step.
       </p>
-      <input
-        type="email"
-        required
-        placeholder="Email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        style={field}
-      />
-      <input
-        required
-        placeholder="Invitation code"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        style={field}
-      />
-      {error && <p style={{ color: '#fca5a5' }}>{error}</p>}
-      <button type="submit" disabled={busy} style={button}>
-        {busy ? 'Please wait…' : 'Sign in'}
+      <RoleHintPicker roleHint={roleHint} onChange={setRoleHint} />
+      <button type="button" style={button} onClick={() => setStep('code')}>
+        Continue
       </button>
-    </form>
+    </div>
   );
 }
 
@@ -367,23 +524,6 @@ const eyebrow: CSSProperties = {
   fontSize: 12,
   fontWeight: 700,
   letterSpacing: '0.12em',
-};
-
-const notice: CSSProperties = {
-  margin: '16px 0',
-  padding: '10px 12px',
-  borderRadius: 8,
-  background: 'rgba(13,148,136,0.12)',
-  color: '#99f6e4',
-  fontSize: 13,
-  lineHeight: 1.45,
-};
-
-const footerText: CSSProperties = {
-  margin: '16px 0 0',
-  color: '#94a3b8',
-  fontSize: 13,
-  lineHeight: 1.45,
 };
 
 const field: CSSProperties = {
