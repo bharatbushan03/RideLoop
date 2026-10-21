@@ -79,7 +79,148 @@ const env = {
   PATH: prependPath(process.env.PATH, platformTools, emulator),
 };
 
-const args = process.argv.slice(2);
+function existingSubstDrive(targetDir) {
+  const listed = spawnSync('subst', [], { encoding: 'utf8' });
+  const wanted = path.resolve(targetDir).toLowerCase();
+  for (const line of (listed.stdout ?? '').split(/\r?\n/)) {
+    const match = line.match(/^([A-Z]:)\\?: => (.+)$/i);
+    if (match && path.resolve(match[2].trim()).toLowerCase() === wanted) {
+      return `${match[1].toUpperCase()}\\`;
+    }
+  }
+  return null;
+}
+
+function mapShortWindowsRoot(targetDir) {
+  if (process.platform !== 'win32') {
+    return targetDir;
+  }
+
+  const existing = existingSubstDrive(targetDir);
+  if (existing) {
+    console.log(`Using ${existing[0]}: for the Android build so native paths stay under the Windows limit.`);
+    return existing;
+  }
+
+  const drive = ['R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']
+    .map((letter) => `${letter}:`)
+    .find((candidate) => !fs.existsSync(`${candidate}\\`));
+
+  if (!drive) {
+    return targetDir;
+  }
+
+  const mapped = spawnSync('subst', [drive, targetDir], { stdio: 'inherit' });
+  if (mapped.status !== 0) {
+    return targetDir;
+  }
+
+  console.log(`Using ${drive} for the Android build so native paths stay under the Windows limit.`);
+  return `${drive}\\`;
+}
+
+function withActiveArchOnly(userArgs) {
+  if (userArgs.includes('--active-arch-only')) {
+    return userArgs;
+  }
+  if (userArgs.some((arg) => arg.includes('reactNativeArchitectures'))) {
+    return userArgs;
+  }
+
+  const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
+  const modeIndex = userArgs.indexOf('--mode');
+  const mode = modeFlag ? modeFlag.slice('--mode='.length) : modeIndex >= 0 ? userArgs[modeIndex + 1] : 'debug';
+  if (mode && mode !== 'debug') {
+    return userArgs;
+  }
+
+  return [...userArgs, '--active-arch-only'];
+}
+
+const APPLICATION_ID = 'com.rideloop.pilot';
+
+function normalizeFingerprint(value) {
+  return value.replace(/[^0-9a-f]/gi, '').toLowerCase();
+}
+
+function resolveKeytool() {
+  const javaHome = process.env.JAVA_HOME;
+  if (javaHome) {
+    const candidate = path.join(javaHome, 'bin', process.platform === 'win32' ? 'keytool.exe' : 'keytool');
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return process.platform === 'win32' ? 'keytool.exe' : 'keytool';
+}
+
+function debugCertificateSha256() {
+  const keystore = path.join(rootDir, 'android', 'app', 'debug.keystore');
+  if (!fs.existsSync(keystore)) {
+    return null;
+  }
+
+  const result = spawnSync(
+    resolveKeytool(),
+    ['-list', '-v', '-keystore', keystore, '-storepass', 'android', '-alias', 'androiddebugkey'],
+    { encoding: 'utf8' },
+  );
+  const match = `${result.stdout ?? ''}`.match(/SHA-?256:\s*([0-9A-Fa-f:]+)/i);
+  return match ? normalizeFingerprint(match[1]) : null;
+}
+
+function connectedDeviceSerials() {
+  const result = spawnSync(adbPath, ['devices'], { encoding: 'utf8' });
+  return `${result.stdout ?? ''}`
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.trim())
+    .filter((line) => /\sdevice$/.test(line))
+    .map((line) => line.split(/\s+/)[0])
+    .filter(Boolean);
+}
+
+function installedCertificateSha256(serial) {
+  const result = spawnSync(adbPath, ['-s', serial, 'shell', 'dumpsys', 'package', APPLICATION_ID], {
+    encoding: 'utf8',
+  });
+  const text = result.stdout ?? '';
+  if (!text.includes(APPLICATION_ID)) {
+    return null;
+  }
+
+  const match = text.match(/SHA-?256 digest:\s*([0-9A-Fa-f:]+)/i);
+  return match ? normalizeFingerprint(match[1]) : null;
+}
+
+function uninstallMismatchedDebugInstalls(userArgs) {
+  const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
+  const modeIndex = userArgs.indexOf('--mode');
+  const mode = modeFlag ? modeFlag.slice('--mode='.length) : modeIndex >= 0 ? userArgs[modeIndex + 1] : 'debug';
+  if (mode !== 'debug') {
+    return;
+  }
+
+  const localSha = debugCertificateSha256();
+  if (!localSha) {
+    return;
+  }
+
+  for (const serial of connectedDeviceSerials()) {
+    const installedSha = installedCertificateSha256(serial);
+    if (!installedSha || installedSha === localSha) {
+      continue;
+    }
+
+    console.log(
+      `Uninstalling ${APPLICATION_ID} from ${serial} because it was signed with a different certificate.`,
+    );
+    spawnSync(adbPath, ['-s', serial, 'uninstall', APPLICATION_ID], { stdio: 'inherit' });
+  }
+}
+
+const args = withActiveArchOnly(process.argv.slice(2));
+uninstallMismatchedDebugInstalls(args);
 const reactNativeCli = path.join(rootDir, 'node_modules', 'react-native', 'cli.js');
 
 if (!fs.existsSync(reactNativeCli)) {
@@ -88,8 +229,10 @@ if (!fs.existsSync(reactNativeCli)) {
   process.exit(1);
 }
 
+const buildRoot = mapShortWindowsRoot(rootDir);
+
 const result = spawnSync(process.execPath, [reactNativeCli, 'run-android', ...args], {
-  cwd: rootDir,
+  cwd: buildRoot,
   env,
   stdio: 'inherit',
 });

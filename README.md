@@ -1,153 +1,161 @@
 # RIDELOOP
 
-Closed-pilot MVP for **RIDELOOP** — a carpool-matching app that connects:
+Closed-pilot MVP for **RIDELOOP**, a carpool app that connects drivers who already have spare seats with riders traveling the same route.
 
-1. **Drivers** already traveling A → B with spare seats
-2. **Riders** looking for a seat along the same route
+The repo has three apps:
 
-The mobile app and admin console use the deployable Express API as their application boundary. The API uses Supabase server-side for authentication, row-level security, database functions, and persistence. Payments, chat, and background checks remain outside this MVP.
+- **Mobile** — React Native app in `src/` and `android/`
+- **API** — Express server in `api/`
+- **Admin** — Vite web console in `frontend/`
+
+The mobile app and admin console talk to the API. The API uses Supabase for authentication, row-level security, database functions, and persistence. Payments and in-app chat are outside this MVP.
 
 ## Stack
 
-- React Native + Expo (SDK 57)
-- TypeScript (strict)
-- Expo Router
+- React Native 0.88 (New Architecture, Hermes)
+- React Navigation
+- TypeScript
 - Supabase (PostgreSQL)
-- Express API (`api/`) for mobile and admin application operations
-- TanStack Query
-- Zustand
-- Expo Secure Store
-- Expo Notifications
-- Azure Maps service abstraction
+- Express API
+- TanStack Query and Zustand
+- React Native Keychain for session storage
+- Google Maps, with an OpenStreetMap fallback and a mock provider for local development
 
 ## Project structure
 
 ```text
-app/                 # Expo Router screens
-components/          # Shared UI + layout
-  ui/                # Design system primitives
-  layout/
-features/            # Feature-oriented UI modules
-lib/                 # Env, Supabase, providers, query client
-services/            # Maps + notifications integrations
-hooks/
-stores/
-types/
-constants/           # Theme tokens + app constants
-utils/
-supabase/            # Migrations, seed, local config
-docs/                # Schema & security docs
+src/                 Mobile screens, navigation, services, and state
+  app/               Screen modules
+  navigation/        React Navigation stacks and tabs
+  components/        Shared UI
+  features/          Feature UI
+  lib/               Env, Supabase, API client, storage
+  services/          Maps, rides, notifications, verification
+android/             Android project
+api/                 Express API
+frontend/            Admin web console
+supabase/            Migrations, seed, and local config
+docs/                Schema, maps, and verification notes
+scripts/             Android runner and verification scripts
 ```
 
 ## Prerequisites
 
-- Node.js 20+ (22 recommended)
+- Node.js 22.13 or newer (Node 24 works)
 - npm 10+
-- Docker (for local Supabase)
-- Android/iOS development tooling for CLI builds
-  - **Android**: Android Studio with SDK 34.0.0
-  - **iOS**: Xcode 15.0+ with CocoaPods (Mac only)
-- EAS CLI: `npm install -g eas-cli` (for development builds)
-- A Supabase project (local via CLI or hosted)
+- JDK 17 at `C:\Program Files\Java\jdk-17` on Windows, or update `org.gradle.java.home` in `android/gradle.properties`
+- Android Studio with:
+  - Android SDK Platform 37
+  - Android SDK Build-Tools 37.0.0
+  - NDK 27.1.12297006
+- A Supabase project (local CLI or hosted)
+- Docker, only if you run Supabase locally
+
+iOS builds need a Mac with Xcode. This README’s device steps are for Android.
 
 ## Install
 
 ```bash
-npm install
-cp .env.example .env
+npm install --legacy-peer-deps
 ```
 
-Fill in `.env` with your keys (see below).
+`--legacy-peer-deps` is required. React Native 0.88 declares a React 19 types peer, and this app still uses React 18.
+
+Create the env files:
+
+```bash
+# Windows
+copy .env.example .env
+copy api\.env.example api\.env
+copy frontend\.env.example frontend\.env
+
+# macOS / Linux
+cp .env.example .env
+cp api/.env.example api/.env
+cp frontend/.env.example frontend/.env
+```
+
+Then install the API and admin packages:
+
+```bash
+npm --prefix api ci
+npm --prefix frontend ci
+```
 
 ## Environment variables
 
-| Variable            | Required           | Description                                                 |
-| ------------------- | ------------------ | ----------------------------------------------------------- |
-| `SUPABASE_URL`      | Yes (for live API) | Supabase project URL                                        |
-| `SUPABASE_ANON_KEY` | Yes (for live API) | Supabase anon/public key                                    |
-| `API_URL`           | Yes (mobile)       | RideLoop API origin, for example `https://api.example.com`  |
-| `AZURE_MAPS_KEY`    | Production         | Azure Maps subscription key — restrict in Azure Portal      |
-| `MAPS_USE_MOCK`     | Optional           | `true` to use mock provider in dev (disabled in production) |
-| `APP_ENV`           | Optional           | `development` \| `staging` \| `production`                  |
-| `PILOT_NAME`        | Optional           | Pilot badge label                                           |
+Mobile values live in the root `.env`. They are inlined at build time. Restart Metro after changing them.
 
-Client variables are loaded from `.env` and inlined at build time. Restart Metro after changing `.env`.
+| Variable | Required | Description |
+| --- | --- | --- |
+| `SUPABASE_URL` | Yes, for a live backend | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Yes, for a live backend | Supabase anon/public key |
+| `API_URL` | Yes | API origin, for example `http://localhost:4000` |
+| `GOOGLE_MAPS_API_KEY` | For Google maps | Maps SDK key. Also injected into the Android manifest |
+| `GOOGLE_PLACES_API_KEY` | For Google places | Places REST key |
+| `MAPS_USE_MOCK` | Optional | `true` uses the mock map provider outside production |
+| `APP_ENV` | Optional | `development`, `staging`, or `production` |
+| `PILOT_NAME` | Optional | Pilot badge label |
 
-The app boots with placeholder Supabase values so the shell can run before credentials are ready. Profile/API calls stay inactive until real keys are set.
+A phone cannot reach `localhost` on your computer. Use the computer’s LAN address in `API_URL` when installing on a physical device.
 
-## Supabase setup
-
-Full schema and RLS documentation: [`docs/database.md`](docs/database.md).  
-Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
-Maps & location selection: [`docs/maps.md`](docs/maps.md).
-
-### Local Development (CLI Approach)
-
-For production-like native development:
-
-```bash
-# Start development build on connected device/emulator
-npm run dev:run-android
-# or
-npm run dev:run-ios
-
-# Run directly with React Native CLI
-npm run cli:run-android
-# or
-npm run cli:run-ios
-```
-
-### Local (recommended for development)
-
-```bash
-npx supabase start
-npx supabase db reset   # applies migrations + local seed
-npx supabase status     # copy API URL + anon key into .env
-```
-
-### API setup
-
-The API needs the Supabase project URL, the anon key for user-scoped mobile requests and OTP, and the service-role key for server-side admin queries. Keep the service-role key only in `api/.env` or the API deployment environment.
-
-```bash
-copy api\.env.example api\.env
-cd api
-npm ci
-npm test
-npm start
-```
-
-Set these API variables before starting it:
+API variables belong only in `api/.env`:
 
 ```text
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 WEB_APP_URL=http://localhost:5173
+PORT=4000
 ```
 
-Set `API_URL=http://localhost:4000` in the mobile `.env` and `VITE_API_URL=http://localhost:4000` in `frontend/.env` for local development. For a physical phone, use an API URL reachable from the phone rather than `localhost`.
+Never put `SUPABASE_SERVICE_ROLE_KEY` in the mobile `.env` or `frontend/.env`.
 
-### Hosted project
+Admin variables belong in `frontend/.env`. Leave `VITE_API_URL` empty locally; Vite proxies `/api` to `http://localhost:4000`.
 
-1. Create a project at [https://supabase.com](https://supabase.com).
-2. Copy **Project URL** and **anon public** key into `.env`.
-3. Link and push migrations:
+## Supabase
+
+Schema and access control: [`docs/database.md`](docs/database.md).  
+Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
+Maps: [`docs/maps.md`](docs/maps.md).
+
+### Local
+
+```bash
+npx supabase start
+npx supabase db reset
+npx supabase status
+```
+
+Copy the API URL and anon key into the root `.env` and `api/.env`. Do not run `supabase/seed.sql` against production.
+
+Local demo accounts from the seed:
+
+| Email | Password | Role hint |
+| --- | --- | --- |
+| `driver@rideloop.local` | `password123` | driver |
+| `rider@rideloop.local` | `password123` | rider |
+| `both@rideloop.local` | `password123` | both |
+
+Local OTP mail is captured by Mailpit at `http://127.0.0.1:54324` on the computer running Supabase, not on the phone.
+
+### Hosted
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Copy the project URL and anon key into `.env` and `api/.env`.
+3. Copy the service-role key into `api/.env` only.
+4. Push migrations:
 
 ```bash
 npx supabase link --project-ref <your-ref>
 npx supabase db push
 ```
 
-Do **not** run `supabase/seed.sql` against production.
-
-Core tables: `profiles`, `rides`, `ride_requests`, `ratings`, plus `public_profiles` view.
-
-1. Keep Auth invite-only for the closed pilot (disable open sign-ups in Supabase Auth settings).
+Keep Auth invite-only for the closed pilot.
 
 ### First superadmin
 
-The database's existing `admin` role is the platform superadmin role shown by the console. Create the first one out-of-band from the API host; there is deliberately no public bootstrap endpoint:
+There is no public bootstrap endpoint. From the API directory:
 
 ```powershell
 cd api
@@ -156,168 +164,95 @@ $env:SUPERADMIN_PASSWORD = 'use-a-strong-password'
 npm run bootstrap:superadmin
 ```
 
-On macOS/Linux, set both `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` before running the command. The script requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `api/.env`, refuses to overwrite an existing admin by default, and prints the next sign-in steps. Never place the service-role key or admin password in either client `.env` file.
+On macOS or Linux, export `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` instead. The script reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `api/.env` and refuses to overwrite an existing admin by default.
 
 ## Run
 
-### Development Builds (Recommended)
-
-For production-like native development:
+Start the API, Metro, and the admin console in separate terminals.
 
 ```bash
-# Start Metro bundler
+npm run dev:api
 npm start
+npm --prefix frontend run dev
 ```
 
-Then press:
+The API listens on port 4000. The admin console listens on port 5173.
 
-- `a` — Start development build on Android device/emulator
-- `i` — Start development build on iOS device/simulator (requires Mac)
-
-Or directly run development builds without Expo Go:
+With a device or emulator connected:
 
 ```bash
-# Android development build
-npm run dev:run-android
-
-# iOS development build
-npm run dev:run-ios
-
-# Direct React Native CLI runs (bypasses Expo Go entirely)
-npm run cli:run-android
-npm run cli:run-ios
+npm run android
 ```
 
-### Local Development Flags
+`npm run android` builds native code only for that device’s CPU architecture. The first build still compiles Reanimated, Gesture Handler, Screens, and Worklets, so it takes a while. Later builds reuse the Gradle cache.
+
+On Windows, that command maps the repo to a short drive letter so native build paths stay under the Windows 260-character limit. Leave that mapping in place between runs.
+
+Other Android commands:
 
 ```bash
-npm start -- --host lan  # Project for LAN debugging
-npm run android -- --variant debug
-npm run ios -- --configuration Debug
-npm run web  # Web version for quick testing
+npm run android:build      # debug APK for every ABI in android/gradle.properties
+npm run android:release    # release APK for every ABI
 ```
 
-### Production Builds
+iOS, on a Mac:
 
 ```bash
-# Preview builds (fast, for testing)
-npm run build:preview
-npm run build:preview-android
-
-# Production builds (release-ready)
-npm run build:ios
-npm run build:android
+npm run ios
 ```
 
-**Note:** This is an Expo SDK 57 project with New Architecture enabled. Development builds provide the most accurate native performance and API support compared to Expo Go.
+## Mobile app
 
-## Development commands
+React Navigation, not Expo Router, owns the screens. Screen modules live under `src/app/`.
 
-```bash
-# Configuration and setup
-npm run dev:install        # Install missing Expo dependencies
-npm run dev:configure      # Configure EAS builds
+Signed-out flow:
 
-# Development lifecycle
-npm start                  # Start Metro bundler
-npm run dev:run-android    # Build and run Android dev build
-npm run dev:run-ios        # Build and run iOS dev build (Mac)
-npm run cli:run-android    # Direct React Native CLI for Android
-npm run cli:run-ios        # Direct React Native CLI for iOS (Mac)
-npm run web                # Run web version
+| Screen | Purpose |
+| --- | --- |
+| Welcome | Pilot intro and sign-in entry |
+| Sign in | Request an OTP by phone or email |
+| Enter code | Verify the one-time code |
+| Create profile | Name, contact, role, optional photo |
 
-# Code quality
-npm run lint               # ESLint
-npm run lint:fix           # ESLint --fix
-npm run format             # Prettier write
-npm run format:check       # Prettier check
-npm run typecheck          # TypeScript --noEmit
+Signed-in tabs: Home, Find Ride, Offer Ride, and My Rides. Profile, verification, admin review, and account are reachable from those screens and are hidden from the tab bar.
 
-# Supabase local setup
-npx supabase start         # Local Postgres + Auth + API
-npx supabase db reset      # Apply migrations + seed data
-npx supabase status        # Copy API credentials
-```
+OTP confirms contact ownership. Identity verification is separate and stored on the profile. Sessions are stored with React Native Keychain.
 
-## Authentication (closed pilot)
+Ride offer, search, requests, notifications, and ride lifecycle calls go through the API. The mobile client still uses Supabase for session persistence, token exchange, and avatar storage.
 
-Phone/email OTP via Supabase Auth with Expo Router guards.
-
-| Screen         | Route                    | Purpose                                  |
-| -------------- | ------------------------ | ---------------------------------------- |
-| Welcome        | `/(auth)/welcome`        | Pilot intro + sign in entry              |
-| Sign In        | `/(auth)/sign-in`        | Request OTP (phone or email)             |
-| Enter OTP      | `/(auth)/enter-otp`      | Verify one-time code                     |
-| Create Profile | `/(auth)/create-profile` | Name, contact, role hint, optional photo |
-| Account        | `/(tabs)/account`        | Status, verification banners, logout     |
-
-### Authentication vs identity verification
-
-- OTP confirms contact ownership: _"Your contact information has been verified."_
-- Identity verification is separate (`verification_status` on profile): _"Your identity has been verified."_
-
-Sessions persist via Expo Secure Store. Unauthenticated users are redirected to the auth flow; authenticated users with incomplete profiles go to Create Profile.
-
-OTP sending, OTP verification, profile completion, invitation redemption, pilot access checks, ride offering, ride search, ride requests, notifications, and ride lifecycle operations go through the authenticated API routes. The admin console uses `/api/admin/auth/login` with email and password and never creates users. Supabase remains used by the mobile client for session persistence, token exchange, OAuth callback handling, avatar storage, and existing non-core verification/safety/rating services; the requested core ride flow uses the API as its application data boundary.
-
-The admin console sends its invite-only login request to `/api/admin/auth/login` and all admin data/actions through the API. That endpoint only sends a link to an existing user with the `admin` or `moderator` role; it never creates a user. New organization admins must be invited through the console or the invitation flow. The browser never receives the service-role key.
-
-Verify locally:
+Check the auth wiring locally with:
 
 ```bash
 node scripts/verify-auth.mjs
 ```
 
-Local OTP emails appear in Mailpit: `http://127.0.0.1:54324` (on your **computer**, not the phone).
+## Admin console
 
-**Important:** Local Supabase does not deliver email to real inboxes. Mailpit only captures messages on the machine running `supabase start`. Open that URL in a desktop browser to copy the 6-digit code into the app.
+Sign in at `http://localhost:5173` with an existing user whose role is `admin` or `moderator`. Login is email and password through `/api/admin/auth/login`. The console does not create users. New organization admins are invited, and an operator must set their password before they can sign in.
 
-Phone testing without Twilio: use `+1 555 000 9999` with OTP `123456`.
+More detail is in [`frontend/src/README.md`](frontend/src/README.md).
 
-## Design system
-
-Tokens live under `constants/` (`colors`, `typography`, `spacing` / radius).  
-Reusable primitives live under `components/ui/`:
-
-- Button, Input, Card
-- LoadingState, EmptyState, ErrorState
-- Badge
-
-## Security notes
-
-- Auth session persistence uses **Expo Secure Store** on native (`lib/storage.ts`).
-- Do not commit real `.env` values.
-- Prefer server-side Maps calls for production; the current Maps service is an abstraction with a safe stub for the pilot shell.
-
-## CLI-Based Development
-
-This project now supports native development builds rather than requiring Expo Go. To prepare for development builds:
+## Development commands
 
 ```bash
-# Login to EAS
-eas login
+npm start                 # Metro
+npm run android           # install the debug app on a connected device
+npm run dev:api           # API with file watch
+npm test                  # mobile unit tests
+npm run lint
+npm run lint:fix
+npm run format
+npm run format:check
+npm run typecheck
 
-# Configure project for native builds
-npm run dev:configure
-
-# After needed, run pod install for iOS
-cd ios && pod install && cd ..
-
-# Install Android dependencies
-cd android && ./gradlew assembleDebug && cd ..
+npm --prefix api test
+npm --prefix api run dev
+npm --prefix frontend run dev
+npm --prefix frontend run build
 ```
 
-**Important CLI Development Notes:**
+## Security
 
-- Development builds (via `dev:run-android` / `dev:run-ios`) provide the most accurate native experience.
-- No need to install Expo Go for actual development work.
-- The CLI approach is faster for hot reload and uses new architecture features.
-- Always test on physical devices or emulators, not just web browser.
-
-## Roadmap (out of scope here)
-
-- Route / seat matching
-- Payments & cost sharing
-- In-app chat
-- Background / identity checks
-- Public unrestricted ride-hailing
+- Do not commit real `.env` files.
+- The service-role key stays on the API host.
+- Restrict the Google Maps key in Google Cloud to the app’s package name and signing certificate.
