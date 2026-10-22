@@ -1,102 +1,118 @@
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AuthMethodToggle } from '@/components/auth/AuthMethodToggle';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
-import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { sendOtp, startOAuthSignIn } from '@/services/auth';
-import { useAuth } from '@/lib/auth-provider';
 import type { AuthStackParamList } from '@/navigation';
-import { useAuthStore } from '@/stores/auth-store';
+import { signInWithInvitation, signInWithPassword } from '@/services/auth';
 
-type SignInScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'SignIn'>;
+type SignInMode = 'invite' | 'password';
+
+const COPY: Record<SignInMode, { eyebrow: string; title: string; subtitle: string; action: string }> =
+  {
+    invite: {
+      eyebrow: 'New member',
+      title: 'Join with your invite',
+      subtitle:
+        'Enter the email and invitation code your administrator sent you, then choose a password for next time.',
+      action: 'Continue',
+    },
+    password: {
+      eyebrow: 'Welcome back',
+      title: 'Sign in to RideLoop',
+      subtitle: 'Use the email and password you created when you joined.',
+      action: 'Sign in',
+    },
+  };
 
 export default function SignInScreen() {
-  const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { session, isProfileComplete } = useAuth();
-  const channel = useAuthStore((state) => state.channel);
-  const contact = useAuthStore((state) => state.contact);
-  const markOtpSent = useAuthStore((state) => state.markOtpSent);
+  const route = useRoute<RouteProp<AuthStackParamList, 'SignIn'>>();
+  const [mode, setMode] = useState<SignInMode>(route.params?.mode ?? 'invite');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-
-  const setChannel = useAuthStore((state) => state.setChannel);
-  const setContact = useAuthStore((state) => state.setContact);
 
   useEffect(() => {
-    if (session && !isProfileComplete) {
-      navigation.navigate(routes.createProfile);
+    if (route.params?.mode) {
+      setMode(route.params.mode);
     }
-  }, [session, isProfileComplete, navigation]);
+  }, [route.params?.mode]);
 
-  const handleSendCode = async () => {
-    if (!contact.trim()) {
-      setError(
-        channel === 'email'
-          ? 'Please enter your email address.'
-          : 'Please enter your phone number.',
-      );
-      return;
-    }
+  const clearError = () => setError(null);
 
+  const switchMode = (next: SignInMode) => {
+    setMode(next);
+    setError(null);
+    setPassword('');
+    setConfirmPassword('');
+  };
+
+  const handleSignIn = async () => {
     setError(null);
     setLoading(true);
 
-    const result = await sendOtp(channel, contact);
+    if (mode === 'invite') {
+      if (password !== confirmPassword) {
+        setLoading(false);
+        setError('Those passwords do not match.');
+        return;
+      }
+      const result = await signInWithInvitation(email, code, password);
+      setLoading(false);
+      if (!result.ok) {
+        setError(result.error.message);
+      }
+      return;
+    }
+
+    const result = await signInWithPassword(email, password);
     setLoading(false);
-
     if (!result.ok) {
       setError(result.error.message);
-      return;
     }
-
-    markOtpSent();
-    navigation.navigate(routes.enterOtp, { phoneOrEmail: contact, method: channel });
   };
 
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    setGoogleLoading(true);
-
-    const result = await startOAuthSignIn('google');
-    if (!result.ok) {
-      setGoogleLoading(false);
-      setError(result.error.message);
-      return;
-    }
-
-    setGoogleLoading(false);
-    await Linking.openURL(result.url);
-  };
+  const copy = COPY[mode];
 
   return (
     <Screen scroll>
       <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>Welcome back</Text>
-          <Text style={styles.title}>Sign in to RideLoop</Text>
-          <Text style={styles.subtitle}>
-            Use your {channel === 'email' ? 'email address' : 'phone number'} to get a secure
-            sign-in code.
-          </Text>
+        <View style={styles.switcher} accessibilityRole="tablist">
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === 'invite' }}
+            onPress={() => switchMode('invite')}
+            style={[styles.switchOption, mode === 'invite' && styles.switchOptionSelected]}
+          >
+            <Text style={[styles.switchLabel, mode === 'invite' && styles.switchLabelSelected]}>
+              Invite code
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === 'password' }}
+            onPress={() => switchMode('password')}
+            style={[styles.switchOption, mode === 'password' && styles.switchOptionSelected]}
+          >
+            <Text style={[styles.switchLabel, mode === 'password' && styles.switchLabelSelected]}>
+              Email & password
+            </Text>
+          </Pressable>
         </View>
 
-        <AuthMethodToggle
-          value={channel}
-          onChange={(c) => {
-            setError(null);
-            setChannel(c);
-          }}
-        />
+        <View style={styles.header}>
+          <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+          <Text style={styles.title}>{copy.title}</Text>
+          <Text style={styles.subtitle}>{copy.subtitle}</Text>
+        </View>
 
         {error ? (
           <View style={styles.errorBanner}>
@@ -106,40 +122,73 @@ export default function SignInScreen() {
 
         <View style={styles.form}>
           <Input
-            label={channel === 'email' ? 'Email address' : 'Phone number'}
-            placeholder={channel === 'email' ? 'you@example.com' : '+1 555 000 0000'}
-            value={contact}
+            label="Email address"
+            placeholder="you@example.com"
+            value={email}
             onChangeText={(text) => {
-              setError(null);
-              setContact(text);
+              clearError();
+              setEmail(text);
             }}
-            keyboardType={channel === 'email' ? 'email-address' : 'phone-pad'}
+            keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete={channel === 'email' ? 'email' : 'tel'}
+            autoComplete="email"
+            textContentType="emailAddress"
           />
+
+          {mode === 'invite' ? (
+            <Input
+              label="Invitation code"
+              placeholder="RL-XXXXXXXX"
+              value={code}
+              onChangeText={(text) => {
+                clearError();
+                setCode(text);
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+          ) : null}
+
+          <Input
+            label={mode === 'invite' ? 'Create a password' : 'Password'}
+            placeholder="At least 8 characters"
+            value={password}
+            onChangeText={(text) => {
+              clearError();
+              setPassword(text);
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete={mode === 'invite' ? 'new-password' : 'current-password'}
+            textContentType={mode === 'invite' ? 'newPassword' : 'password'}
+          />
+
+          {mode === 'invite' ? (
+            <Input
+              label="Confirm password"
+              placeholder="Re-enter your password"
+              value={confirmPassword}
+              onChangeText={(text) => {
+                clearError();
+                setConfirmPassword(text);
+              }}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
+            />
+          ) : null}
 
           <Button
-            label="Send verification code"
+            label={copy.action}
             fullWidth
             loading={loading}
-            onPress={handleSendCode}
+            onPress={() => void handleSignIn()}
           />
         </View>
-
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerLabel}>or</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        <Button
-          label="Continue with Google"
-          variant="secondary"
-          fullWidth
-          loading={googleLoading}
-          onPress={handleGoogleSignIn}
-        />
       </View>
     </Screen>
   );
@@ -149,6 +198,35 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
     paddingTop: spacing.md,
+  },
+  switcher: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface.containerLow,
+  },
+  switchOption: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 40,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  switchOptionSelected: {
+    backgroundColor: colors.surface.backgroundElevated,
+  },
+  switchLabel: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  switchLabelSelected: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    color: colors.brand.primary,
   },
   header: {
     gap: spacing.sm,
@@ -187,22 +265,5 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.state.error,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.surface.border,
-  },
-  dividerLabel: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: typography.letterSpacing.wide,
   },
 });

@@ -66,7 +66,7 @@ function InfoRow({
       <Text style={styles.infoIcon}>{icon}</Text>
       <View style={styles.infoBody}>
         <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue} numberOfLines={1}>
+        <Text style={styles.infoValue} numberOfLines={2}>
           {value}
         </Text>
       </View>
@@ -77,7 +77,7 @@ function InfoRow({
 
 export function ProfilePanel() {
   const navigation = useNavigation<ProfilePanelNavigationProp>();
-  const { profile, session, logout } = useAuth();
+  const { profile, session, organization, logout } = useAuth();
   const { data: verification } = useVerificationStatus();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -259,25 +259,31 @@ export function ProfilePanel() {
         </View>
       </Card>
 
-      <SectionHeading title="Personal Information" action="Edit" />
+      <SectionHeading title="Personal Information" />
       <Card style={styles.moduleCard}>
         <InfoRow
           icon="♙"
           label="Full Name"
           value={profile?.full_name ?? 'Not added'}
-          badge="Legal Match"
+          badge="Set by admin"
         />
         <InfoRow
           icon="⌕"
           label="Mobile Phone"
           value={profile?.phone ?? 'Not added'}
-          badge="Masked"
+          badge="Set by admin"
         />
         <InfoRow
           icon="✉"
           label="Primary Email"
           value={profile?.email ?? 'Not added'}
           badge="Verified"
+        />
+        <InfoRow
+          icon="⌂"
+          label="Organization"
+          value={organization?.name ?? 'Not assigned'}
+          badge="Member"
           last
         />
       </Card>
@@ -628,6 +634,7 @@ const styles = StyleSheet.create({
   },
   infoBody: {
     flex: 1,
+    flexShrink: 1,
     minWidth: 0,
   },
   infoLabel: {

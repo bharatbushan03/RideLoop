@@ -66,6 +66,119 @@ export function validateContact(channel: AuthChannel, contact: string): AuthErro
   return null;
 }
 
+const MIN_PASSWORD_LENGTH = 8;
+
+export function validatePassword(password: string): AuthError | null {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      code: 'invalid_credentials',
+      message: `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.`,
+    };
+  }
+  return null;
+}
+
+export async function signInWithInvitation(
+  email: string,
+  code: string,
+  password: string,
+): Promise<VerifyOtpResult> {
+  const configError = ensureConfigured();
+  if (configError) {
+    return { ok: false, error: configError };
+  }
+
+  const trimmedEmail = email.trim();
+  const trimmedCode = code.trim();
+  if (!isValidEmail(trimmedEmail)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_contact', message: 'Enter the invited email address.' },
+    };
+  }
+  if (trimmedCode.length < 4) {
+    return {
+      ok: false,
+      error: { code: 'invalid_otp', message: 'Enter the invitation code from your email.' },
+    };
+  }
+  const passwordError = validatePassword(password);
+  if (passwordError) {
+    return { ok: false, error: passwordError };
+  }
+
+  try {
+    const response = await apiJson<{ token_hash?: string; type?: string }>('/api/auth/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ email: trimmedEmail, code: trimmedCode }),
+    });
+    if (!response.token_hash) {
+      return {
+        ok: false,
+        error: { code: 'unknown', message: 'That invitation could not be verified.' },
+      };
+    }
+
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: response.token_hash,
+      type: response.type === 'email' ? 'email' : 'magiclink',
+    });
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+
+    const { error: passwordUpdateError } = await supabase.auth.updateUser({ password });
+    if (passwordUpdateError) {
+      await supabase.auth.signOut();
+      return { ok: false, error: mapSupabaseAuthError(passwordUpdateError) };
+    }
+
+    trackEvent('signup_started', { channel: 'email' });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}
+
+/** Returning members sign in with the password they chose when they joined. */
+export async function signInWithPassword(
+  email: string,
+  password: string,
+): Promise<VerifyOtpResult> {
+  const configError = ensureConfigured();
+  if (configError) {
+    return { ok: false, error: configError };
+  }
+
+  const trimmedEmail = email.trim();
+  if (!isValidEmail(trimmedEmail)) {
+    return {
+      ok: false,
+      error: { code: 'invalid_contact', message: 'Enter a valid email address.' },
+    };
+  }
+  if (!password) {
+    return {
+      ok: false,
+      error: { code: 'invalid_credentials', message: 'Enter your password.' },
+    };
+  }
+
+  try {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password,
+    });
+    if (error) {
+      return { ok: false, error: mapSupabaseAuthError(error) };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}
+
 export async function sendOtp(channel: AuthChannel, contact: string): Promise<SendOtpResult> {
   const configError = ensureConfigured();
   if (configError) {

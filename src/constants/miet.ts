@@ -1,37 +1,24 @@
 /**
- * MIET College Configuration
- * Central configuration for MIET College as the fixed transportation hub.
+ * Direction labels for the organization-centered ride model.
+ * Stored values stay `to_miet` / `from_miet`; the screen shows the member's organization name.
  */
 
-export const MIET_COLLEGE_NAME = 'MIET College';
-
-/**
- * MIET College coordinates
- * TODO: Update with actual MIET College coordinates
- * Current coordinates are placeholders - replace with real coordinates
- */
-export const MIET_COLLEGE_LOCATION = {
-  latitude: 32.7273, // Placeholder latitude - update with actual MIET College coordinates
-  longitude: 74.857, // Placeholder longitude - update with actual MIET College coordinates
-};
-
-/**
- * Ride direction types for MIET-centered model
- */
 export type RideDirection = 'to_miet' | 'from_miet';
 
-/**
- * Direction labels for UI display
- */
-export const DIRECTION_LABELS: Record<RideDirection, string> = {
-  to_miet: 'TO MIET',
-  from_miet: 'FROM MIET',
-};
+export function organizationDirectionName(organizationName?: string | null): string {
+  const name = organizationName?.trim();
+  return name || 'your organization';
+}
 
-/**
- * Direction descriptions for UI
- */
-export const DIRECTION_DESCRIPTIONS: Record<RideDirection, string> = {
-  to_miet: 'Going TO MIET College',
-  from_miet: 'Going FROM MIET College',
-};
+export function directionLabel(direction: RideDirection, organizationName?: string | null): string {
+  const name = organizationDirectionName(organizationName);
+  return direction === 'from_miet' ? `FROM ${name}` : `TO ${name}`;
+}
+
+export function directionDescription(
+  direction: RideDirection,
+  organizationName?: string | null,
+): string {
+  const name = organizationDirectionName(organizationName);
+  return direction === 'from_miet' ? `Going FROM ${name}` : `Going TO ${name}`;
+}

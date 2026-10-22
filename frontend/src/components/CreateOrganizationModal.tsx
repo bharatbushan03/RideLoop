@@ -2,6 +2,8 @@ import { FormEvent, useState } from 'react';
 import { Building2, X } from 'lucide-react';
 
 import type { InviteResult } from './InviteMemberForm';
+import { HubLocationField, type MapPoint } from './HubLocationField';
+import { SetupLinkNotice } from './SetupLinkNotice';
 import { apiJson } from '../lib/api';
 
 type Org = {
@@ -19,55 +21,75 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
   const [existsNotice, setExistsNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hub, setHub] = useState('');
+  const [point, setPoint] = useState<MapPoint | null>(null);
+  const [locationKey, setLocationKey] = useState(0);
+  const [setupUrl, setSetupUrl] = useState<string | null>(null);
+  const [setupMessage, setSetupMessage] = useState('');
 
   function closeModal() {
     setOpen(false);
     setNotice(null);
     setExistsNotice(null);
     setError(null);
+    setSetupUrl(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
+    if (!hub.trim() || !point) {
+      setError('Click the map to choose the organization location.');
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     setExistsNotice(null);
+    setSetupUrl(null);
     try {
       const org = await apiJson<Org>('/api/organizations', {
         method: 'POST',
         body: JSON.stringify({
           name: form.get('name'),
-          transport_hub: form.get('transport_hub'),
-          transport_hub_lat: form.get('transport_hub_lat'),
-          transport_hub_lng: form.get('transport_hub_lng'),
+          transport_hub: hub.trim(),
+          transport_hub_lat: point.latitude,
+          transport_hub_lng: point.longitude,
           status: 'active',
         }),
       });
       const adminEmail = String(form.get('admin_email') || '').trim();
       const adminName = String(form.get('admin_name') || '').trim();
-      if (adminEmail && adminName) {
-        const member = await apiJson<InviteResult>('/api/profiles', {
-          method: 'POST',
-          body: JSON.stringify({
-            full_name: adminName,
-            email: adminEmail,
-            organization_id: org.id,
-            staff_role: 'moderator',
-          }),
-        });
-        if (member.alreadyRegistered) {
-          setNotice('Organization created.');
-          setExistsNotice('User already exists.');
-        } else {
-          setNotice('Organization created. Invite sent via email.');
-        }
-      } else {
+      const adminPhone = String(form.get('admin_phone') || '').trim();
+      const member = await apiJson<InviteResult>('/api/profiles', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: adminName,
+          email: adminEmail,
+          phone: adminPhone,
+          organization_id: org.id,
+          staff_role: 'moderator',
+        }),
+      });
+      if (member.alreadyRegistered) {
         setNotice('Organization created.');
+        setExistsNotice('That email already has an account.');
+      } else if (member.setupUrl) {
+        setNotice(null);
+        setSetupMessage(
+          member.emailSent
+            ? `Organization created. A one-time registration link was emailed to ${adminEmail}.`
+            : `Organization created. The email could not be sent, so share this one-time link with ${adminEmail}.`,
+        );
+        setSetupUrl(member.setupUrl);
+      } else {
+        setNotice(`Organization created. A unique invitation code was emailed to ${adminEmail}.`);
       }
       formEl.reset();
+      setHub('');
+      setPoint(null);
+      setLocationKey((current) => current + 1);
       onCreated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the organization.');
@@ -89,20 +111,24 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
           aria-modal="true"
           aria-labelledby="create-organization-title"
         >
-          <div className="card w-full max-w-lg p-5 shadow-lg">
+          <div className="card max-h-[90vh] w-full max-w-3xl overflow-y-auto p-5 shadow-lg">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 id="create-organization-title" className="text-lg font-semibold text-slate-900">
                   Create organization
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Add a campus or company. Optionally invite its first organization admin by email.
+                  Search or click the map to place the campus, then add the organization
+                  administrator. They receive a one-time link to choose a password.
                 </p>
               </div>
               <button type="button" className="btn" aria-label="Close" onClick={closeModal}>
                 <X size={16} />
               </button>
             </div>
+            {setupUrl ? (
+              <SetupLinkNotice message={setupMessage} url={setupUrl} />
+            ) : null}
             {notice ? (
               <p className="mb-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">
                 {notice}
@@ -120,15 +146,31 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
             ) : null}
             <form onSubmit={(event) => void submit(event)} className="grid gap-3">
               <input className="inp" name="name" required placeholder="Organization name" />
-              <input className="inp" name="transport_hub" required placeholder="Campus or hub" />
-              <input className="inp" name="transport_hub_lat" required placeholder="Latitude" />
-              <input className="inp" name="transport_hub_lng" required placeholder="Longitude" />
-              <input className="inp" name="admin_name" placeholder="First organization admin name (optional)" />
+              <HubLocationField
+                key={locationKey}
+                hub={hub}
+                onHubChange={setHub}
+                point={point}
+                onPointChange={setPoint}
+              />
+              <input
+                className="inp"
+                name="admin_name"
+                required
+                placeholder="Organization admin name"
+              />
+              <input
+                className="inp"
+                name="admin_phone"
+                required
+                placeholder="Organization admin mobile number"
+              />
               <input
                 className="inp"
                 name="admin_email"
                 type="email"
-                placeholder="First organization admin email (optional)"
+                required
+                placeholder="Organization admin email"
               />
               <button className="btn btn-p" type="submit" disabled={busy}>
                 {busy ? 'Creating…' : 'Create organization'}

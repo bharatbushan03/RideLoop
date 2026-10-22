@@ -5,9 +5,10 @@ import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusB
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
-import { DIRECTION_LABELS } from '@/constants/miet';
+import { directionLabel } from '@/constants/miet';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { useAuth } from '@/lib/auth-provider';
 import type { RideListItem } from '@/types/rides';
 import { formatMatchDistance } from '@/utils/ride-search';
 import { formatDepartureTime, formatRideRoute } from '@/utils/rides';
@@ -59,6 +60,7 @@ export function RideCard({
   secondaryActionLabel,
   onSecondaryAction,
 }: RideCardProps) {
+  const { organization } = useAuth();
   const driverName = ride.driver?.full_name ?? 'Driver';
   const driverFirstName = driverName.split(' ')[0] || 'Driver';
   const rating =
@@ -68,7 +70,7 @@ export function RideCard({
 
   const startDistance = formatMatchDistance(matchInfo?.startKm ?? null);
   const endDistance = formatMatchDistance(matchInfo?.endKm ?? null);
-  const directionLabel = ride.direction ? DIRECTION_LABELS[ride.direction] : null;
+  const directionText = ride.direction ? directionLabel(ride.direction, organization?.name) : null;
 
   return (
     <FadeIn from="bottom" duration={300}>
@@ -78,11 +80,13 @@ export function RideCard({
         variant="elevated"
       >
         <View style={styles.headerRow}>
-          {directionLabel && (
+          {directionText ? (
             <View style={styles.directionBadge}>
-              <Text style={styles.directionText}>{directionLabel}</Text>
+              <Text style={styles.directionText} numberOfLines={2}>
+                {directionText}
+              </Text>
             </View>
-          )}
+          ) : null}
           <Text style={styles.time}>{formatDepartureTime(ride.departure_time)}</Text>
         </View>
 
@@ -168,13 +172,16 @@ export function RideCard({
 const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   directionBadge: {
+    flexShrink: 1,
+    maxWidth: '68%',
     backgroundColor: colors.brand.primarySoft,
-    borderRadius: radius.full,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
@@ -184,6 +191,7 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   time: {
+    flexShrink: 0,
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.sm,
     color: colors.text.primary,

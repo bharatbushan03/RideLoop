@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
+import { directionDescription, directionLabel } from '@/constants/miet';
 import { RIDE_SEARCH, sortOptionLabel } from '@/constants/ride-search';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
@@ -161,9 +162,9 @@ export function FindRidePanel() {
       <Card title="Where are you traveling?" variant="elevated">
         <View style={styles.directionRow}>
           <Button
-            label={`TO ${organizationName}`}
+            label={directionLabel('to_miet', organizationName)}
             variant={direction === 'to_miet' ? 'primary' : 'secondary'}
-            fullWidth
+            wrapLabel
             onPress={() => {
               setDirection('to_miet');
               clearFieldError('start');
@@ -172,9 +173,9 @@ export function FindRidePanel() {
             style={styles.directionButton}
           />
           <Button
-            label={`FROM ${organizationName}`}
+            label={directionLabel('from_miet', organizationName)}
             variant={direction === 'from_miet' ? 'primary' : 'secondary'}
-            fullWidth
+            wrapLabel
             onPress={() => {
               setDirection('from_miet');
               clearFieldError('start');
@@ -185,10 +186,10 @@ export function FindRidePanel() {
         </View>
         {direction && organizationHub && (
           <View style={styles.directionNoteContainer}>
-            <Text style={styles.directionNote}>
+            <Text style={styles.directionNote} numberOfLines={3}>
               {direction === 'to_miet'
-                ? `Going TO ${organizationName}`
-                : `Going FROM ${organizationName}`}
+                ? directionDescription('to_miet', organizationName)
+                : directionDescription('from_miet', organizationName)}
             </Text>
           </View>
         )}
@@ -240,7 +241,7 @@ export function FindRidePanel() {
                   label="Destination"
                   value={hubLabel}
                   editable={false}
-                  helperText={`Fixed destination for ${organizationName}.`}
+                  helperText={`Fixed destination for ${directionLabel('to_miet', organizationName)}.`}
                 />
               </View>
             </>
@@ -250,7 +251,7 @@ export function FindRidePanel() {
                 label="Starting Point"
                 value={hubLabel}
                 editable={false}
-                helperText={`Fixed starting point for ${organizationName}.`}
+                helperText={`Fixed starting point for ${directionLabel('from_miet', organizationName)}.`}
               />
               <View style={styles.fieldGap}>
                 <LocationAutocomplete
@@ -414,10 +415,13 @@ const styles = StyleSheet.create({
   },
   directionRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: spacing.md,
   },
   directionButton: {
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   directionNoteContainer: {
     marginTop: spacing.md,

@@ -6,7 +6,6 @@ import SplashScreen from 'react-native-splash-screen';
 
 import { RootNavigator } from '@/navigation';
 import { AppProviders } from '@/lib/providers';
-import { colors } from '@/constants/colors';
 import { completeOAuthSignIn, OAUTH_CALLBACK_URL } from '@/services/auth';
 
 export default function App() {
@@ -22,7 +21,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
 
-    const handleCallback = async (url: string | null) => {
+    const handleCallback = async (url: string | null | undefined) => {
       if (!url || !url.startsWith(OAUTH_CALLBACK_URL)) {
         return;
       }
@@ -52,7 +51,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <AppProviders>
-          <StatusBar barStyle="dark-content" backgroundColor={colors.surface.background} />
+          <StatusBar barStyle="dark-content" />
           <RootNavigator />
         </AppProviders>
       </SafeAreaProvider>

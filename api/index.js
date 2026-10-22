@@ -28,6 +28,7 @@ import {
   listInvitations,
   lookupInvitation,
   normalizeEmail,
+  completeOrgAdminPassword,
   redeemInvitation,
   validEmail,
 } from './members.js';
@@ -299,6 +300,23 @@ app.post(
       return;
     }
     res.json(await lookupInvitation(supabase, email));
+  }),
+);
+
+app.post(
+  '/api/auth/org-admin/password',
+  route(async (req, res) => {
+    const result = await completeOrgAdminPassword(
+      supabase,
+      req.body?.email,
+      req.body?.token,
+      req.body?.password,
+    );
+    if (result.error) {
+      res.status(result.status || 400).json({ error: result.error });
+      return;
+    }
+    res.json(result);
   }),
 );
 

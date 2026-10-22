@@ -7,11 +7,12 @@ import { MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
-import { DIRECTION_LABELS } from '@/constants/miet';
+import { directionLabel } from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useCreateRide } from '@/hooks/use-rides';
+import { useAuth } from '@/lib/auth-provider';
 import { trackEvent } from '@/services/analytics';
 import type { RootStackParamList } from '@/navigation';
 import type { RideDraftParams } from '@/types/rides';
@@ -27,6 +28,7 @@ type RidePreviewNavigationProp = NativeStackNavigationProp<RootStackParamList, '
 
 export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
   const navigation = useNavigation<RidePreviewNavigationProp>();
+  const { organization } = useAuth();
   const createRide = useCreateRide();
   const [error, setError] = useState<string | null>(null);
 
@@ -86,7 +88,9 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
       <Card title="Trip summary">
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Direction</Text>
-          <Text style={styles.rowValue}>{DIRECTION_LABELS[params.direction]}</Text>
+          <Text style={styles.rowValue} numberOfLines={3}>
+            {directionLabel(params.direction, organization?.name)}
+          </Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>From</Text>
@@ -161,12 +165,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   rowLabel: {
+    flexShrink: 0,
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
   },
   rowValue: {
     flex: 1,
+    flexShrink: 1,
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.sm,
     color: colors.text.primary,

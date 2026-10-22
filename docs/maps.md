@@ -7,7 +7,7 @@ RideLoop uses a **provider abstraction** for map services. UI components never c
 ```text
 components/location/     LocationAutocomplete, MapPreview, SelectedLocationCard
 hooks/                   useLocationAutocomplete, useRouteEstimate
-services/maps/           google-provider, mock-provider, factory
+services/maps/           osm-provider, mock-provider, factory
 utils/route.ts           A → B distance
 utils/location.ts        Coordinate validation
 types/location.ts        SelectedLocation, RouteEstimate
@@ -23,22 +23,18 @@ Strict **A → B** only:
 
 ## Environment variables
 
-| Variable                | Required | Description                                                         |
-| ----------------------- | -------- | ------------------------------------------------------------------- |
-| `MAPS_USE_OSM`          | Optional | Set `true` to use OpenStreetMap and Nominatim.                      |
-| `GOOGLE_MAPS_API_KEY`   | Optional | Google provider key when OSM is disabled.                           |
-| `GOOGLE_PLACES_API_KEY` | Optional | Google Places REST key when OSM is disabled.                        |
-| `MAPS_USE_MOCK`         | Optional | Set `true` to force the **mock provider** in non-production builds. |
-| `APP_ENV`               | Optional | When `production`, mock provider is **always disabled**.            |
+| Variable              | Required | Description                                                          |
+| --------------------- | -------- | -------------------------------------------------------------------- |
+| `GOOGLE_MAPS_API_KEY` | Android  | Native map canvas key. It is not used for search or routing.        |
+| `MAPS_USE_MOCK`       | Optional | Set `true` to force the **mock provider** in non-production builds. |
+| `APP_ENV`             | Optional | When `production`, mock provider is **always disabled**.             |
 
 ## Providers
 
-| Provider          | When active                                             | Production               |
-| ----------------- | ------------------------------------------------------- | ------------------------ |
-| **OpenStreetMap** | `MAPS_USE_OSM=true` or Google is not configured         | Yes                      |
-| **Google Maps**   | OSM is disabled and `GOOGLE_MAPS_API_KEY` is configured | Yes                      |
-| **Mock**          | `MAPS_USE_MOCK=true`                                    | No when production       |
-| **None**          | Google Maps is not configured                           | Empty results and errors |
+| Provider          | When active          | Production |
+| ----------------- | -------------------- | ---------- |
+| **OpenStreetMap** | Default              | Yes        |
+| **Mock**          | `MAPS_USE_MOCK=true` | No         |
 
 Mock predictions are labeled **"MOCK — development only"**. Mock coordinates use deterministic Bay Area pilot locations.
 
@@ -46,8 +42,8 @@ Mock predictions are labeled **"MOCK — development only"**. Mock coordinates u
 
 `mapsService.estimateRouteDistance(start, end)`:
 
-1. Uses Google Maps for search and geocoding.
-2. Uses a haversine straight-line estimate when route directions are unavailable.
+1. Uses the OpenStreetMap road router (OSRM) for driving distance and duration.
+2. Uses a haversine straight-line estimate when that route is unavailable.
 
 Displayed in `MapPreview` for Offer Ride.
 
@@ -62,10 +58,10 @@ Use **Use my current location** to request device permission, center the map on 
 assign the current position to the active A or B field. Android location permission is requested
 only after the user taps that button.
 
-The picker uses OpenStreetMap tiles through `react-native-maps`, without a Google Maps SDK key.
-Static route previews fall back to the schematic preview because the public OSM tile service does
-not provide a static-map endpoint. Google builds read the SDK key from `GOOGLE_MAPS_API_KEY`
-when OSM is disabled.
+The picker draws OpenStreetMap tiles. Search and reverse geocoding use OpenStreetMap data through
+Photon, and route distance uses OSRM. On Android, `react-native-maps` still needs the Google Maps
+native SDK underneath those tiles, so `GOOGLE_MAPS_API_KEY` must be present in every Android build.
+That key is not used for search, geocoding, or routing.
 
 ```powershell
 cd android
@@ -88,11 +84,7 @@ Static map image when supported by the provider, or a schematic preview + route 
 
 ## Local development
 
-**Default (OpenStreetMap):**
-
-```env
-MAPS_USE_OSM=true
-```
+Search, geocoding, routing, and tiles use OpenStreetMap unless the mock provider is on.
 
 **For testing without internet:**
 

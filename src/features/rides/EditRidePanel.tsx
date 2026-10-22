@@ -14,6 +14,7 @@ import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useDrivingRides, useUpdateRide } from '@/hooks/use-rides';
+import { useAuth } from '@/lib/auth-provider';
 import type { RootStackParamList } from '@/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
@@ -35,6 +36,7 @@ type EditRideNavigationProp = NativeStackNavigationProp<RootStackParamList, 'Edi
 
 export function EditRidePanel({ rideId }: EditRidePanelProps) {
   const navigation = useNavigation<EditRideNavigationProp>();
+  const { profile } = useAuth();
   const { data: rides, isLoading, isError, error, refetch } = useDrivingRides();
   const updateRide = useUpdateRide();
 
@@ -127,16 +129,19 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
 
   const handleSave = async () => {
     setFormError(null);
-    const nextErrors = await validateRideDraft({
-      start,
-      end: destination,
-      departureDate,
-      departureTime,
-      seatsInput,
-      isFree,
-      priceInput,
-      direction,
-    });
+    const nextErrors = await validateRideDraft(
+      {
+        start,
+        end: destination,
+        departureDate,
+        departureTime,
+        seatsInput,
+        isFree,
+        priceInput,
+        direction,
+      },
+      profile?.organization_id ?? undefined,
+    );
     setErrors(nextErrors);
 
     if (hasRideDraftErrors(nextErrors)) {

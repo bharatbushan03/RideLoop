@@ -1,6 +1,6 @@
 import type { Ride } from '@/types/database';
 import type { RideDriverSummary } from '@/types/rides';
-import { DIRECTION_LABELS } from '@/constants/miet';
+import { directionLabel as formatDirectionLabel } from '@/constants/miet';
 import {
   firstName,
   formatDepartureTime,
@@ -41,10 +41,13 @@ export function buildRequestSummary(
   ride: Ride,
   driver: RideDriverSummary | null,
   rider: RiderSummary | null,
+  organizationName?: string | null,
 ): RequestSummary {
   const driverName = driver?.full_name ?? 'Driver';
   const riderName = rider?.full_name ?? 'RIDELOOP member';
-  const directionLabel = ride.direction ? DIRECTION_LABELS[ride.direction] : null;
+  const directionLabel = ride.direction
+    ? formatDirectionLabel(ride.direction, organizationName)
+    : null;
 
   return {
     routeLabel: formatRideRoute(ride.start_label, ride.end_label),

@@ -5,6 +5,7 @@ import {
   TextInput,
   View,
   type TextInputProps,
+  type TextInputInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -21,7 +22,7 @@ export type InputProps = TextInputProps & {
   inputStyle?: StyleProp<ViewStyle>;
 };
 
-export const Input = forwardRef<TextInput, InputProps>(function Input(props, ref) {
+export const Input = forwardRef<TextInputInstance, InputProps>(function Input(props, ref) {
   const {
     label,
     helperText,

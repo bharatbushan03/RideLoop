@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
+import { directionDescription, directionLabel } from '@/constants/miet';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -185,9 +186,9 @@ export function OfferRidePanel() {
             <Card title="Which direction are you traveling?">
               <View style={styles.directionRow}>
                 <Button
-                  label={`TO ${organizationName}`}
+                  label={directionLabel('to_miet', organizationName)}
                   variant={direction === 'to_miet' ? 'primary' : 'secondary'}
-                  fullWidth
+                  wrapLabel
                   onPress={() => {
                     setDirection('to_miet');
                     clearError('start');
@@ -196,9 +197,9 @@ export function OfferRidePanel() {
                   style={styles.directionButton}
                 />
                 <Button
-                  label={`FROM ${organizationName}`}
+                  label={directionLabel('from_miet', organizationName)}
                   variant={direction === 'from_miet' ? 'primary' : 'secondary'}
-                  fullWidth
+                  wrapLabel
                   onPress={() => {
                     setDirection('from_miet');
                     clearError('start');
@@ -208,10 +209,10 @@ export function OfferRidePanel() {
                 />
               </View>
               {direction ? (
-                <Text style={styles.directionNote}>
+                <Text style={styles.directionNote} numberOfLines={3}>
                   {direction === 'to_miet'
-                    ? `Going TO ${organizationName}`
-                    : `Going FROM ${organizationName}`}
+                    ? directionDescription('to_miet', organizationName)
+                    : directionDescription('from_miet', organizationName)}
                 </Text>
               ) : null}
             </Card>
@@ -265,7 +266,7 @@ export function OfferRidePanel() {
                         label="Destination"
                         value={hubLabel}
                         editable={false}
-                        helperText={`Fixed destination for rides TO ${organizationName}.`}
+                        helperText={`Fixed destination for rides ${directionLabel('to_miet', organizationName)}.`}
                       />
                     </View>
                   </>
@@ -275,7 +276,7 @@ export function OfferRidePanel() {
                       label="Starting Point"
                       value={hubLabel}
                       editable={false}
-                      helperText={`Fixed starting point for rides FROM ${organizationName}.`}
+                      helperText={`Fixed starting point for rides ${directionLabel('from_miet', organizationName)}.`}
                     />
                     <View style={styles.fieldGap}>
                       <LocationAutocomplete
@@ -427,10 +428,13 @@ const styles = StyleSheet.create({
   },
   directionRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: spacing.sm,
   },
   directionButton: {
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   directionNote: {
     fontFamily: typography.fontFamily.sansMedium,

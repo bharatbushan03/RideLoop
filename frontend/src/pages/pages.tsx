@@ -1212,7 +1212,7 @@ const RideManager: React.FC = () => {
               key={ride.id}
               id={ride.id}
               driver={ride.driver || 'Unknown'}
-              org={ride.org || 'MIET Jammu'}
+              org={ride.org || 'Unknown organization'}
               start={ride.start || 'Unknown'}
               dest={ride.dest || 'Unknown'}
               date={ride.date || 'Today'}
@@ -1262,7 +1262,7 @@ const BookingManager: React.FC = () => {
               id={booking.id}
               passenger={booking.passenger || 'Unknown'}
               ride={booking.ride || 'Unknown'}
-              org={booking.org || 'MIET Jammu'}
+              org={booking.org || 'Unknown organization'}
               driver={booking.driver || 'Unknown'}
               date={booking.date || new Date().toISOString()}
               seats={booking.seats}
@@ -1314,7 +1314,7 @@ const ReportManager: React.FC = () => {
               status={report.status || 'New'}
               created={report.created || new Date().toISOString()}
               assignedTo={report.assignedTo || 'Unassigned'}
-              org={report.org || 'MIET Jammu'}
+              org={report.org || 'Unknown organization'}
               description={report.description || ''}
             />
           ))}

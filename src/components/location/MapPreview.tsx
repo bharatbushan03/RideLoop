@@ -1,4 +1,7 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Marker, Polyline } from 'react-native-maps';
+
+import { BaseMap } from '@/components/location/BaseMap';
 
 import { Badge } from '@/components/ui/Badge';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -22,10 +25,10 @@ export function MapPreview({ start, end }: MapPreviewProps) {
     return null;
   }
 
-  const mapUrl =
-    start && end
-      ? mapsService.getStaticMapPreviewUrl(start, end, { width: 600, height: 240 })
-      : null;
+  const latitude = (start.latitude + end.latitude) / 2;
+  const longitude = (start.longitude + end.longitude) / 2;
+  const latitudeDelta = Math.max(Math.abs(start.latitude - end.latitude) * 1.8, 0.04);
+  const longitudeDelta = Math.max(Math.abs(start.longitude - end.longitude) * 1.8, 0.04);
 
   return (
     <View style={styles.container}>
@@ -34,27 +37,36 @@ export function MapPreview({ start, end }: MapPreviewProps) {
         {mapsService.isMock ? <Badge label="Mock preview" tone="warning" /> : null}
       </View>
 
-      {isError ? (
-        <Text style={styles.error}>Could not estimate route distance.</Text>
-      ) : mapUrl ? (
-        <Image
-          source={{ uri: mapUrl }}
-          style={styles.mapImage}
-          accessibilityRole="image"
-          accessibilityLabel={`Route map from ${start.label} to ${end.label}`}
+      <BaseMap
+        style={styles.mapImage}
+        initialRegion={{ latitude, longitude, latitudeDelta, longitudeDelta }}
+        scrollEnabled={false}
+        zoomEnabled={false}
+        pitchEnabled={false}
+        rotateEnabled={false}
+        accessibilityLabel={`Route map from ${start.label} to ${end.label}`}
+      >
+        <Marker
+          coordinate={{ latitude: start.latitude, longitude: start.longitude }}
+          title="Start"
+          pinColor={colors.brand.primary}
         />
-      ) : (
-        <View style={styles.mockMap}>
-          <View style={styles.mockLine} />
-          <View style={[styles.mockPin, styles.mockPinStart]}>
-            <Text style={styles.mockPinText}>A</Text>
-          </View>
-          <View style={[styles.mockPin, styles.mockPinEnd]}>
-            <Text style={styles.mockPinText}>B</Text>
-          </View>
-          <Text style={styles.mockHint}>Static map preview unavailable</Text>
-        </View>
-      )}
+        <Marker
+          coordinate={{ latitude: end.latitude, longitude: end.longitude }}
+          title="Destination"
+          pinColor={colors.state.error}
+        />
+        <Polyline
+          coordinates={[
+            { latitude: start.latitude, longitude: start.longitude },
+            { latitude: end.latitude, longitude: end.longitude },
+          ]}
+          strokeColor={colors.brand.primary}
+          strokeWidth={3}
+        />
+      </BaseMap>
+
+      {isError ? <Text style={styles.error}>Could not estimate route distance.</Text> : null}
 
       {isLoading ? (
         <LoadingState message="Calculating route distance…" />
@@ -100,49 +112,8 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 180,
     borderRadius: radius.md,
-    backgroundColor: colors.brand.primarySoft,
-  },
-  mockMap: {
-    height: 180,
-    borderRadius: radius.md,
-    backgroundColor: colors.brand.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
     overflow: 'hidden',
-  },
-  mockLine: {
-    width: '60%',
-    height: 3,
-    backgroundColor: colors.brand.primary,
-    opacity: 0.35,
-    transform: [{ rotate: '-8deg' }],
-  },
-  mockPin: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mockPinStart: {
-    left: '18%',
-    top: '58%',
-  },
-  mockPinEnd: {
-    right: '18%',
-    top: '32%',
-  },
-  mockPinText: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.text.inverse,
-  },
-  mockHint: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-    marginTop: spacing['3xl'],
+    backgroundColor: colors.brand.primarySoft,
   },
   estimateRow: {
     gap: spacing.xxs,

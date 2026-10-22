@@ -78,9 +78,9 @@ export default function EditProfileScreen() {
     setError(null);
     setSaving(true);
     const result = await updateProfile(userId, {
-      fullName: trimmedName,
-      phone,
-      email,
+      fullName: profile?.full_name?.trim() || trimmedName,
+      phone: profile?.phone ?? phone,
+      email: profile?.email ?? email,
       roleHint,
       avatarUri,
     });
@@ -125,25 +125,24 @@ export default function EditProfileScreen() {
         <View style={styles.form}>
           <Input
             label="Full name"
-            placeholder="Your full name"
             value={fullName}
-            onChangeText={setFullName}
-            autoCapitalize="words"
+            editable={false}
+            helperText="Your administrator entered this name."
           />
           <Input
             label="Mobile phone"
-            placeholder="Your phone number"
             value={phone}
-            onChangeText={setPhone}
+            editable={false}
             keyboardType="phone-pad"
+            helperText="Your administrator entered this mobile number."
           />
           <Input
             label="Primary email"
-            placeholder="you@example.com"
             value={email}
-            onChangeText={setEmail}
+            editable={false}
             keyboardType="email-address"
             autoCapitalize="none"
+            helperText="This is the email that received your invitation code."
           />
           <RoleHintSelector value={roleHint} onChange={setRoleHint} />
         </View>

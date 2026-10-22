@@ -38,7 +38,7 @@ function inlineClientEnv() {
 }
 
 module.exports = {
-  presets: ['module:metro-react-native-babel-preset'],
+  presets: ['module:@react-native/babel-preset'],
   plugins: [
     inlineClientEnv,
     [
@@ -61,8 +61,6 @@ module.exports = {
         ],
       },
     ],
-    ['@babel/plugin-transform-private-methods', { loose: true }],
-    ['@babel/plugin-transform-private-property-in-object', { loose: true }],
     'react-native-worklets/plugin',
   ],
 };

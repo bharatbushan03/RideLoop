@@ -19,7 +19,7 @@ The mobile app and admin console talk to the API. The API uses Supabase for auth
 - Express API
 - TanStack Query and Zustand
 - React Native Keychain for session storage
-- Google Maps, with an OpenStreetMap fallback and a mock provider for local development
+- OpenStreetMap for search, geocoding, routes, and map tiles, with a mock provider for local development
 
 ## Project structure
 
@@ -43,7 +43,7 @@ scripts/             Android runner and verification scripts
 
 - Node.js 22.13 or newer (Node 24 works)
 - npm 10+
-- JDK 17 at `C:\Program Files\Java\jdk-17` on Windows, or update `org.gradle.java.home` in `android/gradle.properties`
+- JDK 17, selected through `JAVA_HOME` or Android Studio's Gradle JDK setting
 - Android Studio with:
   - Android SDK Platform 37
   - Android SDK Build-Tools 37.0.0
@@ -59,7 +59,8 @@ iOS builds need a Mac with Xcode. This README’s device steps are for Android.
 npm install --legacy-peer-deps
 ```
 
-`--legacy-peer-deps` is required. React Native 0.88 declares a React 19 types peer, and this app still uses React 18.
+`--legacy-peer-deps` is required because the React Native dependency tree contains peer ranges that
+are not fully aligned yet.
 
 Create the env files:
 
@@ -91,8 +92,7 @@ Mobile values live in the root `.env`. They are inlined at build time. Restart M
 | `SUPABASE_URL` | Yes, for a live backend | Supabase project URL |
 | `SUPABASE_ANON_KEY` | Yes, for a live backend | Supabase anon/public key |
 | `API_URL` | Yes | API origin, for example `http://localhost:4000` |
-| `GOOGLE_MAPS_API_KEY` | For Google maps | Maps SDK key. Also injected into the Android manifest |
-| `GOOGLE_PLACES_API_KEY` | For Google places | Places REST key |
+| `GOOGLE_MAPS_API_KEY` | For the Android map canvas | Native map SDK key. Search and routing stay on OpenStreetMap |
 | `MAPS_USE_MOCK` | Optional | `true` uses the mock map provider outside production |
 | `APP_ENV` | Optional | `development`, `staging`, or `production` |
 | `PILOT_NAME` | Optional | Pilot badge label |
@@ -191,8 +191,12 @@ On Windows, that command maps the repo to a short drive letter so native build p
 Other Android commands:
 
 ```bash
-npm run android:build      # debug APK for every ABI in android/gradle.properties
-npm run android:release    # release APK for every ABI
+npm run android:build      # debug APK for the default arm64-v8a ABI
+npm run android:release    # release APK for the default arm64-v8a ABI
+
+# Build a different ABI when needed, for example an x86_64 emulator:
+cd android
+./gradlew assembleDebug -PreactNativeArchitectures=x86_64
 ```
 
 iOS, on a Mac:

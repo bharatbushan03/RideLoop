@@ -133,7 +133,7 @@ export function validateSearchInput(body = {}) {
     return { error: 'Sort must be departure, route, price, or rating.' };
   }
   if (direction != null && !DIRECTIONS.has(direction)) {
-    return { error: 'Direction must be to_miet or from_miet.' };
+    return { error: 'Direction must be to or from your organization.' };
   }
 
   return {
@@ -220,7 +220,7 @@ export function validateRideInput(body = {}, { partial = false } = {}) {
     return { error: 'isFree must be a boolean.' };
   }
   if (!DIRECTIONS.has(value.direction)) {
-    return { error: 'Direction must be to_miet or from_miet.' };
+    return { error: 'Direction must be to or from your organization.' };
   }
   if (value.isFree) {
     if (value.pricePerKm != null) return { error: 'Free rides cannot have a price per km.' };
@@ -458,10 +458,13 @@ async function completeProfile(req, res) {
     }
   }
 
+  const lockedName = req.user.profile.full_name?.trim();
+  const lockedPhone = req.user.profile.phone?.trim();
+  const lockedEmail = req.user.profile.email?.trim();
   const { error: rpcError } = await req.user.client.rpc('complete_pilot_profile', {
-    p_full_name: input.fullName,
-    p_phone: input.phone,
-    p_email: input.email,
+    p_full_name: lockedName || input.fullName,
+    p_phone: lockedPhone || input.phone,
+    p_email: lockedEmail || input.email,
     p_avatar_url: input.avatarUrl,
     p_role_hint: input.roleHint,
   });

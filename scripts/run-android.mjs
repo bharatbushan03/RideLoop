@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,8 +72,7 @@ if (!fs.existsSync(adbPath)) {
 
 const env = {
   ...process.env,
-  ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY:
-    process.env.GOOGLE_MAPS_API_KEY ?? process.env.GOOGLE_MAPS_API_KEY ?? '',
+  ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY ?? '',
   ANDROID_HOME: androidSdk,
   ANDROID_SDK_ROOT: androidSdk,
   PATH: prependPath(process.env.PATH, platformTools, emulator),
@@ -219,9 +218,133 @@ function uninstallMismatchedDebugInstalls(userArgs) {
   }
 }
 
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function sameProjectRoot(header, directory) {
+  if (!header) {
+    return false;
+  }
+
+  const normalize = (value) => path.resolve(value).replace(/[\\/]+$/g, '').toLowerCase();
+  return normalize(header) === normalize(directory);
+}
+
+function metroPort(userArgs) {
+  const inline = userArgs.find((arg) => arg.startsWith('--port='));
+  if (inline) {
+    return Number(inline.slice('--port='.length));
+  }
+
+  const index = userArgs.indexOf('--port');
+  if (index >= 0 && userArgs[index + 1]) {
+    return Number(userArgs[index + 1]);
+  }
+
+  return Number(process.env.RCT_METRO_PORT) || 8081;
+}
+
+async function readPackager(port) {
+  const response = await fetch(`http://127.0.0.1:${port}/status`);
+  return {
+    running: (await response.text()) === 'packager-status:running',
+    root: response.headers.get('x-react-native-project-root'),
+  };
+}
+
+function listeningPids(port) {
+  const result = spawnSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8' });
+  const pids = new Set();
+
+  for (const line of (result.stdout ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.includes('LISTENING') || !trimmed.includes(`:${port}`)) {
+      continue;
+    }
+
+    const pid = trimmed.split(/\s+/).at(-1);
+    if (pid && /^\d+$/.test(pid) && pid !== '0') {
+      pids.add(Number(pid));
+    }
+  }
+
+  return [...pids];
+}
+
+function stopListeners(port) {
+  for (const pid of listeningPids(port)) {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  }
+}
+
+function startPackagerWindow(directory, port) {
+  const cli = path.join(directory, 'node_modules', 'react-native', 'cli.js');
+  const child = spawn(process.execPath, [cli, 'start', '--port', String(port)], {
+    cwd: directory,
+    env,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: false,
+  });
+  child.unref();
+}
+
+async function ensurePackager(directory, port) {
+  let status = null;
+  try {
+    status = await readPackager(port);
+  } catch {
+    status = null;
+  }
+
+  if (status?.running && sameProjectRoot(status.root, directory)) {
+    console.log(`Metro is already running for this project on port ${port}.`);
+    return;
+  }
+
+  if (status?.running) {
+    console.log('Restarting Metro from the project directory so bundle paths stay consistent.');
+    stopListeners(port);
+    sleepSync(500);
+  } else if (listeningPids(port).length > 0) {
+    console.error(`Port ${port} is already in use by another process.`);
+    process.exit(1);
+  }
+
+  console.log('Starting Metro from the project directory. The native build still uses the short drive.');
+  startPackagerWindow(directory, port);
+
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    try {
+      const current = await readPackager(port);
+      if (current.running && sameProjectRoot(current.root, directory)) {
+        return;
+      }
+    } catch {
+      // Metro is still booting.
+    }
+    sleepSync(500);
+  }
+
+  console.error('Metro did not become ready. Start it with npm start and run this command again.');
+  process.exit(1);
+}
+
 const args = withActiveArchOnly(process.argv.slice(2));
 uninstallMismatchedDebugInstalls(args);
-const reactNativeCli = path.join(rootDir, 'node_modules', 'react-native', 'cli.js');
+const buildRoot = mapShortWindowsRoot(rootDir);
+const port = metroPort(args);
+
+if (!args.includes('--no-packager')) {
+  await ensurePackager(rootDir, port);
+}
+
+// Gradle runs from the subst drive. Node would resolve Metro's worker files
+// from that drive's real target and then fail to hash them, so the packager
+// is started above from the real project path and this CLI skips it.
+const reactNativeCli = path.join(buildRoot, 'node_modules', 'react-native', 'cli.js');
 
 if (!fs.existsSync(reactNativeCli)) {
   console.error(`React Native CLI not found at ${reactNativeCli}`);
@@ -229,9 +352,8 @@ if (!fs.existsSync(reactNativeCli)) {
   process.exit(1);
 }
 
-const buildRoot = mapShortWindowsRoot(rootDir);
-
-const result = spawnSync(process.execPath, [reactNativeCli, 'run-android', ...args], {
+const gradleArgs = args.includes('--no-packager') ? args : ['--no-packager', ...args];
+const result = spawnSync(process.execPath, [reactNativeCli, 'run-android', ...gradleArgs], {
   cwd: buildRoot,
   env,
   stdio: 'inherit',

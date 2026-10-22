@@ -4,26 +4,48 @@ import { haversineRouteEstimate } from '@/utils/route';
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
 import type { MapPreviewOptions, RouteEstimate, SelectedLocation } from '@/types/location';
 
-const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
-const DEFAULT_USER_AGENT = 'RideLoop/1.0.0 (contact@rideloop.app)';
+const PHOTON_BASE = 'https://photon.komoot.io';
+const OSRM_BASE = 'https://router.project-osrm.org';
 
-type OSMPlace = {
-  place_id: string;
-  display_name: string;
-  lat: string;
-  lon: string;
-  address?: {
+type PhotonFeature = {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    osm_id?: number;
+    osm_type?: string;
+    name?: string;
+    street?: string;
     city?: string;
-    town?: string;
-    village?: string;
-    suburb?: string;
-    road?: string;
-    house_number?: string;
+    state?: string;
+    country?: string;
   };
 };
 
-function formatDisplayName(display_name: string): string {
-  return display_name.split(',')[0] || display_name;
+type PhotonResponse = {
+  features?: PhotonFeature[];
+};
+
+function featureLabel(feature: PhotonFeature): string {
+  const properties = feature.properties ?? {};
+  const parts = [properties.name, properties.street, properties.city, properties.state, properties.country]
+    .map((part) => part?.trim())
+    .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
+  return parts.join(', ') || 'Selected location';
+}
+
+function featureCoordinate(feature: PhotonFeature): LatLng | null {
+  const [longitude, latitude] = feature.geometry?.coordinates ?? [];
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+    return null;
+  }
+  return { latitude, longitude };
+}
+
+function storedCoordinate(placeId: string | undefined): LatLng | null {
+  const match = placeId?.match(/^photon:(-?\d+(?:\.\d+)?):(-?\d+(?:\.\d+)?)$/);
+  if (!match) {
+    return null;
+  }
+  return { latitude: Number(match[1]), longitude: Number(match[2]) };
 }
 
 export class OSMMapsProvider implements MapsService {
@@ -34,58 +56,14 @@ export class OSMMapsProvider implements MapsService {
     return true;
   }
 
-  private async request<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-    const searchParams = new URLSearchParams({
-      format: 'json',
-      limit: '1',
-      ...params,
-    });
-
-    const response = await fetch(`${NOMINATIM_BASE}${path}?${searchParams}`, {
-      headers: {
-        'User-Agent': DEFAULT_USER_AGENT,
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    });
-
+  private async photon(path: string, params: Record<string, string>): Promise<PhotonFeature[]> {
+    const searchParams = new URLSearchParams({ lang: 'en', ...params });
+    const response = await fetch(`${PHOTON_BASE}${path}?${searchParams}`);
     if (!response.ok) {
-      throw new MapsApiError(
-        'api_error',
-        `OSM API request failed: ${response.status} ${response.statusText}`,
-      );
+      throw new MapsApiError('api_error', `Map search failed: ${response.status} ${response.statusText}`);
     }
-
-    const data = (await response.json()) as T;
-    return data;
-  }
-
-  private async requestMany<T>(
-    path: string,
-    params: Record<string, string> = {},
-    limit = 5,
-  ): Promise<T[]> {
-    const searchParams = new URLSearchParams({
-      format: 'json',
-      limit: limit.toString(),
-      ...params,
-    });
-
-    const response = await fetch(`${NOMINATIM_BASE}${path}?${searchParams}`, {
-      headers: {
-        'User-Agent': DEFAULT_USER_AGENT,
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    });
-
-    if (!response.ok) {
-      throw new MapsApiError(
-        'api_error',
-        `OSM API request failed: ${response.status} ${response.statusText}`,
-      );
-    }
-
-    const data = await response.json();
-    return data as T[];
+    const data = (await response.json()) as PhotonResponse;
+    return data.features ?? [];
   }
 
   async autocomplete(query: string): Promise<PlacePrediction[]> {
@@ -94,39 +72,34 @@ export class OSMMapsProvider implements MapsService {
       return [];
     }
 
-    const results = await this.requestMany<{
-      place_id: string;
-      display_name: string;
-      lat: string;
-      lon: string;
-    }>('/search', { q: trimmed });
-
-    return results.slice(0, 5).map((place) => ({
-      placeId: place.place_id.toString(),
-      primaryText: formatDisplayName(place.display_name),
-      secondaryText: 'OSM',
-      description: place.display_name,
-    }));
+    const features = await this.photon('/api/', { q: trimmed, limit: '5' });
+    return features.flatMap((feature) => {
+      const location = featureCoordinate(feature);
+      if (!location) {
+        return [];
+      }
+      const label = featureLabel(feature);
+      return [
+        {
+          placeId: `photon:${location.latitude}:${location.longitude}`,
+          primaryText: feature.properties?.name || feature.properties?.street || label,
+          secondaryText: [feature.properties?.city, feature.properties?.state].filter(Boolean).join(', '),
+          description: label,
+        },
+      ];
+    });
   }
 
   async getPlaceDetails(placeId: string): Promise<PlaceDetails | null> {
-    const results = await this.request<OSMPlace[]>('/lookup', { oids: placeId });
-    const place = results[0];
-
-    if (!place) {
+    const location = storedCoordinate(placeId);
+    if (!location) {
       return null;
     }
-
-    const formattedAddress = place.display_name;
-
     return {
-      placeId: place.place_id.toString(),
-      name: formatDisplayName(formattedAddress),
-      formattedAddress,
-      location: {
-        latitude: parseFloat(place.lat),
-        longitude: parseFloat(place.lon),
-      },
+      placeId,
+      name: 'Selected location',
+      formattedAddress: 'Selected location',
+      location,
     };
   }
 
@@ -135,44 +108,42 @@ export class OSMMapsProvider implements MapsService {
     if (!trimmed) {
       return null;
     }
-
-    const results = await this.request<OSMPlace[]>('/search', { q: trimmed });
-    if (results.length === 0) {
-      return null;
-    }
-
-    const place = results[0];
-    if (!place) {
-      return null;
-    }
-
-    return {
-      latitude: parseFloat(place.lat),
-      longitude: parseFloat(place.lon),
-    };
+    const features = await this.photon('/api/', { q: trimmed, limit: '1' });
+    const feature = features[0];
+    return feature ? featureCoordinate(feature) : null;
   }
 
   async reverseGeocode(latitude: number, longitude: number): Promise<SelectedLocation> {
-    const results = await this.request<OSMPlace>('/reverse', {
+    const features = await this.photon('/reverse', {
       lat: latitude.toString(),
       lon: longitude.toString(),
     });
-    const place = results;
-
-    if (!place) {
+    const feature = features[0];
+    if (!feature) {
       throw new MapsApiError('zero_results', 'Could not identify that map location.');
     }
 
     return {
-      placeId: place.place_id.toString(),
-      label: place.display_name,
+      placeId: `photon:${latitude}:${longitude}`,
+      label: featureLabel(feature),
       latitude,
       longitude,
       source: 'osm',
     };
   }
 
-  async resolveLocation(label: string, _placeId?: string): Promise<SelectedLocation> {
+  async resolveLocation(label: string, placeId?: string): Promise<SelectedLocation> {
+    const stored = storedCoordinate(placeId);
+    if (stored) {
+      return {
+        placeId: placeId ?? `photon:${stored.latitude}:${stored.longitude}`,
+        label: label.trim() || 'Selected location',
+        latitude: stored.latitude,
+        longitude: stored.longitude,
+        source: 'osm',
+      };
+    }
+
     const trimmed = label.trim();
     if (!trimmed) {
       throw new MapsApiError('invalid_coordinates', 'Enter a location.');
@@ -184,18 +155,42 @@ export class OSMMapsProvider implements MapsService {
     }
 
     return {
-      placeId: `osm-${location.latitude}-${location.longitude}`,
-      label,
+      placeId: `photon:${location.latitude}:${location.longitude}`,
+      label: trimmed,
       latitude: location.latitude,
       longitude: location.longitude,
       source: 'osm',
     };
   }
 
-  async estimateRouteDistance(
-    start: SelectedLocation,
-    end: SelectedLocation,
-  ): Promise<RouteEstimate> {
+  async estimateRouteDistance(start: SelectedLocation, end: SelectedLocation): Promise<RouteEstimate> {
+    try {
+      const response = await fetch(
+        `${OSRM_BASE}/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=false`,
+      );
+      if (response.ok) {
+        const data = (await response.json()) as {
+          code?: string;
+          routes?: { distance?: number; duration?: number }[];
+        };
+        const route = data.code === 'Ok' ? data.routes?.[0] : undefined;
+        if (route?.distance && route.distance > 0) {
+          const distanceMeters = route.distance;
+          const durationSeconds = route.duration ? Math.round(route.duration) : null;
+          const minutes = durationSeconds ? Math.max(1, Math.round(durationSeconds / 60)) : null;
+          return {
+            distanceMeters,
+            distanceLabel: `${(distanceMeters / 1000).toFixed(1)} km`,
+            durationSeconds,
+            durationLabel: minutes ? `${minutes} min` : null,
+            method: 'directions',
+          };
+        }
+      }
+    } catch {
+      // Road routing is optional. The straight-line estimate still lets the form continue.
+    }
+
     return haversineRouteEstimate(start, end);
   }
 

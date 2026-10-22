@@ -25,13 +25,13 @@ type RequestSeatNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
   const navigation = useNavigation<RequestSeatNavigationProp>();
-  const { profile } = useAuth();
+  const { profile, organization } = useAuth();
   const { ride } = params;
   const [requestError, setRequestError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const requestRide = useRequestRide();
 
-  const summary = buildRequestSummary(ride, ride.driver, profile);
+  const summary = buildRequestSummary(ride, ride.driver, profile, organization?.name);
 
   useEffect(() => {
     trackEvent('ride_viewed', { context: 'request' });
@@ -83,7 +83,11 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
       </Text>
 
       <Card title="Trip">
-        {summary.directionLabel && <Text style={styles.direction}>{summary.directionLabel}</Text>}
+        {summary.directionLabel ? (
+          <Text style={styles.direction} numberOfLines={2}>
+            {summary.directionLabel}
+          </Text>
+        ) : null}
         <Text style={styles.route}>{summary.routeLabel}</Text>
         <Text style={styles.row}>{summary.departureLabel}</Text>
         <Text style={styles.row}>{summary.seatsLabel}</Text>

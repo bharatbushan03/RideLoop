@@ -1,0 +1,35 @@
+import { BottomTabBar, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { StyleSheet } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+
+import { tabBarHidden, tabBarTravel } from '@/navigation/tab-bar-scroll';
+
+export function ScrollAwareTabBar(props: BottomTabBarProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: tabBarHidden.value * tabBarTravel.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="box-none"
+      style={[styles.host, animatedStyle]}
+      onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        if (height > 0) {
+          tabBarTravel.value = height;
+        }
+      }}
+    >
+      <BottomTabBar {...props} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  host: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+});

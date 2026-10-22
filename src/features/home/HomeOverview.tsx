@@ -24,7 +24,7 @@ type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
 
 export function HomeOverview() {
   const navigation = useNavigation<HomeNavigationProp>();
-  const { profile } = useAuth();
+  const { profile, organization } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
   const [notices, setNotices] = useState<{ id: string; title: string; body: string }[]>([]);
 
@@ -70,6 +70,11 @@ export function HomeOverview() {
             <Text style={styles.greeting} accessibilityRole="header">
               Hello, {firstName}
             </Text>
+            {organization?.name ? (
+              <Text style={styles.orgName} numberOfLines={2}>
+                {organization.name}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.ratingCard}>
             <Text style={styles.ratingValue}>☆ {profile?.rating_avg?.toFixed(2) ?? '—'}</Text>
@@ -241,13 +246,19 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     letterSpacing: typography.letterSpacing.tight,
   },
+  orgName: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.sm,
+    color: colors.text.secondary,
+    flexShrink: 1,
+  },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  greetingBlock: { flex: 1, gap: spacing.xs },
+  greetingBlock: { flex: 1, flexShrink: 1, minWidth: 0, gap: spacing.xs },
   verifiedPill: {
     alignSelf: 'flex-start',
     backgroundColor: colors.brand.accentSoft,

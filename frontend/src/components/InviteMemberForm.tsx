@@ -10,6 +10,7 @@ export type InviteResult = {
   alreadyRegistered: boolean;
   emailSent: boolean;
   code?: string;
+  setupUrl?: string;
   profile: { email: string };
 };
 
@@ -49,7 +50,8 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     setBusy(true);
     try {
       const organizationId = needsOrganization
@@ -69,7 +71,7 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
         }),
       });
       onSuccess?.(result);
-      event.currentTarget.reset();
+      formEl.reset();
       setStaffRole('user');
     } catch (err) {
       onError?.(err instanceof Error ? err.message : 'Could not add the member.');
@@ -120,8 +122,12 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
       ) : null}
       <input className="inp" name="full_name" required placeholder="Full name" />
       <input className="inp" name="email" type="email" required placeholder="Email" />
-      <input className="inp" name="phone" placeholder="Phone (optional)" />
-      <button className={`btn btn-p ${compact ? '' : 'md:col-span-2'}`} type="submit" disabled={busy}>
+      <input className="inp" name="phone" required placeholder="Mobile number" />
+      <button
+        className={`btn btn-p ${compact ? '' : 'md:col-span-2'}`}
+        type="submit"
+        disabled={busy}
+      >
         {busy ? 'Sending…' : 'Send invitation'}
       </button>
     </form>

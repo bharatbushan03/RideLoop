@@ -4,6 +4,7 @@ export type AuthErrorCode =
   | 'network'
   | 'rate_limit'
   | 'invalid_contact'
+  | 'invalid_credentials'
   | 'account_disabled'
   | 'profile_not_found'
   | 'not_configured'
@@ -51,6 +52,25 @@ export function mapSupabaseAuthError(error: unknown): AuthError {
     return {
       code: 'rate_limit',
       message: 'Too many attempts. Wait a moment before trying again.',
+    };
+  }
+
+  if (
+    message.includes('invalid login') ||
+    message.includes('invalid credentials') ||
+    message.includes('invalid password') ||
+    message.includes('wrong password')
+  ) {
+    return {
+      code: 'invalid_credentials',
+      message: 'That email or password is incorrect.',
+    };
+  }
+
+  if (message.includes('password') && (message.includes('least') || message.includes('short'))) {
+    return {
+      code: 'invalid_credentials',
+      message: 'Choose a password of at least 8 characters.',
     };
   }
 

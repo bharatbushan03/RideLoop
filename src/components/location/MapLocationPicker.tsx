@@ -1,8 +1,4 @@
-import MapView, {
-  type MapPressEvent,
-  type Region,
-  type UserLocationChangeEvent,
-} from 'react-native-maps';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   PermissionsAndroid,
@@ -12,7 +8,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import MapView, {
+  Marker,
+  type MapPressEvent,
+  type Region,
+  type UserLocationChangeEvent,
+} from 'react-native-maps';
+
+import { BaseMap, nativeMapAvailable } from '@/components/location/BaseMap';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -26,7 +29,7 @@ type MapLocationPickerProps = {
   onStartChange: (location: SelectedLocation) => void;
   onDestinationChange: (location: SelectedLocation) => void;
   onClose: () => void;
-  /** If 'start', the start point is fixed (MIET) and cannot be changed */
+  /** If 'start', the organization hub is fixed and cannot be changed */
   fixedEndpoint?: 'start' | 'destination' | null;
 };
 
@@ -56,11 +59,8 @@ export function MapLocationPicker({
   const [isResolving, setIsResolving] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
-  const [selectedCoordinate, setSelectedCoordinate] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const hasNativeMap = nativeMapAvailable();
 
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
@@ -78,7 +78,6 @@ export function MapLocationPicker({
   }, [fixedEndpoint]);
 
   const selectCoordinate = async (latitude: number, longitude: number) => {
-    setSelectedCoordinate({ latitude, longitude });
     mapRef.current?.animateToRegion({
       latitude,
       longitude,
@@ -116,6 +115,11 @@ export function MapLocationPicker({
 
   const handleUseCurrentLocation = async () => {
     setError(null);
+    if (!hasNativeMap) {
+      setError('Interactive Android maps require GOOGLE_MAPS_API_KEY in the build configuration.');
+      return;
+    }
+
     if (Platform.OS === 'android') {
       const permission = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION!,
@@ -182,31 +186,44 @@ export function MapLocationPicker({
       </View>
       <Pressable
         onPress={() => void handleUseCurrentLocation()}
-        disabled={isLocating}
+        disabled={isLocating || !hasNativeMap}
         accessibilityRole="button"
         accessibilityLabel="Use my current location"
         style={styles.locationButton}
       >
         <Text style={styles.locationButtonText}>
-          {isLocating ? 'Finding your location...' : 'Use my current location'}
+          {isLocating
+            ? 'Finding your location...'
+            : hasNativeMap
+              ? 'Use my current location'
+              : 'Android map key required'}
         </Text>
       </Pressable>
       <View style={styles.mapContainer}>
-        <MapView
+        <BaseMap
           ref={mapRef}
           style={styles.map}
           initialRegion={region}
           onPress={handleMapPress}
-          showsUserLocation={locationEnabled}
-          showsMyLocationButton={locationEnabled}
+          showsUserLocation={locationEnabled && hasNativeMap}
+          showsMyLocationButton={locationEnabled && hasNativeMap}
           onUserLocationChange={handleUserLocationChange}
-        />
-        {selectedCoordinate ? (
-          <View pointerEvents="none" style={styles.pinOverlay}>
-            <View style={styles.pinHead} />
-            <View style={styles.pinStem} />
-          </View>
-        ) : null}
+        >
+          {start ? (
+            <Marker
+              coordinate={{ latitude: start.latitude, longitude: start.longitude }}
+              title="Start"
+              pinColor={colors.brand.primary}
+            />
+          ) : null}
+          {destination ? (
+            <Marker
+              coordinate={{ latitude: destination.latitude, longitude: destination.longitude }}
+              title="Destination"
+              pinColor={colors.state.error}
+            />
+          ) : null}
+        </BaseMap>
       </View>
       <View style={styles.selectionSummary} accessibilityLiveRegion="polite">
         <Text style={styles.selectionText}>A: {start?.label ?? 'Tap the map to choose start'}</Text>
@@ -269,29 +286,7 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   mapContainer: { height: 280, borderRadius: radius.md, overflow: 'hidden' },
-  map: { ...StyleSheet.absoluteFillObject },
-  pinOverlay: {
-    position: 'absolute',
-    left: '50%',
-    top: '50%',
-    alignItems: 'center',
-    transform: [{ translateX: -10 }, { translateY: -24 }],
-  },
-  pinHead: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.state.error,
-    borderWidth: 3,
-    borderColor: colors.text.inverse,
-    elevation: 4,
-  },
-  pinStem: {
-    width: 3,
-    height: 14,
-    marginTop: -2,
-    backgroundColor: colors.state.error,
-  },
+  map: { ...StyleSheet.absoluteFill },
   selectionSummary: {
     gap: spacing.xxs,
     padding: spacing.sm,

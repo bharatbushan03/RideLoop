@@ -3,6 +3,8 @@ import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { colors } from '@/constants/colors';
 import { tabBarItemStyle, tabBarStyle } from '@/constants/tab-bar';
 import { typography } from '@/constants/typography';
+import { ScrollAwareTabBar } from '@/navigation/ScrollAwareTabBar';
+import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
 
 // Import tab screens
 import HomeScreen from '@/app/(tabs)/index';
@@ -42,6 +44,13 @@ function TabIcon({ glyph, color }: { glyph: string; color: ColorValue }) {
 export function TabNavigator() {
   return (
     <Tab.Navigator
+      tabBar={(props) => <ScrollAwareTabBar {...props} />}
+      screenListeners={{
+        focus: () => {
+          tabBarHidden.value = 0;
+          tabBarHiddenTarget.value = 0;
+        },
+      }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand.primary,

@@ -41,7 +41,8 @@ export default function WelcomeScreen() {
         <View style={styles.accessNote}>
           <Text style={styles.accessTitle}>Invite-only access</Text>
           <Text style={styles.accessText}>
-            Sign in with a one-time code sent to your phone or email.
+            New members join with the email and invitation code from their administrator. After
+            that, sign in with the same email and the password you created.
           </Text>
         </View>
 
@@ -53,7 +54,17 @@ export default function WelcomeScreen() {
         ) : null}
 
         <View style={styles.actions}>
-          <Button label="Sign in" fullWidth onPress={() => navigation.navigate(routes.signIn)} />
+          <Button
+            label="Join with invite"
+            fullWidth
+            onPress={() => navigation.navigate(routes.signIn, { mode: 'invite' })}
+          />
+          <Button
+            label="Sign in with password"
+            variant="secondary"
+            fullWidth
+            onPress={() => navigation.navigate(routes.signIn, { mode: 'password' })}
+          />
         </View>
       </View>
     </Screen>
@@ -130,6 +141,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     marginTop: 'auto',
+    gap: spacing.sm,
   },
   errorBox: {
     gap: spacing.sm,

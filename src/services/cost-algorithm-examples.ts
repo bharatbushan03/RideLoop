@@ -41,7 +41,7 @@ async function exampleCreateRideWithCost() {
     seatsAvailable: 2,
     isFree: false,
     pricePerKm: null, // Will be automatically calculated
-    direction: 'to_miet', // Required for MIET-centered model
+    direction: 'to_miet',
   };
 
   const driverId = 'user-uuid-here';

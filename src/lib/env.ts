@@ -28,8 +28,6 @@ export const env = {
   supabaseAnonKey: optionalEnv(process.env.SUPABASE_ANON_KEY, 'your-anon-key'),
   apiUrl: optionalEnv(process.env.API_URL, ''),
   googleMapsApiKey: optionalEnv(process.env.GOOGLE_MAPS_API_KEY, ''),
-  googlePlacesApiKey: optionalEnv(process.env.GOOGLE_PLACES_API_KEY, ''),
-  mapsUseOsm: optionalEnv(process.env.MAPS_USE_OSM, 'false') === 'true',
   mapsUseMock: optionalEnv(process.env.MAPS_USE_MOCK, 'false') === 'true',
   appEnv: rawAppEnv as AppEnv,
   pilotName: optionalEnv(process.env.PILOT_NAME, 'RideLoop Closed Pilot'),

@@ -1,3 +1,4 @@
+import { directionLabel } from '@/constants/miet';
 import type { SelectedLocation } from '@/types/location';
 import type { CreateRideInput } from '@/types/rides';
 import { getOrganizationTransportHub } from '@/services/tenant';
@@ -25,15 +26,25 @@ export type RideDraftField =
 export type RideDraftErrors = Partial<Record<RideDraftField, string>>;
 
 /** Gets the transport hub coordinates for the user's organization. */
-export async function getHubCoords(
-  organizationId: string | null,
-): Promise<{ latitude: number | null; longitude: number | null }> {
+function directionChoice(organizationName?: string | null): string {
+  return `${directionLabel('to_miet', organizationName)} or ${directionLabel('from_miet', organizationName)}`;
+}
+
+export async function getHubCoords(organizationId: string | null): Promise<{
+  latitude: number | null;
+  longitude: number | null;
+  organizationName: string | null;
+}> {
   if (!organizationId) {
-    return { latitude: null, longitude: null };
+    return { latitude: null, longitude: null, organizationName: null };
   }
 
   const hub = await getOrganizationTransportHub(organizationId);
-  return { latitude: hub?.latitude ?? null, longitude: hub?.longitude ?? null };
+  return {
+    latitude: hub?.latitude ?? null,
+    longitude: hub?.longitude ?? null,
+    organizationName: hub?.name ?? null,
+  };
 }
 
 /** Validates that the destination/origin matches the user's organization transport hub. */
@@ -162,28 +173,26 @@ export async function validateRideDraft(
   organizationId?: string,
 ): Promise<RideDraftErrors> {
   const errors: RideDraftErrors = {};
+  const {
+    latitude: hubLat,
+    longitude: hubLng,
+    organizationName,
+  } = await getHubCoords(organizationId ?? null);
 
-  // Validate direction selection
   if (!draft.direction) {
-    errors.start = 'Please select a direction (TO MIET or FROM MIET).';
+    errors.start = `Please select a direction (${directionChoice(organizationName)}).`;
     return errors;
   }
 
-  // Get hub coordinates for organization
-  const { latitude: hubLat, longitude: hubLng } = await getHubCoords(organizationId ?? null);
-
-  // Validate based on direction
   if (draft.direction === 'to_miet') {
-    // For TO MIET: start is editable, destination must be organization hub
     if (!draft.start) {
       errors.start = 'Please select your starting location.';
     } else if (!isValidCoordinates(draft.start.latitude, draft.start.longitude)) {
       errors.start = 'Start location coordinates are invalid.';
     }
 
-    // Check if destination is organization transport hub
     if (!draft.end) {
-      errors.end = `Organization transport hub is the fixed destination for rides TO ${organizationId ? 'your organization' : 'MIET'}.`;
+      errors.end = `The organization hub is the fixed destination for rides ${directionLabel('to_miet', organizationName)}.`;
     } else {
       const hubError = validateHubLocation(
         draft.end.latitude,
@@ -197,10 +206,8 @@ export async function validateRideDraft(
       }
     }
   } else if (draft.direction === 'from_miet') {
-    // For FROM MIET: start must be organization hub, destination is editable
-    // Check if start is organization transport hub
     if (!draft.start) {
-      errors.start = `Organization transport hub is the fixed starting point for rides FROM ${organizationId ? 'your organization' : 'MIET'}.`;
+      errors.start = `The organization hub is the fixed starting point for rides ${directionLabel('from_miet', organizationName)}.`;
     } else {
       const hubError = validateHubLocation(
         draft.start.latitude,
@@ -289,7 +296,7 @@ export function hasRideDraftErrors(errors: RideDraftErrors): boolean {
  */
 export async function buildCreateRideInput(draft: RideDraft): Promise<CreateRideInput> {
   if (!draft.direction) {
-    throw new Error('Please select a direction (TO MIET or FROM MIET).');
+    throw new Error(`Please select a direction (${directionChoice()}).`);
   }
 
   if (!draft.start || !draft.end) {
@@ -338,8 +345,14 @@ export async function assertValidRideInput(
   input: CreateRideInput,
   organizationId?: string,
 ): Promise<void> {
+  const {
+    latitude: hubLat,
+    longitude: hubLng,
+    organizationName,
+  } = await getHubCoords(organizationId ?? null);
+
   if (!input.direction) {
-    throw new Error('Direction (TO MIET or FROM MIET) is required.');
+    throw new Error(`Direction (${directionChoice(organizationName)}) is required.`);
   }
 
   if (!input.startLabel.trim() || !input.endLabel.trim()) {
@@ -353,18 +366,12 @@ export async function assertValidRideInput(
     throw new Error('Locations must have valid coordinates.');
   }
 
-  // Get hub coordinates for organization
-  const { latitude: hubLat, longitude: hubLng } = await getHubCoords(organizationId ?? null);
-
-  // Validate organization-centered model constraints
   if (input.direction === 'to_miet') {
-    // For TO MIET, destination must be organization transport hub
     const hubError = validateHubLocation(input.endLat, input.endLng, hubLat, hubLng, false);
     if (hubError) {
       throw new Error(hubError);
     }
   } else if (input.direction === 'from_miet') {
-    // For FROM MIET, start must be organization transport hub
     const hubError = validateHubLocation(input.startLat, input.startLng, hubLat, hubLng, true);
     if (hubError) {
       throw new Error(hubError);

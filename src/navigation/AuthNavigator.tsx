@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth-provider';
 
 export type AuthStackParamList = {
   Welcome: undefined;
-  SignIn: undefined;
+  SignIn: { mode?: 'invite' | 'password' } | undefined;
   EnterOtp: { phoneOrEmail: string; method: 'phone' | 'email' };
   CreateProfile: undefined;
 };

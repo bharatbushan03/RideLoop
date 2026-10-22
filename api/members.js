@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { joinUrl, sendInvitationEmail } from './mail.js';
+import { orgAdminRegisterUrl, sendInvitationEmail, sendOrgAdminSetupEmail } from './mail.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const STAFF_ROLES = new Set(['user', 'moderator', 'admin']);
@@ -11,6 +11,11 @@ export function normalizeEmail(value) {
 
 export function validEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+export function validPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
 }
 
 export function invitationCode() {
@@ -136,11 +141,22 @@ export async function redeemInvitation(supabase, email, code) {
     .eq('code', normalizedCode)
     .maybeSingle();
   if (error) throw error;
-  if (!invite || !invitationStillOpen(invite)) {
+  if (!invite || invite.status === 'revoked' || invite.status === 'expired') {
     return { error: 'That invitation code is not valid.', status: 400 };
   }
   if (invite.email && invite.email.toLowerCase() !== email) {
     return { error: 'This code belongs to a different email.', status: 400 };
+  }
+
+  const firstUse = invitationStillOpen(invite);
+  const returningMember = invite.status === 'used';
+  if (!firstUse && !returningMember) {
+    return { error: 'That invitation code is not valid.', status: 400 };
+  }
+
+  const profile = await profileByEmail(supabase, email);
+  if (profile && ['suspended', 'banned'].includes(profile.account_status)) {
+    return { error: 'This account cannot sign in.', status: 403 };
   }
 
   const linked = await supabase.auth.admin.generateLink({ type: 'magiclink', email });
@@ -148,17 +164,29 @@ export async function redeemInvitation(supabase, email, code) {
     return { error: linked.error?.message || 'Could not start the session.', status: 400 };
   }
 
-  const userId = linked.data.user?.id || (await authUserId(email));
-  const { error: updateError } = await supabase
-    .from('pilot_invitations')
-    .update({
-      status: 'used',
-      uses: Number(invite.uses || 0) + 1,
-      used_at: new Date().toISOString(),
-      used_by_user_id: userId,
-    })
-    .eq('id', invite.id);
-  if (updateError) throw updateError;
+  const userId = linked.data.user?.id || profile?.id || (await authUserId(email));
+  if (firstUse) {
+    const { error: updateError } = await supabase
+      .from('pilot_invitations')
+      .update({
+        status: 'used',
+        uses: Number(invite.uses || 0) + 1,
+        used_at: new Date().toISOString(),
+        used_by_user_id: userId,
+      })
+      .eq('id', invite.id)
+      .eq('status', 'pending');
+    if (updateError) throw updateError;
+  }
+
+  if (userId) {
+    const { error: activateError } = await supabase
+      .from('profiles')
+      .update({ account_status: 'active' })
+      .eq('id', userId)
+      .eq('account_status', 'invited');
+    if (activateError) throw activateError;
+  }
 
   return {
     token_hash: linked.data.properties.hashed_token,
@@ -166,22 +194,166 @@ export async function redeemInvitation(supabase, email, code) {
   };
 }
 
+function passwordSetupHash(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function passwordSetupMatches(storedHash, token) {
+  if (typeof storedHash !== 'string' || !storedHash || typeof token !== 'string' || !token) {
+    return false;
+  }
+  const actual = passwordSetupHash(token);
+  const left = Buffer.from(storedHash);
+  const right = Buffer.from(actual);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+async function createOrgAdmin(supabase, fields) {
+  const { name, email, phone, roleHint, organizationId, organizationName } = fields;
+  const token = randomBytes(32).toString('base64url');
+  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const setupMetadata = {
+    password_setup_hash: passwordSetupHash(token),
+    password_setup_expires: expires,
+  };
+
+  const created = await supabase.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    app_metadata: setupMetadata,
+    user_metadata: {
+      full_name: name,
+      phone,
+      account_status: 'invited',
+    },
+  });
+
+  const createdThisCall = Boolean(created.data?.user?.id);
+  let userId = created.data?.user?.id ?? (await authUserId(email));
+  if (!userId) {
+    return {
+      error: created.error?.message || 'Could not create the organization admin.',
+      status: 400,
+    };
+  }
+
+  try {
+    const { error: tokenError } = await supabase.auth.admin.updateUserById(userId, {
+      app_metadata: setupMetadata,
+    });
+    if (tokenError) {
+      throw new Error(tokenError.message || 'Could not create the registration link.');
+    }
+    const profile = await saveProfile(supabase, userId, {
+      full_name: name,
+      phone,
+      role_hint: roleHint,
+      organization_id: organizationId,
+      account_status: 'invited',
+    });
+    await setStaffRole(supabase, userId, 'moderator');
+    const setupUrl = orgAdminRegisterUrl(email, token);
+    let emailSent = false;
+    try {
+      emailSent = await sendOrgAdminSetupEmail({
+        to: email,
+        name,
+        organizationName,
+        setupUrl,
+      });
+    } catch (mailError) {
+      console.error(mailError);
+      emailSent = false;
+    }
+    return {
+      status: 201,
+      body: {
+        alreadyRegistered: false,
+        invitationRequired: false,
+        emailSent,
+        setupUrl,
+        profile,
+      },
+    };
+  } catch (err) {
+    if (createdThisCall) await supabase.auth.admin.deleteUser(userId);
+    return { error: err.message || 'Could not create the organization admin.', status: 400 };
+  }
+}
+
+/**
+ * Sets the organization admin password from a one-time registration link.
+ * The token is cleared so the same URL cannot be used again.
+ */
+export async function completeOrgAdminPassword(supabase, email, token, password) {
+  const normalized = normalizeEmail(email);
+  if (!validEmail(normalized) || typeof token !== 'string' || token.length < 20) {
+    return { error: 'This registration link is not valid.', status: 400 };
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return { error: 'Choose a password of at least 8 characters.', status: 400 };
+  }
+
+  const userId = await authUserId(normalized);
+  if (!userId) return { error: 'This registration link is not valid.', status: 400 };
+
+  const { data, error } = await supabase.auth.admin.getUserById(userId);
+  if (error || !data?.user) return { error: 'This registration link is not valid.', status: 400 };
+
+  const metadata = data.user.app_metadata || {};
+  const expiresAt = Date.parse(metadata.password_setup_expires || '');
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return {
+      error: 'This registration link has expired. Ask a platform admin for a new one.',
+      status: 400,
+    };
+  }
+  if (!passwordSetupMatches(metadata.password_setup_hash, token)) {
+    return { error: 'This registration link is not valid.', status: 400 };
+  }
+
+  const { data: role, error: roleError } = await supabase
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (roleError) throw roleError;
+  if (role?.role !== 'moderator') {
+    return { error: 'This registration link is not valid.', status: 400 };
+  }
+
+  const { error: updateError } = await supabase.auth.admin.updateUserById(userId, {
+    password,
+    app_metadata: {
+      ...metadata,
+      password_setup_hash: '',
+      password_setup_expires: '',
+    },
+  });
+  if (updateError) return { error: updateError.message || 'Could not save the password.', status: 400 };
+
+  const { error: activateError } = await supabase
+    .from('profiles')
+    .update({ account_status: 'active' })
+    .eq('id', userId)
+    .eq('account_status', 'invited');
+  if (activateError) throw activateError;
+
+  return { ok: true, email: normalized };
+}
+
 export async function createMember(supabase, admin, body) {
   const name = typeof body?.full_name === 'string' ? body.full_name.trim() : '';
   const email = normalizeEmail(body?.email);
-  const phone = typeof body?.phone === 'string' && body.phone.trim() ? body.phone.trim() : null;
+  const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
   const roleHint = ROLE_HINTS.has(body?.role_hint) ? body.role_hint : 'rider';
   const staffRole = STAFF_ROLES.has(body?.staff_role) ? body.staff_role : 'user';
   const requestedOrg = typeof body?.organization_id === 'string' ? body.organization_id.trim() : '';
   const organizationId =
-    staffRole === 'admin'
-      ? null
-      : admin.role === 'admin'
-        ? requestedOrg
-        : admin.organizationId;
+    staffRole === 'admin' ? null : admin.role === 'admin' ? requestedOrg : admin.organizationId;
 
-  if (!name || !validEmail(email)) {
-    return { error: 'Name and email are required.', status: 400 };
+  if (!name || !validEmail(email) || !validPhone(phone)) {
+    return { error: 'Name, a valid mobile number, and email are required.', status: 400 };
   }
   if (staffRole !== 'admin' && !organizationId) {
     return { error: 'Organization is required for members and organization admins.', status: 400 };
@@ -194,6 +366,36 @@ export async function createMember(supabase, admin, body) {
     organizationId != null ? await organizationOrThrow(supabase, organizationId) : null;
   if (organizationId != null && !organization) {
     return { error: 'Organization not found.', status: 404 };
+  }
+
+  if (staffRole === 'moderator') {
+    const existingAdmin = await profileByEmail(supabase, email);
+    if (existingAdmin) {
+      const profile = await saveProfile(supabase, existingAdmin.id, {
+        full_name: name,
+        phone,
+        role_hint: roleHint,
+        organization_id: organizationId,
+      });
+      await setStaffRole(supabase, existingAdmin.id, staffRole);
+      return {
+        status: 200,
+        body: {
+          alreadyRegistered: true,
+          invitationRequired: false,
+          emailSent: false,
+          profile,
+        },
+      };
+    }
+    return createOrgAdmin(supabase, {
+      name,
+      email,
+      phone,
+      roleHint,
+      organizationId,
+      organizationName: organization?.name ?? 'RideLoop',
+    });
   }
 
   const existing = await profileByEmail(supabase, email);
@@ -216,69 +418,59 @@ export async function createMember(supabase, admin, body) {
     };
   }
 
-  const code = invitationCode();
   const expires = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: invite, error: inviteError } = await supabase
-    .from('pilot_invitations')
-    .insert({
-      code,
-      email,
-      role_hint: roleHint,
-      max_uses: 1,
-      created_by: admin.id,
-      expires_at: expires,
-    })
-    .select('id, code')
-    .single();
-  if (inviteError) throw inviteError;
+  let invite = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = invitationCode();
+    const { data, error: inviteError } = await supabase
+      .from('pilot_invitations')
+      .insert({
+        code,
+        email,
+        phone,
+        role_hint: roleHint,
+        max_uses: 1,
+        created_by: admin.id,
+        expires_at: expires,
+      })
+      .select('id, code')
+      .single();
+    if (!inviteError && data) {
+      invite = data;
+      break;
+    }
+    const duplicate =
+      inviteError?.code === '23505' || /duplicate|unique/i.test(inviteError?.message || '');
+    if (!duplicate) throw inviteError;
+  }
+  if (!invite) {
+    return { error: 'Could not create a unique invitation code.', status: 500 };
+  }
 
-  const url = joinUrl(code, email);
   let userId = null;
   try {
-    const mailed = await sendInvitationEmail({
-      to: email,
-      name,
-      code,
-      organizationName: organization?.name ?? 'RideLoop',
-      url,
+    const created = await supabase.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: {
+        full_name: name,
+        phone,
+        account_status: 'invited',
+        invitation_code: invite.code,
+      },
     });
-    if (mailed) {
-      const created = await supabase.auth.admin.createUser({
-        email,
-        email_confirm: true,
-        user_metadata: { full_name: name, account_status: 'invited', invitation_code: code },
+    if (created.error || !created.data.user) {
+      const existingId = await authUserId(email);
+      if (!existingId) throw new Error(created.error?.message || 'Could not create user.');
+      return attachExisting(supabase, invite.id, existingId, {
+        full_name: name,
+        phone,
+        role_hint: roleHint,
+        organization_id: organizationId,
+        staffRole,
       });
-      if (created.error || !created.data.user) {
-        const existingId = await authUserId(email);
-        if (!existingId) throw new Error(created.error?.message || 'Could not create user.');
-        return attachExisting(supabase, invite.id, existingId, {
-          full_name: name,
-          phone,
-          role_hint: roleHint,
-          organization_id: organizationId,
-          staffRole,
-        });
-      }
-      userId = created.data.user.id;
-    } else {
-      const invited = await supabase.auth.admin.inviteUserByEmail(email, {
-        redirectTo: url,
-        data: { full_name: name, account_status: 'invited', invitation_code: code },
-      });
-      if (invited.error || !invited.data.user) {
-        const existingId = await authUserId(email);
-        if (!existingId)
-          throw new Error(invited.error?.message || 'Could not email the invitation.');
-        return attachExisting(supabase, invite.id, existingId, {
-          full_name: name,
-          phone,
-          role_hint: roleHint,
-          organization_id: organizationId,
-          staffRole,
-        });
-      }
-      userId = invited.data.user.id;
     }
+    userId = created.data.user.id;
 
     const profile = await saveProfile(supabase, userId, {
       full_name: name,
@@ -288,14 +480,26 @@ export async function createMember(supabase, admin, body) {
       account_status: 'invited',
     });
     await setStaffRole(supabase, userId, staffRole);
+
+    const mailed = await sendInvitationEmail({
+      to: email,
+      name,
+      code: invite.code,
+      organizationName: organization?.name ?? 'RideLoop',
+      phone,
+    });
+    if (!mailed) {
+      throw new Error('Invitation email could not be sent. Configure SMTP and try again.');
+    }
+
     return {
       status: 201,
       body: {
         alreadyRegistered: false,
         invitationRequired: true,
         emailSent: true,
-        delivery: mailed ? 'smtp' : 'supabase',
-        code,
+        delivery: 'smtp',
+        code: invite.code,
         profile,
       },
     };

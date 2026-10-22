@@ -27,7 +27,7 @@ export function useLocationAutocomplete() {
 
     if (!mapsService.isConfigured()) {
       setPredictions([]);
-      setError(mapsService.isMock ? null : 'Google Maps is not configured.');
+      setError(mapsService.isMock ? null : 'OpenStreetMap search is unavailable.');
       return;
     }
 
@@ -53,7 +53,7 @@ export function useLocationAutocomplete() {
       setError(null);
       try {
         const location = await mapsService.resolveLocation(
-          prediction.primaryText,
+          prediction.description || prediction.primaryText,
           prediction.placeId,
         );
         setQuery(location.label);

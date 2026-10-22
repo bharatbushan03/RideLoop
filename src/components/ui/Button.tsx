@@ -3,6 +3,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -21,6 +22,10 @@ export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   size?: ButtonSize;
   loading?: boolean;
   fullWidth?: boolean;
+  /** Keep a long label inside the button and wrap it. */
+  wrapLabel?: boolean;
+  /** Line limit when `wrapLabel` is set. */
+  labelLines?: number;
   asChild?: boolean;
   style?: StyleProp<ViewStyle>;
 };
@@ -31,6 +36,8 @@ export function Button({
   size = 'md',
   loading = false,
   fullWidth = false,
+  wrapLabel = false,
+  labelLines = 3,
   disabled,
   style,
   asChild,
@@ -56,7 +63,12 @@ export function Button({
           }
         />
       ) : (
-        <Text style={styles.label}>{label}</Text>
+        <Text
+          numberOfLines={wrapLabel ? labelLines : undefined}
+          style={[styles.label, wrapLabel && styles.labelWrap]}
+        >
+          {label}
+        </Text>
       )}
     </Pressable>
   ) : (
@@ -69,6 +81,7 @@ export function Button({
         styles[variant],
         styles[`size_${size}`],
         fullWidth && styles.fullWidth,
+        wrapLabel && styles.wrap,
         pressed && !isDisabled && styles.pressed,
         isDisabled && styles.disabled,
         style,
@@ -83,6 +96,20 @@ export function Button({
               : colors.brand.primary
           }
         />
+      ) : wrapLabel ? (
+        <View style={styles.labelSlot}>
+          <Text
+            numberOfLines={labelLines}
+            style={[
+              styles.label,
+              styles.labelWrap,
+              styles[`label_${variant}`],
+              styles[`labelSize_${size}`],
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
       ) : (
         <Text style={[styles.label, styles[`label_${variant}`], styles[`labelSize_${size}`]]}>
           {label}
@@ -179,6 +206,12 @@ const styles = StyleSheet.create({
   },
   fullWidth: {
     width: '100%',
+    alignSelf: 'stretch',
+  },
+  wrap: {
+    flexShrink: 1,
+    minWidth: 0,
+    overflow: 'hidden',
   },
   pressed: {
     opacity: 0.85,
@@ -193,6 +226,14 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansSemiBold,
     textTransform: 'uppercase',
     letterSpacing: typography.letterSpacing.wide,
+  },
+  labelWrap: {
+    width: '100%',
+    textAlign: 'center',
+  },
+  labelSlot: {
+    width: '100%',
+    alignItems: 'center',
   },
   label_primary: {
     color: colors.text.inverse,

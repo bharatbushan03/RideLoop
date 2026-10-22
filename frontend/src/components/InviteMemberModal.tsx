@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 
 import { useAdmin } from '../auth';
 import { InviteMemberForm } from './InviteMemberForm';
+import { SetupLinkNotice } from './SetupLinkNotice';
 
 export function AdminRoleBadge() {
   const admin = useAdmin();
@@ -39,12 +40,15 @@ export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [existsNotice, setExistsNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [setupUrl, setSetupUrl] = useState<string | null>(null);
+  const [setupMessage, setSetupMessage] = useState('');
 
   function closeModal() {
     setOpen(false);
     setNotice(null);
     setExistsNotice(null);
     setError(null);
+    setSetupUrl(null);
   }
 
   return (
@@ -68,14 +72,15 @@ export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   {orgId
-                    ? 'Add someone to this organization. They choose rider or driver when they register.'
-                    : 'Add a member, organization admin, or platform admin.'}
+                    ? 'Enter their name and mobile number. A unique invitation code is emailed to them.'
+                    : 'Enter their name and mobile number. A unique invitation code is emailed to them.'}
                 </p>
               </div>
               <button type="button" className="btn" aria-label="Close" onClick={closeModal}>
                 <X size={16} />
               </button>
             </div>
+            {setupUrl ? <SetupLinkNotice message={setupMessage} url={setupUrl} /> : null}
             {notice ? (
               <p className="mb-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">
                 {notice}
@@ -96,11 +101,22 @@ export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
               onSuccess={(result) => {
                 setError(null);
                 if (result.alreadyRegistered) {
+                  setSetupUrl(null);
                   setNotice(null);
                   setExistsNotice('User already exists.');
-                } else {
+                } else if (result.setupUrl) {
                   setExistsNotice(null);
-                  setNotice('Invite sent via email.');
+                  setNotice(null);
+                  setSetupMessage(
+                    result.emailSent
+                      ? `A one-time registration link was emailed to ${result.profile.email}.`
+                      : `The email could not be sent. Share this one-time link with ${result.profile.email}.`,
+                  );
+                  setSetupUrl(result.setupUrl);
+                } else {
+                  setSetupUrl(null);
+                  setExistsNotice(null);
+                  setNotice(`A unique invitation code was emailed to ${result.profile.email}.`);
                 }
                 onInvited?.();
               }}
