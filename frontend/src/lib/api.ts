@@ -19,7 +19,15 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   const token = data.session?.access_token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(`${base}${path}`, { ...init, headers, signal: init.signal });
+  try {
+    return await fetch(`${base}${path}`, { ...init, headers, signal: init.signal });
+  } catch {
+    const where = base || 'http://localhost:4000';
+    throw new ApiError(
+      `Cannot reach the RideLoop API at ${where}. Start the API, then try again.`,
+      0,
+    );
+  }
 }
 
 export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {

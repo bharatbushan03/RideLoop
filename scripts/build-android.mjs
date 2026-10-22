@@ -62,14 +62,9 @@ if (!fs.existsSync(wrapper)) {
   process.exit(1);
 }
 
-const env = {
-  ...process.env,
-  ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY: process.env.GOOGLE_MAPS_API_KEY ?? '',
-};
-
 const result = spawnSync(wrapper, [`:app:assemble${mode[0].toUpperCase()}${mode.slice(1)}`, ...gradleArgs], {
   cwd: path.dirname(wrapper),
-  env,
+  env: process.env,
   shell: process.platform === 'win32',
   stdio: 'inherit',
 });

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Marker, Polyline } from 'react-native-maps';
+import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
 
 import { BaseMap } from '@/components/location/BaseMap';
 
@@ -40,30 +40,47 @@ export function MapPreview({ start, end }: MapPreviewProps) {
       <BaseMap
         style={styles.mapImage}
         initialRegion={{ latitude, longitude, latitudeDelta, longitudeDelta }}
-        scrollEnabled={false}
-        zoomEnabled={false}
-        pitchEnabled={false}
-        rotateEnabled={false}
+        dragPan={false}
+        touchZoom={false}
+        touchPitch={false}
+        touchRotate={false}
         accessibilityLabel={`Route map from ${start.label} to ${end.label}`}
       >
         <Marker
-          coordinate={{ latitude: start.latitude, longitude: start.longitude }}
-          title="Start"
-          pinColor={colors.brand.primary}
-        />
+          lngLat={[start.longitude, start.latitude]}
+          id="start-marker"
+          anchor="center"
+        >
+          <View style={[styles.marker, styles.startMarker]} />
+        </Marker>
         <Marker
-          coordinate={{ latitude: end.latitude, longitude: end.longitude }}
-          title="Destination"
-          pinColor={colors.state.error}
-        />
-        <Polyline
-          coordinates={[
-            { latitude: start.latitude, longitude: start.longitude },
-            { latitude: end.latitude, longitude: end.longitude },
-          ]}
-          strokeColor={colors.brand.primary}
-          strokeWidth={3}
-        />
+          lngLat={[end.longitude, end.latitude]}
+          id="destination-marker"
+          anchor="center"
+        >
+          <View style={[styles.marker, styles.destinationMarker]} />
+        </Marker>
+        <GeoJSONSource
+          id="route-source"
+          data={{
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [start.longitude, start.latitude],
+                [end.longitude, end.latitude],
+              ],
+            },
+          }}
+        >
+          <Layer
+            id="route-line"
+            type="line"
+            source="route-source"
+            paint={{ 'line-color': colors.brand.primary, 'line-width': 3 }}
+          />
+        </GeoJSONSource>
       </BaseMap>
 
       {isError ? <Text style={styles.error}>Could not estimate route distance.</Text> : null}
@@ -79,7 +96,7 @@ export function MapPreview({ start, end }: MapPreviewProps) {
           {estimate.method === 'haversine' ? (
             <Text style={styles.estimateHint}>Straight-line estimate (A → B)</Text>
           ) : (
-            <Text style={styles.estimateHint}>Route estimate via OpenStreetMap</Text>
+            <Text style={styles.estimateHint}>AWS driving route estimate</Text>
           )}
         </View>
       ) : null}
@@ -115,6 +132,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.brand.primarySoft,
   },
+  marker: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: colors.surface.background,
+  },
+  startMarker: { backgroundColor: colors.brand.primary },
+  destinationMarker: { backgroundColor: colors.state.error },
   estimateRow: {
     gap: spacing.xxs,
   },

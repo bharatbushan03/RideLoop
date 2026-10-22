@@ -178,7 +178,7 @@ export type Database = {
           vehicle_plate: string | null;
           avg_distance_km: number | null;
           efficiency_score: number | null;
-          distance_routing_method: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+          distance_routing_method: 'haversine' | 'directions' | null;
           duration_seconds: number | null;
           rating_multiplier: number | null;
         };
@@ -207,7 +207,7 @@ export type Database = {
           vehicle_plate?: string | null;
           avg_distance_km?: number | null;
           efficiency_score?: number | null;
-          distance_routing_method?: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+          distance_routing_method?: 'haversine' | 'directions' | null;
           duration_seconds?: number | null;
           rating_multiplier?: number | null;
         };
@@ -236,7 +236,7 @@ export type Database = {
           vehicle_plate?: string | null;
           avg_distance_km?: number | null;
           efficiency_score?: number | null;
-          distance_routing_method?: 'haversine' | 'osrm' | 'osrm_unavailable' | null;
+          distance_routing_method?: 'haversine' | 'directions' | null;
           duration_seconds?: number | null;
           rating_multiplier?: number | null;
         };

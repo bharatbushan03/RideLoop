@@ -217,7 +217,4 @@ export class MockMapsProvider implements MapsService {
     return haversineRouteEstimate(start, end);
   }
 
-  getStaticMapPreviewUrl(): string | null {
-    return null;
-  }
 }

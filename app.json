@@ -9,7 +9,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "rideloop",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.rideloop.pilot",

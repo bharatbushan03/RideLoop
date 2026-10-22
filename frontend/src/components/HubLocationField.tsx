@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+setWorkerUrl(workerUrl);
 
 export type MapPoint = {
   latitude: number;
@@ -15,64 +18,111 @@ type HubLocationFieldProps = {
   onPointChange: (point: MapPoint | null) => void;
 };
 
-type PhotonFeature = {
-  geometry?: { coordinates?: [number, number] };
-  properties?: {
-    name?: string;
-    street?: string;
-    city?: string;
-    state?: string;
-    country?: string;
-  };
+const START = { latitude: 32.7266, longitude: 74.857 };
+const awsRegion = String(import.meta.env.VITE_AWS_LOCATION_REGION || '').trim();
+const awsMapStyle = String(import.meta.env.VITE_AWS_MAP_STYLE_ID || 'Standard').trim() || 'Standard';
+const awsPlaceIndexName = String(
+  import.meta.env.VITE_AWS_LOCATION_PLACE_INDEX_NAME || '',
+).trim();
+const awsApiKey = String(import.meta.env.VITE_AWS_LOCATION_API_KEY || '').trim();
+const awsConfigured = Boolean(awsRegion && awsApiKey);
+
+function createPin(): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className = 'hub-location-marker';
+  element.setAttribute('aria-label', 'Selected location');
+  return element;
+}
+
+type AwsPlaceResult = {
+  PlaceId?: string;
+  Title?: string;
+  Place?: { Label?: string };
+  Position?: [number, number];
 };
 
-const START = { latitude: 32.7266, longitude: 74.857 };
-
-const pin = L.divIcon({
-  className: '',
-  html: '<span style="display:block;width:18px;height:18px;border-radius:999px;background:#0f766e;border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.45)"></span>',
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-});
-
-function featureLabel(feature: PhotonFeature): string {
-  const properties = feature.properties ?? {};
-  const parts = [properties.name, properties.street, properties.city, properties.state, properties.country]
-    .map((part) => part?.trim())
-    .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
-  return parts.join(', ') || 'Selected location';
-}
-
-function toPoint(feature: PhotonFeature): MapPoint | null {
-  const [longitude, latitude] = feature.geometry?.coordinates ?? [];
-  if (typeof latitude !== 'number' || typeof longitude !== 'number') return null;
-  return { latitude, longitude, label: featureLabel(feature) };
-}
-
-async function photon(path: string, params: Record<string, string>): Promise<PhotonFeature[]> {
-  const search = new URLSearchParams({ lang: 'en', ...params });
-  const response = await fetch(`https://photon.komoot.io${path}?${search.toString()}`);
-  if (!response.ok) throw new Error('Map search failed.');
-  const data = (await response.json()) as { features?: PhotonFeature[] };
-  return data.features ?? [];
+async function awsPlaces(path: string, body: Record<string, unknown>) {
+  const response = await fetch(
+    `https://places.geo.${awsRegion}.amazonaws.com${path}?key=${encodeURIComponent(awsApiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) throw new Error(`AWS Location search failed (${response.status}).`);
+  return (await response.json()) as { ResultItems?: AwsPlaceResult[] };
 }
 
 export function HubLocationField({ hub, onHubChange, point, onPointChange }: HubLocationFieldProps) {
   const mapNode = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.Marker | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markerRef = useRef<Marker | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<MapPoint[]>([]);
   const [searching, setSearching] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
+  async function searchPlaces(query: string, center?: { latitude: number; longitude: number }) {
+    if (!awsConfigured) {
+      setMapError('AWS Location map is not configured. Set the region, map name, and API key.');
+      return;
+    }
+    setSearching(true);
+    setMapError(null);
+    try {
+      const data = await awsPlaces('/v2/suggest', {
+        QueryText: query,
+        MaxResults: 5,
+        ...(awsPlaceIndexName ? { Filter: { IncludeCountries: ['IND'] } } : {}),
+        ...(center ? { BiasPosition: [center.longitude, center.latitude] } : {}),
+      });
+      const places = (data.ResultItems ?? []).flatMap((result) => {
+        const [longitude, latitude] = result.Position ?? [];
+        if (typeof latitude !== 'number' || typeof longitude !== 'number') return [];
+        return [
+          {
+            latitude,
+            longitude,
+            label: result.Title || result.Place?.Label || 'Selected location',
+          },
+        ];
+      });
+      setResults(places);
+      if (places.length === 0) setMapError('No matching places.');
+    } catch (err) {
+      setResults([]);
+      setMapError(err instanceof Error ? err.message : 'Map search failed.');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function reverseGeocode(latitude: number, longitude: number) {
+    if (!awsConfigured) return { latitude, longitude, label: 'Selected location' };
+    try {
+      const data = await awsPlaces('/v2/reverse-geocode', {
+        QueryPosition: [longitude, latitude],
+        MaxResults: 1,
+      });
+      const result = data.ResultItems?.[0];
+      return {
+        latitude,
+        longitude,
+        label: result?.Title || result?.Place?.Label || 'Selected location',
+      };
+    } catch {
+      return { latitude, longitude, label: 'Selected location' };
+    }
+  }
+
   function showPin(next: MapPoint) {
     const map = mapRef.current;
     if (!map) return;
-    const latLng = L.latLng(next.latitude, next.longitude);
-    if (markerRef.current) markerRef.current.setLatLng(latLng);
-    else markerRef.current = L.marker(latLng, { icon: pin }).addTo(map);
-    map.setView(latLng, Math.max(map.getZoom(), 16));
+    const coordinates: [number, number] = [next.longitude, next.latitude];
+    if (markerRef.current) markerRef.current.setLngLat(coordinates);
+    else markerRef.current = new Marker({ element: createPin() }).setLngLat(coordinates).addTo(map);
+    map.easeTo({ center: coordinates, zoom: Math.max(map.getZoom(), 16) });
   }
 
   function choose(next: MapPoint) {
@@ -85,37 +135,39 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
 
   useEffect(() => {
     const node = mapNode.current;
-    if (!node || mapRef.current) return undefined;
+    if (!node) return undefined;
 
-    const map = L.map(node, { scrollWheelZoom: true }).setView([START.latitude, START.longitude], 12);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
-    }).addTo(map);
-    map.on('click', (event) => {
-      const latitude = event.latlng.lat;
-      const longitude = event.latlng.lng;
-      showPin({ latitude, longitude });
-      void photon('/reverse', { lat: String(latitude), lon: String(longitude) })
-        .then((features) => {
-          const next = features[0] ? toPoint(features[0]) : null;
-          choose(
-            next
-              ? { latitude, longitude, label: next.label }
-              : { latitude, longitude, label: 'Selected location' },
-          );
-        })
-        .catch(() => {
-          choose({ latitude, longitude, label: 'Selected location' });
-        });
+    if (!awsConfigured) {
+      setMapError('AWS Location map is not configured. Set the region and API key.');
+      return undefined;
+    }
+
+    const styleUrl = `https://maps.geo.${awsRegion}.amazonaws.com/v2/styles/${encodeURIComponent(awsMapStyle)}/descriptor?key=${encodeURIComponent(awsApiKey)}`;
+    const map = new MapLibreMap({
+      container: node,
+      style: styleUrl,
+      center: [START.longitude, START.latitude],
+      zoom: 12,
     });
     mapRef.current = map;
-    const timer = window.setTimeout(() => map.invalidateSize(), 150);
+    map.addControl(new NavigationControl(), 'top-right');
+    map.on('load', () => setMapError(null));
+    map.on('error', () => {
+      setMapError('AWS map failed to load. Check the AWS API key and map style access.');
+    });
+
+    map.on('click', (event) => {
+      const { lat: latitude, lng: longitude } = event.lngLat;
+      showPin({ latitude, longitude });
+      void reverseGeocode(latitude, longitude).then((next) => choose(next));
+    });
+    const timer = window.setTimeout(() => map.resize(), 150);
     return () => {
       window.clearTimeout(timer);
+      markerRef.current?.remove();
+      markerRef.current = null;
       map.remove();
       mapRef.current = null;
-      markerRef.current = null;
     };
     // The map is created once for this dialog. Parent setters are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,17 +183,10 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
     setMapError(null);
     try {
       const center = mapRef.current?.getCenter();
-      const features = await photon('/api/', {
-        q: trimmed,
-        limit: '5',
-        ...(center ? { lat: String(center.lat), lon: String(center.lng) } : {}),
-      });
-      const places = features.flatMap((feature) => {
-        const next = toPoint(feature);
-        return next ? [next] : [];
-      });
-      setResults(places);
-      if (places.length === 0) setMapError('No matching places.');
+      await searchPlaces(
+        trimmed,
+        center ? { latitude: center.lat, longitude: center.lng } : undefined,
+      );
     } catch (err) {
       setResults([]);
       setMapError(err instanceof Error ? err.message : 'Map search failed.');

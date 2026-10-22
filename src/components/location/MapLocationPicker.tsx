@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  PermissionsAndroid,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import MapView, {
+import {
+  LocationManager,
   Marker,
-  type MapPressEvent,
-  type Region,
-  type UserLocationChangeEvent,
-} from 'react-native-maps';
+  UserLocation,
+  type CameraRef,
+  type PressEvent,
+} from '@maplibre/maplibre-react-native';
+import type { NativeSyntheticEvent } from 'react-native';
 
-import { BaseMap, nativeMapAvailable } from '@/components/location/BaseMap';
+import { awsMapConfigured, BaseMap } from '@/components/location/BaseMap';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -33,7 +33,7 @@ type MapLocationPickerProps = {
   fixedEndpoint?: 'start' | 'destination' | null;
 };
 
-const DEFAULT_REGION: Region = {
+const DEFAULT_REGION = {
   latitude: 34.0837,
   longitude: 74.7973,
   latitudeDelta: 0.16,
@@ -48,7 +48,7 @@ export function MapLocationPicker({
   onClose,
   fixedEndpoint,
 }: MapLocationPickerProps) {
-  const mapRef = useRef<MapView>(null);
+  const cameraRef = useRef<CameraRef>(null);
 
   // Determine which point is editable and set initial active point
   const isStartFixed = fixedEndpoint === 'start';
@@ -60,7 +60,7 @@ export function MapLocationPicker({
   const [isLocating, setIsLocating] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasNativeMap = nativeMapAvailable();
+  const hasAwsMap = awsMapConfigured();
 
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
@@ -78,11 +78,10 @@ export function MapLocationPicker({
   }, [fixedEndpoint]);
 
   const selectCoordinate = async (latitude: number, longitude: number) => {
-    mapRef.current?.animateToRegion({
-      latitude,
-      longitude,
-      latitudeDelta: 0.02,
-      longitudeDelta: 0.02,
+    cameraRef.current?.easeTo({
+      center: [longitude, latitude],
+      zoom: 14,
+      duration: 500,
     });
     setIsResolving(true);
     setError(null);
@@ -100,43 +99,39 @@ export function MapLocationPicker({
     }
   };
 
-  const handleMapPress = ({ nativeEvent }: MapPressEvent) => {
-    void selectCoordinate(nativeEvent.coordinate.latitude, nativeEvent.coordinate.longitude);
-  };
-
-  const handleUserLocationChange = ({ nativeEvent }: UserLocationChangeEvent) => {
-    if (!isLocating || !nativeEvent.coordinate) {
-      return;
-    }
-
-    setIsLocating(false);
-    void selectCoordinate(nativeEvent.coordinate.latitude, nativeEvent.coordinate.longitude);
+  const handleMapPress = (event: NativeSyntheticEvent<PressEvent>) => {
+    const [longitude, latitude] = event.nativeEvent.lngLat;
+    void selectCoordinate(latitude, longitude);
   };
 
   const handleUseCurrentLocation = async () => {
     setError(null);
-    if (!hasNativeMap) {
-      setError('Interactive Android maps require GOOGLE_MAPS_API_KEY in the build configuration.');
+    if (!hasAwsMap) {
+      setError('Configure AWS_LOCATION_API_KEY to use the map.');
       return;
     }
 
-    if (Platform.OS === 'android') {
-      const permission = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION!,
-        {
-          title: 'Use your location',
-          message: 'RIDELOOP uses your location to set the trip point on the map.',
-          buttonPositive: 'Allow',
-        },
-      );
-      if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+    setIsLocating(true);
+    try {
+      const permissionGranted = await LocationManager.requestPermissions();
+      if (!permissionGranted) {
         setError('Location permission is required to use your current location.');
         return;
       }
-    }
 
-    setLocationEnabled(true);
-    setIsLocating(true);
+      const position = await LocationManager.getCurrentPosition();
+      if (!position) {
+        setError('Could not get your current location.');
+        return;
+      }
+
+      setLocationEnabled(true);
+      await selectCoordinate(position.coords.latitude, position.coords.longitude);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not get your current location.');
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   return (
@@ -186,7 +181,7 @@ export function MapLocationPicker({
       </View>
       <Pressable
         onPress={() => void handleUseCurrentLocation()}
-        disabled={isLocating || !hasNativeMap}
+        disabled={isLocating || !hasAwsMap}
         accessibilityRole="button"
         accessibilityLabel="Use my current location"
         style={styles.locationButton}
@@ -194,34 +189,40 @@ export function MapLocationPicker({
         <Text style={styles.locationButtonText}>
           {isLocating
             ? 'Finding your location...'
-            : hasNativeMap
+            : hasAwsMap
               ? 'Use my current location'
-              : 'Android map key required'}
+              : 'AWS map key required'}
         </Text>
       </Pressable>
       <View style={styles.mapContainer}>
         <BaseMap
-          ref={mapRef}
+          ref={cameraRef}
           style={styles.map}
           initialRegion={region}
           onPress={handleMapPress}
-          showsUserLocation={locationEnabled && hasNativeMap}
-          showsMyLocationButton={locationEnabled && hasNativeMap}
-          onUserLocationChange={handleUserLocationChange}
         >
+          {locationEnabled ? <UserLocation /> : null}
           {start ? (
             <Marker
-              coordinate={{ latitude: start.latitude, longitude: start.longitude }}
-              title="Start"
-              pinColor={colors.brand.primary}
-            />
+              lngLat={[start.longitude, start.latitude]}
+              id="start-marker"
+              anchor="center"
+            >
+              <View style={[styles.marker, styles.startMarker]}>
+                <Text style={styles.markerText}>A</Text>
+              </View>
+            </Marker>
           ) : null}
           {destination ? (
             <Marker
-              coordinate={{ latitude: destination.latitude, longitude: destination.longitude }}
-              title="Destination"
-              pinColor={colors.state.error}
-            />
+              lngLat={[destination.longitude, destination.latitude]}
+              id="destination-marker"
+              anchor="center"
+            >
+              <View style={[styles.marker, styles.destinationMarker]}>
+                <Text style={styles.markerText}>B</Text>
+              </View>
+            </Marker>
           ) : null}
         </BaseMap>
       </View>
@@ -287,6 +288,22 @@ const styles = StyleSheet.create({
   },
   mapContainer: { height: 280, borderRadius: radius.md, overflow: 'hidden' },
   map: { ...StyleSheet.absoluteFill },
+  marker: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.surface.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  startMarker: { backgroundColor: colors.brand.primary },
+  destinationMarker: { backgroundColor: colors.state.error },
+  markerText: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: 11,
+    color: colors.surface.background,
+  },
   selectionSummary: {
     gap: spacing.xxs,
     padding: spacing.sm,

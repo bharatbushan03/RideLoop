@@ -1,5 +1,5 @@
 import { env } from '@/lib/env';
-import { OSMMapsProvider } from '@/services/maps/osm-provider';
+import { AWSMapsProvider } from '@/services/maps/aws-provider';
 import { MockMapsProvider } from '@/services/maps/mock-provider';
 import type { MapsService } from '@/services/maps/types';
 
@@ -8,17 +8,15 @@ function createMapsService(): MapsService {
     return new MockMapsProvider();
   }
 
-  return new OSMMapsProvider();
+  return new AWSMapsProvider();
 }
 
 export const mapsService: MapsService = createMapsService();
 
 export function getMapsProviderLabel(): string {
   switch (mapsService.providerKind) {
-    case 'google':
-      return 'Google Maps';
-    case 'osm':
-      return 'OpenStreetMap';
+    case 'aws':
+      return 'AWS Location Service';
     case 'mock':
       return 'Mock (development only)';
     default:
@@ -27,5 +25,5 @@ export function getMapsProviderLabel(): string {
 }
 
 export type { MapsService } from '@/services/maps/types';
-export { OSMMapsProvider };
+export { AWSMapsProvider };
 export { MockMapsProvider };

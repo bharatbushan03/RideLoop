@@ -1,97 +1,68 @@
-# Maps & location selection
+# Maps and location selection
 
-RideLoop uses a **provider abstraction** for map services. UI components never call mapping APIs directly.
+RideLoop uses Amazon Location Service for maps, search, geocoding, and routing. MapLibre Native
+renders AWS map styles in the mobile app. The mock provider is available for local development.
 
 ## Architecture
 
 ```text
-components/location/     LocationAutocomplete, MapPreview, SelectedLocationCard
-hooks/                   useLocationAutocomplete, useRouteEstimate
-services/maps/           osm-provider, mock-provider, factory
-utils/route.ts           A → B distance
-utils/location.ts        Coordinate validation
-types/location.ts        SelectedLocation, RouteEstimate
+components/location     LocationAutocomplete, MapPreview, SelectedLocationCard
+hooks                   useLocationAutocomplete, useRouteEstimate
+services/maps           aws-provider, mock-provider, factory
+utils/route.ts          A to B distance
+utils/location.ts       Coordinate validation
+types/location.ts       SelectedLocation, RouteEstimate
 ```
-
-## V1 ride model
-
-Strict **A → B** only:
-
-- Start location (validated)
-- Destination (validated)
-- No multi-stop routing
 
 ## Environment variables
 
-| Variable              | Required | Description                                                          |
-| --------------------- | -------- | -------------------------------------------------------------------- |
-| `GOOGLE_MAPS_API_KEY` | Android  | Native map canvas key. It is not used for search or routing.        |
-| `MAPS_USE_MOCK`       | Optional | Set `true` to force the **mock provider** in non-production builds. |
-| `APP_ENV`             | Optional | When `production`, mock provider is **always disabled**.             |
+| Variable | Required | Description |
+| --- | --- | --- |
+| `AWS_LOCATION_API_KEY` | Yes | Amazon Location API key used to load map styles and tiles. |
+| `AWS_LOCATION_REGION` | Yes | AWS Region for map requests, such as `us-east-1`. |
+| `AWS_MAP_STYLE_ID` | Optional | AWS map style. Defaults to `Standard`. |
+| `MAPS_USE_MOCK` | Optional | Set `true` to force the mock provider in local development. |
+| `APP_ENV` | Optional | When `production`, the mock provider is disabled. |
 
 ## Providers
 
-| Provider          | When active          | Production |
-| ----------------- | -------------------- | ---------- |
-| **OpenStreetMap** | Default              | Yes        |
-| **Mock**          | `MAPS_USE_MOCK=true` | No         |
+| Provider | When active | Production |
+| --- | --- | --- |
+| Amazon Location Service | Default | Yes |
+| Mock | `MAPS_USE_MOCK=true` | No |
 
-Mock predictions are labeled **"MOCK — development only"**. Mock coordinates use deterministic Bay Area pilot locations.
-
-## Route distance
-
-`mapsService.estimateRouteDistance(start, end)`:
-
-1. Uses the OpenStreetMap road router (OSRM) for driving distance and duration.
-2. Uses a haversine straight-line estimate when that route is unavailable.
-
-Displayed in `MapPreview` for Offer Ride.
-
-## Interactive map selection
-
-`MapLocationPicker` is available from both **Find Ride** and **Offer Ride**. Choose **A** or
-**B**, tap the map, and the selected coordinate is reverse-geocoded into the same validated
-`SelectedLocation` used by autocomplete. Autocomplete remains available when a precise address is
-preferred.
-
-Use **Use my current location** to request device permission, center the map on the phone, and
-assign the current position to the active A or B field. Android location permission is requested
-only after the user taps that button.
-
-The picker draws OpenStreetMap tiles. Search and reverse geocoding use OpenStreetMap data through
-Photon, and route distance uses OSRM. On Android, `react-native-maps` still needs the Google Maps
-native SDK underneath those tiles, so `GOOGLE_MAPS_API_KEY` must be present in every Android build.
-That key is not used for search, geocoding, or routing.
-
-```powershell
-cd android
-./gradlew assembleDebug -PGOOGLE_MAPS_API_KEY=$env:GOOGLE_MAPS_API_KEY
-```
+AWS Location handles autocomplete, geocoding, reverse geocoding, route distance, and map tiles.
+Route distance falls back to a straight-line estimate when routing is unavailable.
 
 ## Components
 
 ### `LocationAutocomplete`
 
-Search → select suggestion → resolve → `SelectedLocation` with validated coords.
+Search, select a suggestion, resolve it, then return a `SelectedLocation` with validated
+coordinates.
 
 ### `SelectedLocationCard`
 
-Shows label, coordinates, start/destination marker, clear action.
+Shows the selected label, coordinates, endpoint, and clear action.
+
+### `MapLocationPicker`
+
+Uses the AWS Standard map style for interactive location selection. Riders can tap the map or use
+their current location.
 
 ### `MapPreview`
 
-Static map image when supported by the provider, or a schematic preview + route distance.
+Shows the AWS map, start and destination markers, route line, and distance estimate.
 
 ## Local development
 
-Search, geocoding, routing, and tiles use OpenStreetMap unless the mock provider is on.
+Configure `AWS_LOCATION_API_KEY` and `AWS_LOCATION_REGION` in `.env`. Use
+`AWS_MAP_STYLE_ID=Standard` for the default road map style.
 
-**For testing without internet:**
+For offline development, set:
 
 ```env
 MAPS_USE_MOCK=true
 ```
 
 Restart Metro after changing `.env`.
-
-The `MapsService` interface keeps provider-specific API calls out of UI components.

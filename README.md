@@ -19,7 +19,7 @@ The mobile app and admin console talk to the API. The API uses Supabase for auth
 - Express API
 - TanStack Query and Zustand
 - React Native Keychain for session storage
-- OpenStreetMap for search, geocoding, routes, and map tiles, with a mock provider for local development
+- Amazon Location Service for maps, search, geocoding, and routes, rendered with MapLibre Native
 
 ## Project structure
 
@@ -92,7 +92,9 @@ Mobile values live in the root `.env`. They are inlined at build time. Restart M
 | `SUPABASE_URL` | Yes, for a live backend | Supabase project URL |
 | `SUPABASE_ANON_KEY` | Yes, for a live backend | Supabase anon/public key |
 | `API_URL` | Yes | API origin, for example `http://localhost:4000` |
-| `GOOGLE_MAPS_API_KEY` | For the Android map canvas | Native map SDK key. Search and routing stay on OpenStreetMap |
+| `AWS_LOCATION_API_KEY` | Yes, for map tiles | Amazon Location API key |
+| `AWS_LOCATION_REGION` | Yes, for map tiles | AWS Region, such as `us-east-1` |
+| `AWS_MAP_STYLE_ID` | Optional | AWS map style; defaults to `Standard` |
 | `MAPS_USE_MOCK` | Optional | `true` uses the mock map provider outside production |
 | `APP_ENV` | Optional | `development`, `staging`, or `production` |
 | `PILOT_NAME` | Optional | Pilot badge label |
@@ -259,4 +261,4 @@ npm --prefix frontend run build
 
 - Do not commit real `.env` files.
 - The service-role key stays on the API host.
-- Restrict the Google Maps key in Google Cloud to the app’s package name and signing certificate.
+- Scope the Amazon Location API key to the map and location actions the app uses.

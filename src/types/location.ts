@@ -5,7 +5,7 @@ export type SelectedLocation = {
   latitude: number;
   longitude: number;
   /** How the coordinates were resolved */
-  source: 'places' | 'geocode' | 'osm' | 'mock';
+  source: 'places' | 'geocode' | 'aws' | 'mock';
 };
 
 export type RouteEstimate = {
@@ -15,9 +15,4 @@ export type RouteEstimate = {
   durationLabel: string | null;
   /** straight-line fallback when Directions API unavailable */
   method: 'directions' | 'haversine';
-};
-
-export type MapPreviewOptions = {
-  width?: number;
-  height?: number;
 };

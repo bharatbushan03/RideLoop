@@ -33,7 +33,7 @@ begin
   ) then
     alter table public.rides
       add constraint rides_distance_routing_method_valid
-      check (distance_routing_method in ('haversine', 'osrm', 'osrm_unavailable'));
+      check (distance_routing_method in ('haversine', 'directions'));
   end if;
 end;
 $$;
@@ -45,7 +45,7 @@ comment on column public.rides.vehicle_model is 'Vehicle model collected from th
 comment on column public.rides.vehicle_plate is 'Vehicle plate collected from the driver''s profile for cost calculation';
 comment on column public.rides.avg_distance_km is 'Average distance for this type of route based on similar rides';
 comment on column public.rides.efficiency_score is 'Score (1-10) indicating how efficient the cost estimate is for the driver';
-comment on column public.rides.distance_routing_method is 'Method used to calculate distance: haversine (straight-line), osrm (driving route), or osrm_unavailable';
+comment on column public.rides.distance_routing_method is 'Method used to calculate distance: haversine (straight-line) or directions (driving route)';
 comment on column public.rides.duration_seconds is 'Estimated trip duration in seconds';
 comment on column public.rides.rating_multiplier is 'Multiplier based on driver''s rating to adjust cost per km';
 

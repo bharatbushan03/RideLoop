@@ -45,9 +45,14 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersionName
-        manifestPlaceholders = [
-            GOOGLE_MAPS_API_KEY: project.findProperty("GOOGLE_MAPS_API_KEY") ?: System.getenv("GOOGLE_MAPS_API_KEY") ?: ""
-        ]
+
+        // Keep generated CMake object paths short enough for Windows and Ninja.
+        // React Native codegen paths can otherwise exceed Ninja's Windows path limit.
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_OBJECT_PATH_MAX=200"
+            }
+        }
     }
 
     compileOptions {

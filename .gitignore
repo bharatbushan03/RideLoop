@@ -8,6 +8,7 @@ node_modules/
 .idea/
 .devin/
 .vscode/
+.cursor/
 
 # Expo
 .expo/

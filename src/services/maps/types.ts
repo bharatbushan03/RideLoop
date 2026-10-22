@@ -1,7 +1,7 @@
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
-import type { MapPreviewOptions, RouteEstimate, SelectedLocation } from '@/types/location';
+import type { RouteEstimate, SelectedLocation } from '@/types/location';
 
-export type MapsProviderKind = 'google' | 'osm' | 'mock' | 'none';
+export type MapsProviderKind = 'aws' | 'mock' | 'none';
 
 export type MapsService = {
   readonly providerKind: MapsProviderKind;
@@ -21,10 +21,4 @@ export type MapsService = {
   /** A → B route distance (no multi-stop). */
   estimateRouteDistance(start: SelectedLocation, end: SelectedLocation): Promise<RouteEstimate>;
 
-  /** Static map preview URL — null when unavailable (e.g. mock provider). */
-  getStaticMapPreviewUrl(
-    start: SelectedLocation,
-    end: SelectedLocation,
-    options?: MapPreviewOptions,
-  ): string | null;
 };

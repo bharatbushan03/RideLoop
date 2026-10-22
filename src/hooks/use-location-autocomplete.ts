@@ -27,7 +27,7 @@ export function useLocationAutocomplete() {
 
     if (!mapsService.isConfigured()) {
       setPredictions([]);
-      setError(mapsService.isMock ? null : 'OpenStreetMap search is unavailable.');
+      setError(mapsService.isMock ? null : 'Location search is unavailable.');
       return;
     }
 

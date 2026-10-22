@@ -1,80 +1,76 @@
-import { forwardRef } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { PROVIDER_GOOGLE, UrlTile, type MapViewProps } from 'react-native-maps';
+import { forwardRef, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Camera, Map, type CameraRef, type MapProps } from '@maplibre/maplibre-react-native';
 
 import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import { env } from '@/lib/env';
 
-const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+type MapRegion = {
+  latitude: number;
+  longitude: number;
+  latitudeDelta: number;
+  longitudeDelta: number;
+};
 
-export function usesOsmTiles(): boolean {
-  return true;
+type BaseMapProps = Pick<
+  MapProps,
+  'accessibilityLabel' | 'dragPan' | 'onPress' | 'style' | 'touchPitch' | 'touchRotate' | 'touchZoom'
+> & {
+  initialRegion: MapRegion;
+  children?: ReactNode;
+};
+
+export function awsMapConfigured(): boolean {
+  return !!env.awsLocationApiKey && !env.awsLocationApiKey.startsWith('your-');
 }
 
-export function nativeMapAvailable(): boolean {
-  return (
-    Platform.OS !== 'android' ||
-    (env.googleMapsApiKey.length > 0 && !env.googleMapsApiKey.startsWith('your-'))
-  );
+function awsMapStyleUrl(): string {
+  const style = env.awsMapStyleId.startsWith('your-') ? 'Standard' : env.awsMapStyleId || 'Standard';
+  const key = encodeURIComponent(env.awsLocationApiKey);
+  return `https://maps.geo.${env.awsLocationRegion}.amazonaws.com/v2/styles/${encodeURIComponent(style)}/descriptor?key=${key}`;
 }
 
-export const BaseMap = forwardRef<MapView, MapViewProps>(function BaseMapComponent(
-  { children, style, mapType, ...props },
+export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapComponent(
+  { children, initialRegion, style, ...props },
   ref,
 ) {
-  const osm = usesOsmTiles();
-
-  if (!nativeMapAvailable()) {
+  if (!awsMapConfigured()) {
     return (
-      <View style={style}>
-        <View style={[StyleSheet.absoluteFill, styles.unavailable]}>
-          <Text style={styles.unavailableTitle}>Map preview unavailable</Text>
-          <Text style={styles.unavailableText}>
-            Add GOOGLE_MAPS_API_KEY to the Android build to enable interactive maps.
-          </Text>
-        </View>
+      <View style={[style, styles.unavailable]}>
+        <Text style={styles.unavailableTitle}>Map preview unavailable</Text>
+        <Text style={styles.unavailableText}>
+          Configure AWS_LOCATION_API_KEY to display the AWS map.
+        </Text>
       </View>
     );
   }
 
+  const zoom = Math.max(2, Math.min(19, Math.log2(360 / initialRegion.latitudeDelta)));
+
   return (
     <View style={style}>
-      <MapView
-        ref={ref}
+      <Map
         {...props}
         style={StyleSheet.absoluteFill}
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-        mapType={osm ? 'none' : mapType}
+        mapStyle={awsMapStyleUrl()}
+        attribution
+        logo
       >
-        {osm ? (
-          <UrlTile
-            urlTemplate={OSM_TILES}
-            maximumZ={19}
-            flipY={false}
-            tileSize={256}
-            zIndex={0}
-          />
-        ) : null}
+        <Camera
+          ref={ref}
+          initialViewState={{
+            center: [initialRegion.longitude, initialRegion.latitude],
+            zoom,
+          }}
+        />
         {children}
-      </MapView>
-      {osm ? <Text style={styles.attribution}>© OpenStreetMap</Text> : null}
+      </Map>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  attribution: {
-    position: 'absolute',
-    right: 6,
-    bottom: 4,
-    fontFamily: typography.fontFamily.sans,
-    fontSize: 10,
-    color: colors.text.secondary,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
   unavailable: {
     alignItems: 'center',
     justifyContent: 'center',

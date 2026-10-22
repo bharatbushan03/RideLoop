@@ -21,7 +21,11 @@ body {
 .inp {
   @apply w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white;
 }
-.leaflet-container img {
-  max-width: none !important;
-  max-height: none !important;
+.hub-location-marker {
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0f766e;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
 }
