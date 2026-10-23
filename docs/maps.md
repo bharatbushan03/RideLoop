@@ -1,7 +1,8 @@
 # Maps and location selection
 
 RideLoop uses Amazon Location Service for maps, search, geocoding, and routing. MapLibre Native
-renders AWS map styles in the mobile app. The mock provider is available for local development.
+renders AWS map styles in the mobile app, and MapLibre GL JS renders the admin web map. The mock
+provider is available for local mobile development.
 
 ## Architecture
 
@@ -23,6 +24,17 @@ types/location.ts       SelectedLocation, RouteEstimate
 | `AWS_MAP_STYLE_ID` | Optional | AWS map style. Defaults to `Standard`. |
 | `MAPS_USE_MOCK` | Optional | Set `true` to force the mock provider in local development. |
 | `APP_ENV` | Optional | When `production`, the mock provider is disabled. |
+
+The mobile and admin web builds use different environment files:
+
+- Mobile: configure the variables above in the repository root `.env`.
+- Admin web: configure `VITE_AWS_LOCATION_REGION`, `VITE_AWS_MAP_STYLE_ID`, and
+  `VITE_AWS_LOCATION_API_KEY` in `frontend/.env`.
+
+The API key must allow the operations the app uses. For maps, allow `geo:GetMap*` and
+`geo-maps:GetTile` for the selected region/provider. For the mobile search and routing flows, also
+allow the Places and Routes resources used by the same key. A key that can read only the style
+descriptor will still fail when MapLibre requests vector tiles.
 
 ## Providers
 
@@ -58,6 +70,9 @@ Shows the AWS map, start and destination markers, route line, and distance estim
 
 Configure `AWS_LOCATION_API_KEY` and `AWS_LOCATION_REGION` in `.env`. Use
 `AWS_MAP_STYLE_ID=Standard` for the default road map style.
+
+For the admin dashboard, configure the corresponding `VITE_AWS_*` values in `frontend/.env` and
+restart the Vite dev server after changing them.
 
 For offline development, set:
 

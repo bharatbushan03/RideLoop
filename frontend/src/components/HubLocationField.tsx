@@ -20,12 +20,84 @@ type HubLocationFieldProps = {
 
 const START = { latitude: 32.7266, longitude: 74.857 };
 const awsRegion = String(import.meta.env.VITE_AWS_LOCATION_REGION || '').trim();
-const awsMapStyle = String(import.meta.env.VITE_AWS_MAP_STYLE_ID || 'Standard').trim() || 'Standard';
-const awsPlaceIndexName = String(
-  import.meta.env.VITE_AWS_LOCATION_PLACE_INDEX_NAME || '',
-).trim();
+const configuredMapStyle = String(import.meta.env.VITE_AWS_MAP_STYLE_ID || '').trim();
+const awsMapStyle = configuredMapStyle && !configuredMapStyle.startsWith('your-') ? configuredMapStyle : 'Standard';
 const awsApiKey = String(import.meta.env.VITE_AWS_LOCATION_API_KEY || '').trim();
-const awsConfigured = Boolean(awsRegion && awsApiKey);
+const awsConfigured = Boolean(
+  awsRegion &&
+    !awsRegion.startsWith('your-') &&
+    awsApiKey &&
+    !awsApiKey.startsWith('your-'),
+);
+
+type AwsMapStyle = {
+  sources?: Record<string, { tiles?: string[] }>;
+};
+
+type AwsMapAccessError = Error & {
+  status?: number;
+  resource?: 'style' | 'tile';
+};
+
+function awsMapStyleUrl(): string {
+  return `https://maps.geo.${awsRegion}.amazonaws.com/v2/styles/${encodeURIComponent(awsMapStyle)}/descriptor?key=${encodeURIComponent(awsApiKey)}`;
+}
+
+function createAwsMapAccessError(status: number, resource: 'style' | 'tile'): AwsMapAccessError {
+  const error = new Error(`AWS map ${resource} request failed (${status}).`) as AwsMapAccessError;
+  error.status = status;
+  error.resource = resource;
+  return error;
+}
+
+async function verifyAwsMapAccess(): Promise<void> {
+  const styleResponse = await fetch(awsMapStyleUrl());
+  if (!styleResponse.ok) {
+    throw createAwsMapAccessError(styleResponse.status, 'style');
+  }
+
+  const style = (await styleResponse.json()) as AwsMapStyle;
+  const tileTemplate = Object.values(style.sources ?? {}).find((source) => source.tiles?.[0])?.tiles?.[0];
+  if (!tileTemplate) {
+    return;
+  }
+
+  const tileUrl = tileTemplate.replace('{z}', '0').replace('{x}', '0').replace('{y}', '0');
+  const tileResponse = await fetch(tileUrl);
+  if (!tileResponse.ok) {
+    throw createAwsMapAccessError(tileResponse.status, 'tile');
+  }
+}
+
+function mapErrorDetails(error: unknown): { status?: number; message: string } {
+  if (error instanceof Error) {
+    const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+    return { status, message: error.message };
+  }
+
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { status?: unknown; message?: unknown };
+    return {
+      status: typeof candidate.status === 'number' ? candidate.status : undefined,
+      message: typeof candidate.message === 'string' ? candidate.message : String(error),
+    };
+  }
+
+  return { message: String(error ?? '') };
+}
+
+function mapLoadErrorMessage(error: unknown): string {
+  const { status, message } = mapErrorDetails(error);
+  if (status === 401 || status === 403 || /not authorized|not authenticated|explicit deny/i.test(message)) {
+    return `AWS map access is denied. Allow geo:GetMap* and geo-maps:GetTile for ${awsRegion}, then restart the admin app.`;
+  }
+
+  if (/cors|failed to fetch|networkerror/i.test(message)) {
+    return 'The browser could not reach AWS map tiles. Check the API key restrictions and allowed web referrer.';
+  }
+
+  return 'AWS map failed to load. Check the AWS API key and map style access.';
+}
 
 function createPin(): HTMLDivElement {
   const element = document.createElement('div');
@@ -37,7 +109,7 @@ function createPin(): HTMLDivElement {
 type AwsPlaceResult = {
   PlaceId?: string;
   Title?: string;
-  Place?: { Label?: string };
+  Place?: { Label?: string; Position?: [number, number] };
   Position?: [number, number];
 };
 
@@ -50,7 +122,20 @@ async function awsPlaces(path: string, body: Record<string, unknown>) {
       body: JSON.stringify(body),
     },
   );
-  if (!response.ok) throw new Error(`AWS Location search failed (${response.status}).`);
+  if (!response.ok) {
+    const detail = await response.text();
+    let message = `AWS Location search failed (${response.status}).`;
+    try {
+      const body = JSON.parse(detail) as { message?: unknown; Message?: unknown };
+      const awsMessage = body.message || body.Message;
+      if (typeof awsMessage === 'string' && awsMessage.trim()) {
+        message = `AWS Location search failed (${response.status}): ${awsMessage}`;
+      }
+    } catch {
+      // Keep the status-only message when AWS does not return JSON.
+    }
+    throw new Error(message);
+  }
   return (await response.json()) as { ResultItems?: AwsPlaceResult[] };
 }
 
@@ -65,7 +150,7 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
 
   async function searchPlaces(query: string, center?: { latitude: number; longitude: number }) {
     if (!awsConfigured) {
-      setMapError('AWS Location map is not configured. Set the region, map name, and API key.');
+      setMapError('AWS Location map is not configured. Set the region and API key.');
       return;
     }
     setSearching(true);
@@ -74,11 +159,11 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
       const data = await awsPlaces('/v2/suggest', {
         QueryText: query,
         MaxResults: 5,
-        ...(awsPlaceIndexName ? { Filter: { IncludeCountries: ['IND'] } } : {}),
-        ...(center ? { BiasPosition: [center.longitude, center.latitude] } : {}),
+        AdditionalFeatures: ['Core'],
+        BiasPosition: [center?.longitude ?? START.longitude, center?.latitude ?? START.latitude],
       });
       const places = (data.ResultItems ?? []).flatMap((result) => {
-        const [longitude, latitude] = result.Position ?? [];
+        const [longitude, latitude] = result.Position ?? result.Place?.Position ?? [];
         if (typeof latitude !== 'number' || typeof longitude !== 'number') return [];
         return [
           {
@@ -142,31 +227,48 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
       return undefined;
     }
 
-    const styleUrl = `https://maps.geo.${awsRegion}.amazonaws.com/v2/styles/${encodeURIComponent(awsMapStyle)}/descriptor?key=${encodeURIComponent(awsApiKey)}`;
-    const map = new MapLibreMap({
-      container: node,
-      style: styleUrl,
-      center: [START.longitude, START.latitude],
-      zoom: 12,
-    });
-    mapRef.current = map;
-    map.addControl(new NavigationControl(), 'top-right');
-    map.on('load', () => setMapError(null));
-    map.on('error', () => {
-      setMapError('AWS map failed to load. Check the AWS API key and map style access.');
-    });
+    let disposed = false;
+    let map: MapLibreMap | null = null;
+    let resizeTimer: number | undefined;
 
-    map.on('click', (event) => {
-      const { lat: latitude, lng: longitude } = event.lngLat;
-      showPin({ latitude, longitude });
-      void reverseGeocode(latitude, longitude).then((next) => choose(next));
-    });
-    const timer = window.setTimeout(() => map.resize(), 150);
+    void verifyAwsMapAccess()
+      .then(() => {
+        if (disposed) return;
+
+        map = new MapLibreMap({
+          container: node,
+          style: awsMapStyleUrl(),
+          center: [START.longitude, START.latitude],
+          zoom: 12,
+        });
+        mapRef.current = map;
+        map.addControl(new NavigationControl(), 'top-right');
+        map.on('load', () => setMapError(null));
+        map.on('error', (event) => {
+          setMapError(mapLoadErrorMessage(event.error));
+        });
+
+        map.on('click', (event) => {
+          const { lat: latitude, lng: longitude } = event.lngLat;
+          showPin({ latitude, longitude });
+          void reverseGeocode(latitude, longitude).then((next) => choose(next));
+        });
+        resizeTimer = window.setTimeout(() => map?.resize(), 150);
+      })
+      .catch((error) => {
+        if (!disposed) {
+          setMapError(mapLoadErrorMessage(error));
+        }
+      });
+
     return () => {
-      window.clearTimeout(timer);
+      disposed = true;
+      if (resizeTimer !== undefined) {
+        window.clearTimeout(resizeTimer);
+      }
       markerRef.current?.remove();
       markerRef.current = null;
-      map.remove();
+      map?.remove();
       mapRef.current = null;
     };
     // The map is created once for this dialog. Parent setters are stable.

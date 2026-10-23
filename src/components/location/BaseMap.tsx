@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from 'react';
+import { forwardRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Camera, Map, type CameraRef, type MapProps } from '@maplibre/maplibre-react-native';
 
@@ -22,7 +22,12 @@ type BaseMapProps = Pick<
 };
 
 export function awsMapConfigured(): boolean {
-  return !!env.awsLocationApiKey && !env.awsLocationApiKey.startsWith('your-');
+  return (
+    !!env.awsLocationApiKey &&
+    !env.awsLocationApiKey.startsWith('your-') &&
+    !!env.awsLocationRegion &&
+    !env.awsLocationRegion.startsWith('your-')
+  );
 }
 
 function awsMapStyleUrl(): string {
@@ -35,6 +40,8 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
   { children, initialRegion, style, ...props },
   ref,
 ) {
+  const [mapError, setMapError] = useState<string | null>(null);
+
   if (!awsMapConfigured()) {
     return (
       <View style={[style, styles.unavailable]}>
@@ -56,6 +63,13 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         mapStyle={awsMapStyleUrl()}
         attribution
         logo
+        onDidFinishLoadingMap={() => setMapError(null)}
+        onDidFinishLoadingStyle={() => setMapError(null)}
+        onDidFailLoadingMap={() =>
+          setMapError(
+            'AWS map tiles could not load. Verify the API key allows geo-maps:* in the configured region.',
+          )
+        }
       >
         <Camera
           ref={ref}
@@ -66,6 +80,11 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         />
         {children}
       </Map>
+      {mapError ? (
+        <View pointerEvents="none" style={styles.errorOverlay}>
+          <Text style={styles.errorText}>{mapError}</Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -88,6 +107,22 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
     color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  errorOverlay: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: 'rgba(127, 29, 29, 0.92)',
+  },
+  errorText: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: '#FFFFFF',
     textAlign: 'center',
   },
 });

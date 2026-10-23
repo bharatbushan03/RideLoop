@@ -81,6 +81,7 @@ export class AWSMapsProvider implements MapsService {
         QueryText: trimmed,
         MaxResults: 5,
         AdditionalFeatures: ['Core'],
+        BiasPosition: [74.857, 32.7266],
         Filter: { IncludeCountries: ['IND'] },
       });
       if (!response.ok) {
