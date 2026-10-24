@@ -2,6 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 
 import { isUuid } from './map.js';
 import { normalizeEmail, validEmail } from './members.js';
+import { rankMatches, MATCHING_MODEL_VERSION } from './matching.js';
+import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
+import { leaderboardRows } from './gamification.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const DIRECTIONS = new Set(['to_miet', 'from_miet']);
@@ -15,7 +18,8 @@ export function normalizePhone(value) {
   if (!trimmed) return '';
   const digits = trimmed.replace(/\D/g, '');
   if (!digits) return '';
-  return trimmed.startsWith('+') ? `+${digits}` : `+1${digits}`;
+  const defaultCountryCode = process.env.DEFAULT_PHONE_COUNTRY_CODE?.trim() || '+1';
+  return trimmed.startsWith('+') ? `+${digits}` : `${defaultCountryCode}${digits}`;
 }
 
 export function validPhone(value) {
@@ -165,6 +169,7 @@ export function validateRideInput(body = {}, { partial = false } = {}) {
     'isFree',
     'pricePerKm',
     'direction',
+    'vehicleCategory',
   ];
   const hasField = (field) => Object.prototype.hasOwnProperty.call(body, field);
 
@@ -184,6 +189,7 @@ export function validateRideInput(body = {}, { partial = false } = {}) {
     isFree: body.isFree,
     pricePerKm: body.pricePerKm ?? null,
     direction: body.direction,
+    vehicleCategory: body.vehicleCategory ?? 'car',
   };
 
   if (partial) return { value };
@@ -222,6 +228,12 @@ export function validateRideInput(body = {}, { partial = false } = {}) {
   if (!DIRECTIONS.has(value.direction)) {
     return { error: 'Direction must be to or from your organization.' };
   }
+  if (
+    typeof value.vehicleCategory !== 'string' ||
+    !/^[a-z][a-z0-9_-]{1,40}$/.test(value.vehicleCategory)
+  ) {
+    return { error: 'Vehicle category is invalid.' };
+  }
   if (value.isFree) {
     if (value.pricePerKm != null) return { error: 'Free rides cannot have a price per km.' };
   } else if (
@@ -242,6 +254,7 @@ export function validateRideInput(body = {}, { partial = false } = {}) {
       endLat: Number(value.endLat),
       endLng: Number(value.endLng),
       pricePerKm: value.isFree ? null : value.pricePerKm,
+      vehicleCategory: value.vehicleCategory,
     },
   };
 }
@@ -353,6 +366,26 @@ function mapSearchRow(row, drivers, organizationId) {
   };
 }
 
+function mapRecommendedRow(row, drivers, organizationId, match) {
+  const mapped = mapSearchRow(row, drivers, organizationId);
+  return {
+    ...mapped,
+    match_start_km: match.startDistanceKm,
+    match_end_km: match.endDistanceKm,
+    match_score: match.score,
+    match: {
+      score: match.score,
+      startKm: match.startDistanceKm,
+      endKm: match.endDistanceKm,
+      estimatedDetourKm: match.estimatedDetourKm,
+      detourEstimateLabel: match.detourEstimateLabel,
+      reasons: match.reasons,
+      breakdown: match.breakdown,
+      modelVersion: match.modelVersion,
+    },
+  };
+}
+
 async function organizationForProfile(client, organizationId) {
   if (!organizationId) return null;
   const { data, error } = await client
@@ -361,7 +394,14 @@ async function organizationForProfile(client, organizationId) {
     .eq('id', organizationId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const { data: mobilityConfig, error: mobilityError } = await client
+    .from('organization_mobility_config')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .maybeSingle();
+  if (mobilityError && !['PGRST116', '42P01'].includes(mobilityError.code)) throw mobilityError;
+  return { ...data, mobilityConfig: mobilityConfig ?? null };
 }
 
 async function loadOwnProfile(client, userId) {
@@ -547,6 +587,91 @@ async function searchRides(req, res) {
   });
 }
 
+async function recommendRides(req, res) {
+  const parsed = validateSearchInput(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const filters = parsed.value;
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.status(403).json({ error: 'Join an active organization before searching for matches.' });
+    return;
+  }
+  const organization = await organizationForProfile(req.user.client, organizationId);
+  const verification = await req.user.client.rpc('driver_verification_required');
+  const { data, error } = await req.user.client.rpc('search_rides', {
+    p_start_lat: filters.startLat,
+    p_start_lng: filters.startLng,
+    p_end_lat: filters.endLat,
+    p_end_lng: filters.endLng,
+    p_start_radius_km: filters.startRadiusKm,
+    p_end_radius_km: filters.endRadiusKm,
+    p_departure_from: filters.departureFrom,
+    p_departure_to: filters.departureTo,
+    p_verified_driver_only: verification.error ? true : Boolean(verification.data),
+    p_sort: 'route',
+    p_direction: filters.direction,
+    p_organization_filter: true,
+  });
+  if (error) throw error;
+  const rows = data ?? [];
+  const drivers = await fetchPublicProfiles(
+    req.user.client,
+    rows.map((row) => row.driver_id),
+  );
+  const ranked = rankMatches({
+    request: {
+      ...filters,
+      freeOnly: req.body?.preferences?.freeOnly === true,
+      pricedOnly: req.body?.preferences?.pricedOnly === true,
+      vehicleCategories: Array.isArray(req.body?.preferences?.vehicleCategories)
+        ? req.body.preferences.vehicleCategories
+        : undefined,
+      organizationConfig: {
+        ...(organization?.config && typeof organization.config === 'object'
+          ? organization.config
+          : {}),
+        ...(organization?.mobilityConfig ?? {}),
+      },
+    },
+    rides: rows,
+    drivers,
+    organizationId,
+  });
+
+  const outcomes = ranked.map(({ ride, match }) => ({
+    user_id: req.user.id,
+    organization_id: organizationId,
+    ride_id: ride.id,
+    model_version: MATCHING_MODEL_VERSION,
+    score: match.score,
+    breakdown: match.breakdown,
+    explanation: match.reasons,
+    request_context: {
+      direction: filters.direction,
+      startRadiusKm: filters.startRadiusKm,
+      endRadiusKm: filters.endRadiusKm,
+      departureFrom: filters.departureFrom,
+      departureTo: filters.departureTo,
+    },
+  }));
+  if (outcomes.length > 0) {
+    try {
+      await req.user.client.from('matching_outcomes').insert(outcomes);
+    } catch {
+      // A telemetry write must not turn an otherwise valid recommendation into
+      // a failure. The result remains deterministic and explainable.
+    }
+  }
+
+  res.json({
+    modelVersion: MATCHING_MODEL_VERSION,
+    rows: ranked.map(({ ride, match }) => mapRecommendedRow(ride, drivers, organizationId, match)),
+  });
+}
+
 function rideInsert(input, organizationId, userId) {
   return {
     driver_id: userId,
@@ -562,6 +687,7 @@ function rideInsert(input, organizationId, userId) {
     is_free: input.isFree,
     price_per_km: input.pricePerKm,
     direction: input.direction,
+    vehicle_category: input.vehicleCategory,
     status: 'active',
   };
 }
@@ -629,6 +755,7 @@ async function updateRide(req, res) {
     isFree: patch.isFree ?? existing.is_free,
     pricePerKm: patch.pricePerKm ?? existing.price_per_km,
     direction: patch.direction ?? existing.direction,
+    vehicleCategory: patch.vehicleCategory ?? existing.vehicle_category ?? 'car',
   };
   if (merged.isFree) merged.pricePerKm = null;
   const validated = validateRideInput(merged);
@@ -651,6 +778,7 @@ async function updateRide(req, res) {
       is_free: validated.value.isFree,
       price_per_km: validated.value.pricePerKm,
       direction: validated.value.direction,
+      vehicle_category: validated.value.vehicleCategory,
     })
     .eq('id', req.params.id)
     .eq('driver_id', req.user.id)
@@ -842,6 +970,146 @@ function requireUuidParam(value, label) {
   }
 }
 
+async function personalImpact(req, res, serviceSupabase) {
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.json({
+      methodologyVersion: 'rideloop-baseline-2026-01',
+      trips: 0,
+      passengerKm: 0,
+      vehicleTripsAvoided: 0,
+      grossFuelSavedLitres: 0,
+      detourFuelLitres: 0,
+      netFuelSavedLitres: 0,
+      grossAvoidedCo2eKg: 0,
+      detourCo2eKg: 0,
+      netAvoidedCo2eKg: 0,
+      estimated: true,
+      labels: { fuel: 'Estimated fuel saved', co2e: 'Estimated CO2e avoided' },
+    });
+    return;
+  }
+
+  const driving = await unwrapImpactQuery(
+    serviceSupabase
+      .from('rides')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('driver_id', req.user.id)
+      .eq('status', 'completed')
+      .order('departure_time', { ascending: false })
+      .limit(500),
+  );
+  const requests = await unwrapImpactQuery(
+    serviceSupabase
+      .from('ride_requests')
+      .select('ride_id')
+      .eq('rider_id', req.user.id)
+      .eq('status', 'accepted')
+      .limit(500),
+  );
+  const riderRideIds = requests.map((row) => row.ride_id).filter(Boolean);
+  const riding = riderRideIds.length
+    ? await unwrapImpactQuery(
+        serviceSupabase
+          .from('rides')
+          .select('*')
+          .eq('organization_id', organizationId)
+          .eq('status', 'completed')
+          .in('id', riderRideIds)
+          .limit(500),
+      )
+    : [];
+  const rides = [...new Map([...driving, ...riding].map((ride) => [ride.id, ride])).values()];
+  res.json(await impactSummaryForRides(serviceSupabase, rides));
+}
+
+async function achievements(req, res, serviceSupabase) {
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.json({ points: 0, badges: [], leaderboard: [] });
+    return;
+  }
+  const [ledger, badges] = await Promise.all([
+    unwrapImpactQuery(
+      serviceSupabase
+        .from('point_ledger')
+        .select('user_id, organization_id, points, event_type, created_at')
+        .eq('user_id', req.user.id)
+        .eq('organization_id', organizationId)
+        .limit(1000),
+    ),
+    unwrapImpactQuery(
+      serviceSupabase
+        .from('user_badges')
+        .select('badge_code, earned_at, badges(name, description)')
+        .eq('user_id', req.user.id)
+        .eq('organization_id', organizationId)
+        .order('earned_at', { ascending: false }),
+    ),
+  ]);
+  res.json({
+    points: ledger.reduce((sum, row) => sum + (Number.isFinite(row.points) ? row.points : 0), 0),
+    badges,
+  });
+}
+
+async function leaderboard(req, res, serviceSupabase) {
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId) {
+    res.json({ rows: [] });
+    return;
+  }
+  const rows = await unwrapImpactQuery(
+    serviceSupabase
+      .from('point_ledger')
+      .select('user_id, organization_id, points')
+      .eq('organization_id', organizationId)
+      .limit(5000),
+  );
+  const ranked = leaderboardRows(rows, { limit: 20, organizationId });
+  res.json({
+    rows: ranked.map((row, index) => ({
+      rank: row.rank,
+      displayName: `RideLoop member ${index + 1}`,
+      points: row.points,
+      isSelf: row.user_id === req.user.id,
+    })),
+    privacy: 'pseudonymous organization-scoped leaderboard',
+  });
+}
+
+async function openNoShowDispute(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  const subjectUserId = req.body?.subjectUserId;
+  requireUuidParam(subjectUserId, 'Subject user id');
+  const evidence = req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
+  res.status(201).json(
+    unwrap(
+      await req.user.client.rpc('open_no_show_dispute', {
+        p_ride_id: req.params.id,
+        p_subject_user_id: subjectUserId,
+        p_evidence: evidence,
+      }),
+    ),
+  );
+}
+
+async function recordCompletionEvidence(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  const evidenceType = req.body?.evidenceType;
+  const evidence = req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
+  res.status(201).json(
+    unwrap(
+      await req.user.client.rpc('record_trip_completion_evidence', {
+        p_ride_id: req.params.id,
+        p_evidence_type: evidenceType,
+        p_evidence: evidence,
+      }),
+    ),
+  );
+}
+
 async function requestRide(req, res) {
   requireUuidParam(req.params.id, 'Ride id');
   res.json(unwrap(await req.user.client.rpc('request_ride', { p_ride_id: req.params.id })));
@@ -905,8 +1173,12 @@ async function contact(req, res) {
 export function registerMobileRoutes(app, options) {
   const requireUser = createRequireUser(options);
   const requirePilot = createRequirePilot();
+  const serviceSupabase = options.serviceSupabase ?? options.supabase;
   app.use('/api/mobile', requireUser);
-  app.use(['/api/mobile/rides', '/api/mobile/requests', '/api/mobile/notifications'], requirePilot);
+  app.use(
+    ['/api/mobile/rides', '/api/mobile/requests', '/api/mobile/notifications', '/api/mobile/achievements', '/api/mobile/leaderboard'],
+    requirePilot,
+  );
 
   app.get(
     '/api/mobile/me',
@@ -920,11 +1192,24 @@ export function registerMobileRoutes(app, options) {
     }),
   );
   app.get('/api/mobile/access', asyncRoute(pilotAccess));
+  app.get(
+    '/api/mobile/impact',
+    asyncRoute((req, res) => personalImpact(req, res, serviceSupabase)),
+  );
+  app.get(
+    '/api/mobile/achievements',
+    asyncRoute((req, res) => achievements(req, res, serviceSupabase)),
+  );
+  app.get(
+    '/api/mobile/leaderboard',
+    asyncRoute((req, res) => leaderboard(req, res, serviceSupabase)),
+  );
   app.get('/api/mobile/organizations', asyncRoute(listOrganizations));
   app.post('/api/mobile/profile', asyncRoute(completeProfile));
   app.post('/api/mobile/invitation/redeem', asyncRoute(redeemInvitation));
 
   app.post('/api/mobile/rides/search', asyncRoute(searchRides));
+  app.post('/api/mobile/rides/recommendations', asyncRoute(recommendRides));
   app.post('/api/mobile/rides', asyncRoute(createRide));
   app.patch('/api/mobile/rides/:id', asyncRoute(updateRide));
   app.get('/api/mobile/rides/driving', asyncRoute(drivingRides));
@@ -943,4 +1228,6 @@ export function registerMobileRoutes(app, options) {
   app.post('/api/mobile/rides/:id/start', asyncRoute(startRide));
   app.post('/api/mobile/rides/:id/complete', asyncRoute(completeRide));
   app.post('/api/mobile/rides/:id/contact', asyncRoute(contact));
+  app.post('/api/mobile/rides/:id/no-show-dispute', asyncRoute(openNoShowDispute));
+  app.post('/api/mobile/rides/:id/completion-evidence', asyncRoute(recordCompletionEvidence));
 }

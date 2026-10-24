@@ -180,7 +180,11 @@ export type Database = {
           efficiency_score: number | null;
           distance_routing_method: 'haversine' | 'directions' | null;
           duration_seconds: number | null;
-          rating_multiplier: number | null;
+           rating_multiplier: number | null;
+          vehicle_category: string;
+          estimated_distance_km: number | null;
+          estimated_detour_km: number | null;
+          departure_timezone: string | null;
         };
         Insert: {
           id?: string;
@@ -209,7 +213,11 @@ export type Database = {
           efficiency_score?: number | null;
           distance_routing_method?: 'haversine' | 'directions' | null;
           duration_seconds?: number | null;
-          rating_multiplier?: number | null;
+           rating_multiplier?: number | null;
+          vehicle_category?: string;
+          estimated_distance_km?: number | null;
+          estimated_detour_km?: number | null;
+          departure_timezone?: string | null;
         };
         Update: {
           id?: string;
@@ -238,7 +246,11 @@ export type Database = {
           efficiency_score?: number | null;
           distance_routing_method?: 'haversine' | 'directions' | null;
           duration_seconds?: number | null;
-          rating_multiplier?: number | null;
+           rating_multiplier?: number | null;
+          vehicle_category?: string;
+          estimated_distance_km?: number | null;
+          estimated_detour_km?: number | null;
+          departure_timezone?: string | null;
         };
         Relationships: [
           {
@@ -756,8 +768,11 @@ export type Database = {
             | 'request_cancelled'
             | 'ride_cancelled'
             | 'ride_reminder'
-            | 'ride_completed'
-            | 'rating_reminder';
+             | 'ride_completed'
+             | 'rating_reminder'
+             | 'achievement_earned'
+             | 'safe_arrival_pending'
+             | 'safe_arrival_confirmed';
           title: string;
           body: string;
           ride_id: string | null;
@@ -774,8 +789,11 @@ export type Database = {
             | 'request_cancelled'
             | 'ride_cancelled'
             | 'ride_reminder'
-            | 'ride_completed'
-            | 'rating_reminder';
+             | 'ride_completed'
+             | 'rating_reminder'
+             | 'achievement_earned'
+             | 'safe_arrival_pending'
+             | 'safe_arrival_confirmed';
           title: string;
           body: string;
           ride_id?: string | null;
@@ -792,8 +810,11 @@ export type Database = {
             | 'request_cancelled'
             | 'ride_cancelled'
             | 'ride_reminder'
-            | 'ride_completed'
-            | 'rating_reminder';
+             | 'ride_completed'
+             | 'rating_reminder'
+             | 'achievement_earned'
+             | 'safe_arrival_pending'
+             | 'safe_arrival_confirmed';
           title?: string;
           body?: string;
           ride_id?: string | null;
@@ -908,6 +929,7 @@ export type Database = {
           ride_reminders: boolean;
           ride_completions: boolean;
           ratings: boolean;
+          achievements: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -919,6 +941,7 @@ export type Database = {
           ride_reminders?: boolean;
           ride_completions?: boolean;
           ratings?: boolean;
+          achievements?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -930,6 +953,7 @@ export type Database = {
           ride_reminders?: boolean;
           ride_completions?: boolean;
           ratings?: boolean;
+          achievements?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -1211,7 +1235,8 @@ export type Database = {
           p_ride_cancellations?: boolean;
           p_ride_reminders?: boolean;
           p_ride_completions?: boolean;
-          p_ratings?: boolean;
+           p_ratings?: boolean;
+           p_achievements?: boolean;
         };
         Returns: Database['public']['Tables']['notification_preferences']['Row'];
       };

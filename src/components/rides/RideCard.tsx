@@ -13,7 +13,14 @@ import type { RideListItem } from '@/types/rides';
 import { formatMatchDistance } from '@/utils/ride-search';
 import { formatDepartureTime, formatRideRoute } from '@/utils/rides';
 
-type RideMatchDisplay = { startKm: number | null; endKm: number | null };
+type RideMatchDisplay = {
+  startKm: number | null;
+  endKm: number | null;
+  score?: number | null;
+  reasons?: string[];
+  estimatedDetourKm?: number | null;
+  detourEstimateLabel?: string | null;
+};
 
 type RideCardProps = {
   ride: RideListItem;
@@ -132,8 +139,21 @@ export function RideCard({
                 {endDistance ?? 'Destination distance unknown'} from your destination
               </Text>
             </View>
+            {typeof matchInfo.score === 'number' ? (
+              <Text style={styles.matchScore}>
+                Match score {Math.round(matchInfo.score * 100)}%
+                {matchInfo.estimatedDetourKm != null
+                  ? ` · ~${matchInfo.estimatedDetourKm.toFixed(1)} km endpoint deviation`
+                  : ''}
+              </Text>
+            ) : null}
+            {matchInfo.reasons?.slice(0, 2).map((reason) => (
+              <Text key={reason} style={styles.matchReason}>
+                • {reason}
+              </Text>
+            ))}
             <Text style={styles.matchNote}>
-              Approximate straight-line match — not exact navigation.
+              {matchInfo.detourEstimateLabel ?? 'Approximate straight-line match — not exact navigation.'}
             </Text>
           </View>
         ) : null}
@@ -298,6 +318,16 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.secondary,
     flex: 1,
+  },
+  matchScore: {
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.sm,
+    color: colors.brand.primary,
+  },
+  matchReason: {
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    color: colors.text.secondary,
   },
   matchNote: {
     fontFamily: typography.fontFamily.sans,

@@ -17,6 +17,10 @@ import { typography } from '@/constants/typography';
 import { useUpcomingRide } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
 import { supabase } from '@/lib/supabase';
+import { fetchPersonalImpact } from '@/services/impact';
+import type { GreenImpactSummary } from '@/types/impact';
+import { fetchAchievements } from '@/services/gamification';
+import type { AchievementSummary } from '@/types/gamification';
 import type { TabParamList } from '@/navigation';
 import { formatRelativeDeparture } from '@/utils/rides';
 
@@ -27,6 +31,8 @@ export function HomeOverview() {
   const { profile, organization } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
   const [notices, setNotices] = useState<{ id: string; title: string; body: string }[]>([]);
+  const [impact, setImpact] = useState<GreenImpactSummary | null>(null);
+  const [achievements, setAchievements] = useState<AchievementSummary | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +48,34 @@ export function HomeOverview() {
       cancelled = true;
     };
   }, [profile?.organization_id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPersonalImpact()
+      .then((value) => {
+        if (!cancelled) setImpact(value);
+      })
+      .catch(() => {
+        if (!cancelled) setImpact(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAchievements()
+      .then((value) => {
+        if (!cancelled) setAchievements(value);
+      })
+      .catch(() => {
+        if (!cancelled) setAchievements(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
 
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
 
@@ -114,6 +148,37 @@ export function HomeOverview() {
             </Card>
           ))}
         </View>
+      ) : null}
+
+      {impact ? (
+        <Card title="Your estimated green impact" variant="elevated">
+          <Text style={styles.impactHeadline}>
+            {impact.labels.co2e}: {impact.netAvoidedCo2eKg.toFixed(2)} kg
+          </Text>
+          <Text style={styles.actionDescription}>
+            {impact.labels.fuel}: {impact.netFuelSavedLitres.toFixed(2)} L · {impact.trips}{' '}
+            completed shared trip{impact.trips === 1 ? '' : 's'}
+          </Text>
+          <Text style={styles.impactNote}>
+            {impact.labels.uncertainty ?? 'Estimate; not direct measurement.'} Methodology{' '}
+            {impact.methodologyVersion}.
+          </Text>
+        </Card>
+      ) : null}
+
+      {achievements ? (
+        <Card title="Your RideLoop achievements" variant="elevated">
+          <Text style={styles.impactHeadline}>{achievements.points} points</Text>
+          <Text style={styles.actionDescription}>
+            {achievements.badges.length > 0
+              ? achievements.badges.map((badge) => badge.badges?.name ?? badge.badge_code).join(' · ')
+              : 'Complete an eligible shared ride to earn your first badge.'}
+          </Text>
+          <Text style={styles.impactNote}>
+            Points are awarded only for verified completed shared rides and are recorded in a
+            server-authoritative ledger.
+          </Text>
+        </Card>
       ) : null}
 
       <View style={styles.sectionHeading}>
@@ -287,6 +352,18 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
+  },
+  impactHeadline: {
+    color: colors.brand.primary,
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size.lg,
+  },
+  impactNote: {
+    color: colors.text.tertiary,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    lineHeight: typography.size.xs * typography.lineHeight.normal,
+    marginTop: spacing.sm,
   },
   trustBanner: {
     flexDirection: 'row',

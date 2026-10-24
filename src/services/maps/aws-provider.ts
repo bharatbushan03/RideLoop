@@ -3,7 +3,7 @@ import { MapsApiError } from '@/services/maps/errors';
 import type { MapsService } from '@/services/maps/types';
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
 import type { RouteEstimate, SelectedLocation } from '@/types/location';
-import { haversineRouteEstimate } from '@/utils/route';
+import { formatDistance, formatDuration, haversineRouteEstimate } from '@/utils/route';
 
 type AwsPlace = {
   Id?: string;
@@ -22,6 +22,31 @@ type AwsPlace = {
 };
 
 type AwsPlacesResponse = { ResultItems?: AwsPlace[] };
+
+type AwsRouteSummary = {
+  Distance?: number;
+  Duration?: number;
+};
+
+/** AWS Routes V2 reports distance in meters and duration in seconds. */
+export function awsRouteSummaryToEstimate(summary?: AwsRouteSummary): RouteEstimate | null {
+  if (!summary || typeof summary.Distance !== 'number' || summary.Distance <= 0) {
+    return null;
+  }
+
+  const durationSeconds =
+    typeof summary.Duration === 'number' && summary.Duration >= 0
+      ? Math.round(summary.Duration)
+      : null;
+
+  return {
+    distanceMeters: summary.Distance,
+    distanceLabel: formatDistance(summary.Distance),
+    durationSeconds,
+    durationLabel: durationSeconds === null ? null : formatDuration(durationSeconds),
+    method: 'directions',
+  };
+}
 
 function toLatLng(position?: number[]): LatLng | null {
   if (
@@ -252,29 +277,14 @@ export class AWSMapsProvider implements MapsService {
         Origin: [start.longitude, start.latitude],
         Destination: [end.longitude, end.latitude],
         TravelMode: 'Car',
-        DistanceUnit: 'Kilometers',
       });
       if (!response.ok) {
         throw new MapsApiError('api_error', `AWS routing failed: ${response.status}`);
       }
 
-      const data = (await response.json()) as {
-        Routes?: { Summary?: { Distance?: number; Duration?: number } }[];
-      };
-      const summary = data.Routes?.[0]?.Summary;
-      if (typeof summary?.Distance === 'number' && summary.Distance > 0) {
-        const distanceMeters = summary.Distance * 1000;
-        const durationSeconds =
-          typeof summary.Duration === 'number' ? Math.round(summary.Duration) : null;
-        const minutes = durationSeconds ? Math.max(1, Math.round(durationSeconds / 60)) : null;
-        return {
-          distanceMeters,
-          distanceLabel: `${summary.Distance.toFixed(1)} km`,
-          durationSeconds,
-          durationLabel: minutes ? `${minutes} min` : null,
-          method: 'directions',
-        };
-      }
+      const data = (await response.json()) as { Routes?: { Summary?: AwsRouteSummary }[] };
+      const estimate = awsRouteSummaryToEstimate(data.Routes?.[0]?.Summary);
+      if (estimate) return estimate;
     } catch {
       // Routing failed, fall back to a straight-line estimate.
     }

@@ -15,6 +15,9 @@ export const NOTIFICATION_TYPES = [
   'ride_reminder',
   'ride_completed',
   'rating_reminder',
+  'achievement_earned',
+  'safe_arrival_pending',
+  'safe_arrival_confirmed',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -26,6 +29,7 @@ export const NOTIFICATION_PREFERENCE_KEYS = [
   'ride_reminders',
   'ride_completions',
   'ratings',
+  'achievements',
 ] as const;
 
 export type NotificationPreferenceKey = (typeof NOTIFICATION_PREFERENCE_KEYS)[number];
@@ -39,6 +43,7 @@ export const PREFERENCE_LABELS: Record<NotificationPreferenceKey, string> = {
   ride_reminders: 'Upcoming ride reminders',
   ride_completions: 'Ride completions',
   ratings: 'Rating reminders',
+  achievements: 'Achievements and milestones',
 };
 
 /** Push payload data — intentionally limited to type + rideId. */

@@ -24,6 +24,7 @@ import {
 } from './map.js';
 import {
   createMember,
+  createMembersBulk,
   adminLoginAllowed,
   listInvitations,
   lookupInvitation,
@@ -44,6 +45,8 @@ import {
   windowMinutes,
 } from './metrics.js';
 import { registerMobileRoutes, validateAuthContact } from './mobile.js';
+import { aggregateGreenImpact } from './impact.js';
+import { ensureImpactRecords } from './impact-service.js';
 
 dotenv.config();
 
@@ -448,7 +451,7 @@ app.post(
   }),
 );
 
-registerMobileRoutes(app, { supabase, supabaseUrl, anonKey });
+registerMobileRoutes(app, { supabase, serviceSupabase: supabase, supabaseUrl, anonKey });
 
 app.use('/api', (req, res, next) => {
   if (req.path === '/health' || req.path === '/health/ready') {
@@ -677,6 +680,148 @@ app.put(
   }),
 );
 
+function organizationAdminScope(req, id) {
+  if (!isUuid(id)) return { error: 'Organization id is invalid.', status: 400 };
+  if (req.admin.role !== 'admin' && req.admin.organizationId !== id) {
+    return { error: 'This organization is outside your scope.', status: 403 };
+  }
+  return { organizationId: id };
+}
+
+app.get(
+  '/api/organizations/:id/mobility-config',
+  route(async (req, res) => {
+    const scope = organizationAdminScope(req, req.params.id);
+    if (scope.error) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const config = unwrap(
+      await supabase
+        .from('organization_mobility_config')
+        .select('*')
+        .eq('organization_id', scope.organizationId)
+        .maybeSingle(),
+    );
+    res.json(config ?? { organization_id: scope.organizationId });
+  }),
+);
+
+app.patch(
+  '/api/organizations/:id/mobility-config',
+  route(async (req, res) => {
+    const scope = organizationAdminScope(req, req.params.id);
+    if (scope.error) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const patch = {};
+    for (const key of ['timezone', 'locale', 'distance_unit', 'currency']) {
+      if (typeof req.body?.[key] === 'string' && req.body[key].trim()) patch[key] = req.body[key].trim();
+    }
+    for (const key of [
+      'matching_weights',
+      'direction_rules',
+      'allowed_vehicle_categories',
+      'cancellation_policy',
+      'green_factors',
+      'languages',
+    ]) {
+      if (req.body?.[key] && typeof req.body[key] === 'object' && !Array.isArray(req.body[key])) {
+        patch[key] = req.body[key];
+      }
+    }
+    if (Array.isArray(req.body?.allowed_vehicle_categories)) {
+      patch.allowed_vehicle_categories = req.body.allowed_vehicle_categories.filter(
+        (value) => typeof value === 'string' && /^[a-z][a-z0-9_-]{1,40}$/.test(value),
+      );
+    }
+    if (Array.isArray(req.body?.languages)) {
+      patch.languages = req.body.languages.filter((value) => typeof value === 'string').slice(0, 10);
+    }
+    if (patch.distance_unit && !['km', 'mi'].includes(patch.distance_unit)) {
+      res.status(400).json({ error: 'distance_unit must be km or mi.' });
+      return;
+    }
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: 'No supported mobility settings were provided.' });
+      return;
+    }
+    const data = unwrap(
+      await supabase
+        .from('organization_mobility_config')
+        .upsert({ organization_id: scope.organizationId, ...patch }, { onConflict: 'organization_id' })
+        .select('*')
+        .single(),
+    );
+    if (req.admin.id) {
+      const { error: auditError } = await supabase.from('admin_audit_logs').insert({
+        actor_id: req.admin.id,
+        action: 'mobility_config_update',
+        target_type: 'organization',
+        target_id: scope.organizationId,
+        changes: patch,
+      });
+      if (auditError) throw auditError;
+    }
+    res.json(data);
+  }),
+);
+
+app.get(
+  '/api/organizations/:id/vehicle-categories',
+  route(async (req, res) => {
+    const scope = organizationAdminScope(req, req.params.id);
+    if (scope.error) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const rows = unwrap(
+      await supabase
+        .from('vehicle_categories')
+        .select('*')
+        .eq('organization_id', scope.organizationId)
+        .order('code'),
+    );
+    res.json({ rows });
+  }),
+);
+
+app.put(
+  '/api/organizations/:id/vehicle-categories/:code',
+  route(async (req, res) => {
+    const scope = organizationAdminScope(req, req.params.id);
+    if (scope.error) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const code = String(req.params.code || '').trim().toLowerCase();
+    const displayName = typeof req.body?.display_name === 'string' ? req.body.display_name.trim() : '';
+    const capacity = Number(req.body?.passenger_capacity);
+    if (!/^[a-z][a-z0-9_-]{1,40}$/.test(code) || !displayName || !Number.isInteger(capacity) || capacity < 1 || capacity > 8) {
+      res.status(400).json({ error: 'Vehicle code, display name, and passenger capacity are required.' });
+      return;
+    }
+    const data = unwrap(
+      await supabase
+        .from('vehicle_categories')
+        .upsert({
+          organization_id: scope.organizationId,
+          code,
+          display_name: displayName,
+          passenger_capacity: capacity,
+          permitted: req.body?.permitted === true,
+          verification_requirements: req.body?.verification_requirements ?? {},
+          safety_rules: req.body?.safety_rules ?? {},
+          jurisdiction: typeof req.body?.jurisdiction === 'string' ? req.body.jurisdiction.trim() : null,
+        }, { onConflict: 'organization_id,code' })
+        .select('*')
+        .single(),
+    );
+    res.json(data);
+  }),
+);
+
 app.get(
   '/api/profiles',
   route(async (req, res) => {
@@ -702,6 +847,18 @@ app.post(
       return;
     }
     res.status(result.status).json({ ...result.body, profile: mapProfile(result.body.profile) });
+  }),
+);
+
+app.post(
+  '/api/profiles/bulk',
+  route(async (req, res) => {
+    const result = await createMembersBulk(supabase, req.admin, req.body ?? {});
+    if (result.error) {
+      res.status(result.status || 400).json({ error: result.error, rows: result.details });
+      return;
+    }
+    res.status(result.status).json(result.body);
   }),
 );
 
@@ -861,6 +1018,94 @@ app.patch(
 );
 
 app.get(
+  '/api/no-show-disputes',
+  route(async (req, res) => {
+    const orgId = scopedOrg(req.admin, queryOrg(req));
+    let query = supabase
+      .from('no_show_disputes')
+      .select(
+        'id, ride_id, organization_id, opened_by, subject_user_id, status, evidence, reviewer_id, review_notes, created_at, resolved_at',
+        { count: 'exact' },
+      )
+      .order('created_at', { ascending: false });
+    if (orgId) query = query.eq('organization_id', orgId);
+    if (typeof req.query.status === 'string' && req.query.status.trim()) {
+      query = query.eq('status', req.query.status.trim());
+    }
+    await sendPage(res, query, (row) => row, req);
+  }),
+);
+
+app.patch(
+  '/api/no-show-disputes/:id',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) {
+      res.status(400).json({ error: 'No-show dispute id is invalid.' });
+      return;
+    }
+    const allowed = new Set(['open', 'under_review', 'confirmed', 'dismissed', 'appealed']);
+    const status = req.body?.status;
+    if (!allowed.has(status)) {
+      res.status(400).json({ error: 'Status is invalid.' });
+      return;
+    }
+    const existing = unwrap(
+      await supabase
+        .from('no_show_disputes')
+        .select('id, organization_id, ride_id, subject_user_id, status')
+        .eq('id', req.params.id)
+        .maybeSingle(),
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'No-show dispute not found.' });
+      return;
+    }
+    const scope = organizationAdminScope(req, existing.organization_id);
+    if (scope.error) {
+      res.status(scope.status).json({ error: scope.error });
+      return;
+    }
+    const notes = typeof req.body?.review_notes === 'string' ? req.body.review_notes.trim().slice(0, 1000) : null;
+    const updated = unwrap(
+      await supabase
+        .from('no_show_disputes')
+        .update({
+          status,
+          reviewer_id: req.admin.id,
+          review_notes: notes,
+          resolved_at: ['confirmed', 'dismissed'].includes(status) ? new Date().toISOString() : null,
+        })
+        .eq('id', req.params.id)
+        .select('*')
+        .single(),
+    );
+    if (status === 'confirmed') {
+      const { error: reliabilityError } = await supabase.from('reliability_events').upsert({
+        user_id: existing.subject_user_id,
+        organization_id: existing.organization_id,
+        ride_id: existing.ride_id,
+        event_type: 'confirmed_no_show',
+        verified: true,
+        confidence: 0.8,
+        source: 'admin_review',
+      }, { onConflict: 'user_id,ride_id,event_type' });
+      if (reliabilityError) throw reliabilityError;
+    }
+    if (req.admin.id) {
+      const { error: auditError } = await supabase.from('admin_audit_logs').insert({
+        actor_id: req.admin.id,
+        action: 'no_show_dispute_review',
+        target_type: 'no_show_dispute',
+        target_id: req.params.id,
+        changes: { from: existing.status, to: status, review_notes: notes },
+      });
+      if (auditError) throw auditError;
+    }
+    res.json(updated);
+  }),
+);
+
+app.get(
   '/api/admins',
   route(async (req, res) => {
     const orgId = scopedOrg(req.admin, queryOrg(req));
@@ -901,6 +1146,46 @@ app.get(
     res.json(
       analytics({ orgs: orgRows, rides: rideRows, profiles: profileRows, requests: requestRows }),
     );
+  }),
+);
+
+app.get(
+  '/api/green-impact',
+  route(async (req, res) => {
+    const organizationId = scopedOrg(req.admin, queryOrg(req));
+    let query = supabase
+      .from('rides')
+      .select('id, organization_id, status, start_lat, start_lng, end_lat, end_lng, estimated_distance_km, estimated_detour_km, vehicle_category')
+      .eq('status', 'completed')
+      .order('departure_time', { ascending: false })
+      .limit(1000);
+    if (organizationId) query = query.eq('organization_id', organizationId);
+    const rides = unwrap(await query) ?? [];
+    const records = await ensureImpactRecords(supabase, rides);
+    const byOrganization = new Map();
+    for (const record of records) {
+      const rows = byOrganization.get(record.organization_id) ?? [];
+      rows.push(record);
+      byOrganization.set(record.organization_id, rows);
+    }
+    const organizations = unwrap(await supabase.from('organizations').select('id, name')) ?? [];
+    res.json({
+      scope: { type: organizationId ? 'organization' : 'platform', organizationId },
+      methodologyVersion: 'rideloop-baseline-2026-01',
+      labels: {
+        fuel: 'Estimated fuel saved',
+        co2e: 'Estimated CO2e avoided',
+        uncertainty: 'Estimate; not direct measurement',
+      },
+      summary: aggregateGreenImpact(records),
+      organizations: organizations
+        .filter((organization) => !organizationId || organization.id === organizationId)
+        .map((organization) => ({
+          id: organization.id,
+          name: organization.name,
+          ...aggregateGreenImpact(byOrganization.get(organization.id) ?? []),
+        })),
+    });
   }),
 );
 

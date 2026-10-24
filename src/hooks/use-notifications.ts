@@ -37,6 +37,7 @@ async function fetchPreferences(userId: string): Promise<NotificationPreferences
     ride_reminders: data.ride_reminders,
     ride_completions: data.ride_completions,
     ratings: data.ratings,
+    achievements: data.achievements ?? true,
   };
 }
 
@@ -66,6 +67,7 @@ export function useSetNotificationPreferences() {
         p_ride_reminders: prefs.ride_reminders ?? true,
         p_ride_completions: prefs.ride_completions ?? true,
         p_ratings: prefs.ratings ?? true,
+        p_achievements: prefs.achievements ?? true,
       });
       if (error) {
         throw error;

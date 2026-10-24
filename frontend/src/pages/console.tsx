@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { CreateOrganizationModal } from '../components/CreateOrganizationModal';
+import { BulkInviteMemberModal } from '../components/BulkInviteMemberModal';
 import { AdminRoleBadge, InviteMemberModal } from '../components/InviteMemberModal';
 import { api, apiJson } from '../lib/api';
 
@@ -298,12 +299,24 @@ type Summary = {
   pendingInvitations: number;
 };
 
+type GreenImpact = {
+  summary: {
+    trips: number;
+    netFuelSavedLitres: number;
+    netAvoidedCo2eKg: number;
+    vehicleTripsAvoided: number;
+  };
+  labels: { fuel: string; co2e: string; uncertainty?: string };
+  methodologyVersion: string;
+};
+
 export function OverviewPage() {
   const { platform, query } = useScope();
   const orgs = useRows<Org>(`/api/organizations${query}`);
   const summary = useOne<Summary>(`/api/summary${query}`);
   const health = useOne<{ privileged?: boolean }>('/api/health');
   const activity = useOne<Analytics>(`/api/analytics${query}`);
+  const greenImpact = useOne<GreenImpact>(`/api/green-impact${query}`);
   const counts = summary.value;
   const org = orgs.rows[0];
   const cards = platform
@@ -334,8 +347,8 @@ export function OverviewPage() {
           that key is replaced and the API is restarted.
         </p>
       ) : null}
-      <ErrorText text={orgs.error || summary.error || activity.error} />
-      {orgs.error || summary.error || activity.error ? (
+      <ErrorText text={orgs.error || summary.error || activity.error || greenImpact.error} />
+      {orgs.error || summary.error || activity.error || greenImpact.error ? (
         <button
           type="button"
           className="btn mb-4"
@@ -343,6 +356,7 @@ export function OverviewPage() {
             orgs.reload();
             summary.reload();
             activity.reload();
+            greenImpact.reload();
           }}
         >
           Retry
@@ -356,6 +370,42 @@ export function OverviewPage() {
           </div>
         ))}
       </div>
+      {greenImpact.value ? (
+        <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-emerald-950">Estimated green impact</h2>
+              <p className="mt-1 text-sm text-emerald-800">
+                {greenImpact.value.labels.uncertainty ?? 'Estimate; not direct measurement.'} ·{' '}
+                {greenImpact.value.methodologyVersion}
+              </p>
+            </div>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-800">
+              {greenImpact.value.summary.trips} completed shared rides
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-slate-500">{greenImpact.value.labels.co2e}</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {greenImpact.value.summary.netAvoidedCo2eKg.toFixed(2)} kg
+              </p>
+            </div>
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-slate-500">{greenImpact.value.labels.fuel}</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {greenImpact.value.summary.netFuelSavedLitres.toFixed(2)} L
+              </p>
+            </div>
+            <div className="rounded-lg bg-white p-3">
+              <p className="text-xs text-slate-500">Estimated vehicle trips avoided</p>
+              <p className="mt-1 text-xl font-semibold text-slate-900">
+                {greenImpact.value.summary.vehicleTripsAvoided}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {platform ? (
         <div className="card mt-6 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -488,7 +538,7 @@ export function OrganizationsPage() {
 }
 
 export function MembersPage() {
-  const { platform, query } = useScope();
+  const { platform, orgId, query } = useScope();
   const members = useRows<Member>(`/api/profiles${query}`);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -508,6 +558,9 @@ export function MembersPage() {
         <>
           <AdminRoleBadge />
           <InviteMemberModal onInvited={() => members.reload()} />
+          {!platform && orgId ? (
+            <BulkInviteMemberModal organizationId={orgId} onCompleted={() => members.reload()} />
+          ) : null}
         </>
       }
     >

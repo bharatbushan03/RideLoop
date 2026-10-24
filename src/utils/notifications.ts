@@ -21,6 +21,7 @@ export function defaultNotificationPreferences(): NotificationPreferences {
     ride_reminders: true,
     ride_completions: true,
     ratings: true,
+    achievements: true,
   };
 }
 
@@ -46,6 +47,11 @@ export function notificationPreferenceKey(
       return 'ride_completions';
     case 'rating_reminder':
       return 'ratings';
+    case 'achievement_earned':
+      return 'achievements';
+    case 'safe_arrival_pending':
+    case 'safe_arrival_confirmed':
+      return 'ride_completions';
   }
 }
 

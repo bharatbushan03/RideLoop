@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^0.383.0",
     "maplibre-gl": "^6.15.0",

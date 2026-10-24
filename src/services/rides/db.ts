@@ -89,6 +89,17 @@ function normalizeSearchResult(value: unknown): RideSearchResult {
         typeof rawScore === 'number' && Number.isFinite(rawScore)
           ? Math.max(0, Math.min(1, rawMatch ? rawScore : 1 - rawScore))
           : null,
+      reasons: Array.isArray(match.reasons)
+        ? match.reasons.filter((reason): reason is string => typeof reason === 'string')
+        : undefined,
+      estimatedDetourKm: numberOrNull(match.estimatedDetourKm),
+      detourEstimateLabel:
+        typeof match.detourEstimateLabel === 'string' ? match.detourEstimateLabel : null,
+      modelVersion: typeof match.modelVersion === 'string' ? match.modelVersion : null,
+      breakdown:
+        match.breakdown && typeof match.breakdown === 'object'
+          ? (match.breakdown as Record<string, number>)
+          : undefined,
     },
   } as RideSearchResult;
 }
@@ -115,7 +126,7 @@ export async function searchAvailableRides(
   direction?: 'to_miet' | 'from_miet',
   _organizationId?: string,
 ): Promise<RideSearchResult[]> {
-  const response = await apiJson<RowsResponse<unknown>>('/api/mobile/rides/search', {
+  const response = await apiJson<RowsResponse<unknown>>('/api/mobile/rides/recommendations', {
     method: 'POST',
     body: JSON.stringify({ filters, direction }),
   });

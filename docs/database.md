@@ -1,6 +1,6 @@
 # RideLoop database schema & security model
 
-Closed-pilot PostgreSQL schema for Supabase. Matching, payments, and chat are intentionally out of scope; this document covers persistence and access control only.
+Closed-pilot PostgreSQL schema for Supabase. Payments and chat are intentionally out of scope; matching, impact, lifecycle review, and rewards are documented in `docs/upgrade-features.md` and layered on through additive migrations.
 
 ## Applying migrations
 

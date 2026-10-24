@@ -109,7 +109,12 @@ SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 WEB_APP_URL=http://localhost:5173
 PORT=4000
+DEFAULT_PHONE_COUNTRY_CODE=+1
 ```
+
+`DEFAULT_PHONE_COUNTRY_CODE` is used only when a user enters a national-format
+phone number. Set it to `+91` for an Indian deployment; the existing pilot
+keeps `+1` by default for backward compatibility.
 
 Never put `SUPABASE_SERVICE_ROLE_KEY` in the mobile `.env` or `frontend/.env`.
 

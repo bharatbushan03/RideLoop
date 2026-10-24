@@ -5,8 +5,11 @@ import { orgAdminRegisterUrl } from './mail.js';
 import {
   adminLoginAllowed,
   completeOrgAdminPassword,
+  createMembersBulk,
   invitationStillOpen,
+  MAX_BULK_MEMBERS,
   normalizeEmail,
+  normalizeBulkMembers,
   validEmail,
   validPhone,
 } from './members.js';
@@ -30,6 +33,62 @@ test('email normalization', () => {
   assert.equal(validEmail('not-an-email'), false);
   assert.equal(validPhone('+91 98765 43210'), true);
   assert.equal(validPhone('123'), false);
+});
+
+test('bulk member rows normalize defaults and reject duplicate or invalid entries', () => {
+  const result = normalizeBulkMembers([
+    {
+      full_name: ' Ada Pilot ',
+      email: 'ADA@example.com',
+      phone: '+1 555 123 4567',
+    },
+    {
+      full_name: 'Another Pilot',
+      email: 'ada@example.com',
+      phone: '123',
+      role_hint: 'pilot',
+    },
+  ]);
+
+  assert.equal(result.invalidRows.length, 2);
+  assert.equal(result.rows[0].full_name, 'Ada Pilot');
+  assert.equal(result.rows[0].email, 'ada@example.com');
+  assert.equal(result.rows[0].role_hint, 'rider');
+  assert.match(result.rows[0].errors.join(' '), /more than once/);
+  assert.match(result.rows[1].errors.join(' '), /mobile number/);
+  assert.match(result.rows[1].errors.join(' '), /rider, driver, or both/);
+});
+
+test('bulk member rows enforce the batch limit', () => {
+  const result = normalizeBulkMembers(
+    Array.from({ length: MAX_BULK_MEMBERS + 1 }, (_, index) => ({
+      full_name: `Pilot ${index}`,
+      email: `pilot-${index}@example.com`,
+      phone: '+1 555 123 4567',
+    })),
+  );
+
+  assert.equal(result.status, 400);
+  assert.match(result.error, new RegExp(`up to ${MAX_BULK_MEMBERS}`));
+});
+
+test('bulk invitations require one organization and cannot cross a moderator scope', async () => {
+  const members = [{ full_name: 'Ada Pilot', email: 'ada@example.com', phone: '+1 555 123 4567' }];
+  const missingOrganization = await createMembersBulk(
+    {},
+    { role: 'moderator', organizationId: null },
+    { members },
+  );
+  assert.equal(missingOrganization.status, 400);
+  assert.match(missingOrganization.error, /Organization is required/);
+
+  const outsideOrganization = await createMembersBulk(
+    {},
+    { role: 'moderator', organizationId: 'org-a' },
+    { organization_id: 'org-b', members },
+  );
+  assert.equal(outsideOrganization.status, 403);
+  assert.match(outsideOrganization.error, /only invite members to your organization/);
 });
 
 test('organization admin registration link carries the email and a one-time token', () => {

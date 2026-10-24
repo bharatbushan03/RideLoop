@@ -65,6 +65,13 @@ export type RideMatchInfo = {
   endKm: number | null;
   /** 0 = exact match; lower is closer. Null when no geography given. */
   score: number | null;
+  /** Deterministic server-side match explanation. */
+  reasons?: string[];
+  /** Approximate endpoint-deviation proxy, never presented as exact routing. */
+  estimatedDetourKm?: number | null;
+  detourEstimateLabel?: string | null;
+  modelVersion?: string | null;
+  breakdown?: Record<string, number>;
 };
 
 export type RideSearchResult = RideListItem & {
@@ -83,6 +90,7 @@ export type CreateRideInput = {
   isFree: boolean;
   pricePerKm?: number | null;
   direction: 'to_miet' | 'from_miet';
+  vehicleCategory?: string;
 };
 
 /** Editable fields of an active ride. Same shape as creation. */

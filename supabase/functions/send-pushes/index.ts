@@ -30,6 +30,7 @@ type QueueRow = {
   body: string;
   data: Record<string, unknown>;
   attempts: number;
+  status: 'queued' | 'sending' | 'sent' | 'delivered' | 'failed';
 };
 
 type ExpoTicket = {
@@ -50,14 +51,13 @@ function expoPayload(row: QueueRow) {
 }
 
 async function claimRow(client: SupabaseClient, id: string): Promise<boolean> {
-  // Atomically claim by setting sent_at: a concurrent invocation re-evaluates
-  // the WHERE clause after this commit and sees sent_at not null → 0 rows.
-  // (Crash between claim and send loses that one message — accepted for the
-  // pilot; a claimed_at TTL would fix it later.)
+  // Atomically claim by setting status=sending. A concurrent invocation
+  // re-evaluates the WHERE clause after this commit and gets zero rows.
   const { data, error } = await client
     .from('push_queue')
-    .update({ sent_at: new Date().toISOString() })
+    .update({ status: 'sending' })
     .eq('id', id)
+    .eq('status', 'queued')
     .is('sent_at', null)
     .select('id')
     .maybeSingle();
@@ -76,10 +76,35 @@ async function markFailed(client: SupabaseClient, row: QueueRow, message: string
     .update({
       attempts: nextAttempts,
       last_error: message,
-      // Give up permanently after too many failures (sent_at stays set).
-      sent_at: nextAttempts >= MAX_ATTEMPTS ? new Date().toISOString() : null,
+      status: nextAttempts >= MAX_ATTEMPTS ? 'failed' : 'queued',
+      sent_at: null,
     })
     .eq('id', row.id);
+}
+
+async function markSent(client: SupabaseClient, row: QueueRow): Promise<void> {
+  await client
+    .from('push_queue')
+    .update({ status: 'sent', sent_at: new Date().toISOString() })
+    .eq('id', row.id);
+}
+
+async function recordAttempt(
+  client: SupabaseClient,
+  row: QueueRow,
+  status: 'sent' | 'failed',
+  errorMessage?: string,
+): Promise<void> {
+  await client.from('notification_delivery_attempts').upsert(
+    {
+      push_queue_id: row.id,
+      provider: 'expo',
+      attempt_number: row.attempts + 1,
+      status,
+      error_message: errorMessage ?? null,
+    },
+    { onConflict: 'push_queue_id,attempt_number' },
+  );
 }
 
 async function revokeToken(client: SupabaseClient, token: string): Promise<void> {
@@ -107,7 +132,9 @@ async function sendOne(
       body: JSON.stringify(expoPayload(row)),
     });
   } catch (error) {
-    await markFailed(client, row, error instanceof Error ? error.message : 'network error');
+    const message = error instanceof Error ? error.message : 'network error';
+    await markFailed(client, row, message);
+    await recordAttempt(client, row, 'failed', message);
     return 'failed';
   }
 
@@ -115,6 +142,8 @@ async function sendOne(
   const ticket = body.data?.[0];
 
   if (response.ok && ticket?.status === 'ok') {
+    await markSent(client, row);
+    await recordAttempt(client, row, 'sent');
     return 'sent';
   }
 
@@ -122,9 +151,12 @@ async function sendOne(
   if (details === 'DeviceNotRegistered') {
     // Token is dead — stop queueing to it entirely.
     await revokeToken(client, row.token);
-    return 'sent';
+    await markFailed(client, row, details);
+    await recordAttempt(client, row, 'failed', details);
+    return 'failed';
   }
   await markFailed(client, row, details);
+  await recordAttempt(client, row, 'failed', details);
   return 'failed';
 }
 
@@ -144,6 +176,7 @@ Deno.serve(async () => {
     .from('push_queue')
     .select('*')
     .is('sent_at', null)
+    .eq('status', 'queued')
     .lt('attempts', MAX_ATTEMPTS)
     .order('created_at', { ascending: true })
     .limit(BATCH_LIMIT);

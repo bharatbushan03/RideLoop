@@ -4,6 +4,7 @@ import { orgAdminRegisterUrl, sendInvitationEmail, sendOrgAdminSetupEmail } from
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const STAFF_ROLES = new Set(['user', 'moderator', 'admin']);
+export const MAX_BULK_MEMBERS = 100;
 
 export function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -16,6 +17,54 @@ export function validEmail(email) {
 export function validPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   return digits.length >= 7 && digits.length <= 15;
+}
+
+export function normalizeBulkMembers(members) {
+  if (!Array.isArray(members)) {
+    return { error: 'Members must be an array.', status: 400 };
+  }
+  if (members.length === 0) {
+    return { error: 'Add at least one member to invite.', status: 400 };
+  }
+  if (members.length > MAX_BULK_MEMBERS) {
+    return {
+      error: `You can invite up to ${MAX_BULK_MEMBERS} members at a time.`,
+      status: 400,
+    };
+  }
+
+  const emailCounts = new Map();
+  for (const member of members) {
+    const email = normalizeEmail(member?.email);
+    emailCounts.set(email, (emailCounts.get(email) || 0) + 1);
+  }
+
+  const rows = members.map((member, index) => {
+    const name = typeof member?.full_name === 'string' ? member.full_name.trim() : '';
+    const email = normalizeEmail(member?.email);
+    const phone = typeof member?.phone === 'string' ? member.phone.trim() : '';
+    const rawRoleHint = typeof member?.role_hint === 'string' ? member.role_hint.trim() : '';
+    const roleHint = rawRoleHint || 'rider';
+    const errors = [];
+
+    if (!name) errors.push('Name is required.');
+    if (!validEmail(email)) errors.push('A valid email is required.');
+    if (!validPhone(phone)) errors.push('A valid mobile number is required.');
+    if (!ROLE_HINTS.has(roleHint)) errors.push('Role must be rider, driver, or both.');
+    if (email && emailCounts.get(email) > 1)
+      errors.push('Email appears more than once in this batch.');
+
+    return {
+      row: index + 1,
+      full_name: name,
+      email,
+      phone,
+      role_hint: roleHint,
+      errors,
+    };
+  });
+
+  return { rows, invalidRows: rows.filter((row) => row.errors.length > 0) };
 }
 
 export function invitationCode() {
@@ -508,6 +557,89 @@ export async function createMember(supabase, admin, body) {
     if (userId) await supabase.auth.admin.deleteUser(userId);
     return { error: err.message || 'Could not create the member.', status: 400 };
   }
+}
+
+export async function createMembersBulk(supabase, admin, body) {
+  const validation = normalizeBulkMembers(body?.members);
+  if (validation.error) return validation;
+  if (validation.invalidRows.length > 0) {
+    return {
+      error: 'Fix the highlighted rows before sending invitations.',
+      status: 400,
+      details: validation.invalidRows,
+    };
+  }
+
+  const requestedOrg = typeof body?.organization_id === 'string' ? body.organization_id.trim() : '';
+  const organizationId = admin.role === 'admin' ? requestedOrg : admin.organizationId;
+  if (!organizationId) {
+    return { error: 'Organization is required for bulk member invitations.', status: 400 };
+  }
+  if (admin.role !== 'admin' && requestedOrg && requestedOrg !== admin.organizationId) {
+    return { error: 'You can only invite members to your organization.', status: 403 };
+  }
+
+  const organization = await organizationOrThrow(supabase, organizationId);
+  if (!organization) return { error: 'Organization not found.', status: 404 };
+
+  const results = [];
+  for (const row of validation.rows) {
+    try {
+      const result = await createMember(supabase, admin, {
+        full_name: row.full_name,
+        email: row.email,
+        phone: row.phone,
+        role_hint: row.role_hint,
+        staff_role: 'user',
+        organization_id: organizationId,
+      });
+      if (result.error) {
+        results.push({
+          row: row.row,
+          full_name: row.full_name,
+          email: row.email,
+          status: 'failed',
+          message: result.error,
+        });
+      } else if (result.body?.alreadyRegistered) {
+        results.push({
+          row: row.row,
+          full_name: row.full_name,
+          email: row.email,
+          status: 'alreadyRegistered',
+          message: 'User already exists.',
+        });
+      } else {
+        results.push({
+          row: row.row,
+          full_name: row.full_name,
+          email: row.email,
+          status: 'invited',
+          message: 'Invitation email sent.',
+        });
+      }
+    } catch (error) {
+      results.push({
+        row: row.row,
+        full_name: row.full_name,
+        email: row.email,
+        status: 'failed',
+        message: error instanceof Error ? error.message : 'Could not create the member.',
+      });
+    }
+  }
+
+  return {
+    status: 200,
+    body: {
+      organization_id: organizationId,
+      total: results.length,
+      invited: results.filter((row) => row.status === 'invited').length,
+      alreadyRegistered: results.filter((row) => row.status === 'alreadyRegistered').length,
+      failed: results.filter((row) => row.status === 'failed').length,
+      results,
+    },
+  };
 }
 
 export async function listInvitations(supabase, organizationId) {

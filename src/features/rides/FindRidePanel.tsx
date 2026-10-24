@@ -380,7 +380,7 @@ export function FindRidePanel() {
             <FadeIn key={ride.id} from="bottom" duration={300} delay={index * 50}>
               <RideCard
                 ride={ride}
-                matchInfo={{ startKm: ride.match.startKm, endKm: ride.match.endKm }}
+                matchInfo={ride.match}
                 actionLabel="Request seat"
                 onAction={() => handleRequest(ride)}
                 secondaryActionLabel="Safety"

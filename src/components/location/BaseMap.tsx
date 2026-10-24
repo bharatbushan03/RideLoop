@@ -61,8 +61,9 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         {...props}
         style={StyleSheet.absoluteFill}
         mapStyle={awsMapStyleUrl()}
+        // Hide the MapLibre logo while keeping provider attribution visible.
         attribution
-        logo
+        logo={false}
         onDidFinishLoadingMap={() => setMapError(null)}
         onDidFinishLoadingStyle={() => setMapError(null)}
         onDidFailLoadingMap={() =>
