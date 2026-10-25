@@ -6,6 +6,7 @@ Apply the existing migrations in filename order, then:
 
 1. `20261024000000_mobility_domain_foundations.sql`
 2. `20261024000001_rewards_lifecycle_and_completion.sql`
+3. `20261025000001_ml_matching_pipeline.sql`
 
 Use the normal Supabase workflow from the repository root:
 
@@ -18,26 +19,33 @@ These migrations are additive. They keep the current shared Supabase project,
 `organization_id` scoping, API service-role boundary, and existing RLS. They do
 not create a separate database per organization.
 
-## Matching baseline
+## Matching pipeline
 
-`api/matching.js` implements `deterministic-explainable-v1`:
+`api/matching.js` implements `hybrid-learning-to-rank-v2`:
 
-- hard filters run before scoring: organization, active status, seats, future
-  departure, configured direction, vehicle category, driver account, and the
-  configured verification rule;
-- the score combines pickup proximity, destination proximity, departure fit,
-  route direction, free/priced preference, reliability confidence, and identity
-  verification;
-- organization matching weights are normalized from `config.matching_weights`;
-- every returned result includes the score, component breakdown, model version,
-  reasons, and an endpoint-deviation proxy. The proxy is explicitly not a
-  driving-route detour when an external route provider is unavailable;
-- match outcomes are written to `matching_outcomes` on a best-effort basis and
-  never override hard eligibility or consent.
-
-This is not an ML model. A future model can implement the same output contract
-and version identifier after representative, consent-appropriate evaluation
-data exists.
+- candidate generation and hard filters run before any score: organization,
+  active status, seats, future departure, configured direction, vehicle
+  category, driver account, verification, and block-list rules;
+- the explainable feature layer combines pickup proximity, destination
+  proximity, departure fit, route bearing compatibility, route efficiency,
+  free/priced preference, reliability confidence, identity verification, and
+  seat capacity;
+- the feature score is blended with an online logistic learning-to-rank model
+  trained from consented `matching_feedback` labels joined to
+  `matching_outcomes`. The model is conservative: it stays in cold-start mode
+  until enough labels exist, then contributes at most 35% of the final score;
+- reliability events are aggregated with confidence-weighted Bayesian
+  smoothing, so a driver with no history does not receive an artificially bad
+  score and a small number of events cannot dominate the ranking;
+- every result includes the model version, component breakdown, feature vector,
+  learned probability, blend weight, training status, outcome id, human-readable
+  reasons, and a labelled endpoint-deviation proxy. The proxy is explicitly not
+  a driving-route detour when an external route provider is unavailable;
+- a requested ride automatically records a `requested` feedback label when a
+  matching outcome exists, and the authenticated mobile API exposes explicit
+  feedback for useful/not-useful and downstream lifecycle labels;
+- matching outcomes and feedback are best-effort telemetry and never override
+  hard eligibility, tenant scope, blocking, or consent.
 
 ## Green metrics methodology
 

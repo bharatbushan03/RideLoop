@@ -12,6 +12,7 @@ import type {
   RideListItem,
   RideSearchFilters,
   RideSearchResult,
+  MatchFeedbackLabel,
   UpcomingRide,
   UpdateRideInput,
 } from '@/types/rides';
@@ -89,6 +90,7 @@ function normalizeSearchResult(value: unknown): RideSearchResult {
         typeof rawScore === 'number' && Number.isFinite(rawScore)
           ? Math.max(0, Math.min(1, rawMatch ? rawScore : 1 - rawScore))
           : null,
+      outcomeId: typeof match.outcomeId === 'string' ? match.outcomeId : null,
       reasons: Array.isArray(match.reasons)
         ? match.reasons.filter((reason): reason is string => typeof reason === 'string')
         : undefined,
@@ -100,6 +102,27 @@ function normalizeSearchResult(value: unknown): RideSearchResult {
         match.breakdown && typeof match.breakdown === 'object'
           ? (match.breakdown as Record<string, number>)
           : undefined,
+      heuristicScore: numberOrNull(match.heuristicScore),
+      learnedProbability: numberOrNull(match.learnedProbability),
+      learningBlend: numberOrNull(match.learningBlend),
+      learningModel:
+        match.learningModel && typeof match.learningModel === 'object'
+          ? {
+              version:
+                typeof (match.learningModel as Record<string, unknown>).version === 'string'
+                  ? ((match.learningModel as Record<string, unknown>).version as string)
+                  : 'online-logistic-v1',
+              sampleCount:
+                numberOrNull((match.learningModel as Record<string, unknown>).sampleCount) ?? 0,
+              trained: (match.learningModel as Record<string, unknown>).trained === true,
+              trainingStatus:
+                typeof (match.learningModel as Record<string, unknown>).trainingStatus === 'string'
+                  ? ((match.learningModel as Record<string, unknown>).trainingStatus as string)
+                  : 'cold_start',
+              blendWeight:
+                numberOrNull((match.learningModel as Record<string, unknown>).blendWeight) ?? 0,
+            }
+          : null,
     },
   } as RideSearchResult;
 }
@@ -134,6 +157,17 @@ export async function searchAvailableRides(
 
   trackEvent('ride_search', { resultCount: rows.length });
   return rows.map(normalizeSearchResult);
+}
+
+export async function recordMatchFeedback(
+  outcomeId: string,
+  label: MatchFeedbackLabel,
+  comment?: string,
+): Promise<void> {
+  await apiJson('/api/mobile/rides/match-feedback', {
+    method: 'POST',
+    body: JSON.stringify({ outcomeId, label, comment }),
+  });
 }
 
 export async function fetchDrivingRides(_userId: string): Promise<RideListItem[]> {

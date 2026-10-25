@@ -15,7 +15,7 @@ The current deployment is **one shared Supabase project with tenant keys and RLS
 
 ## Main gaps against the requested target
 
-1. **Matching** — current `search_rides` filters by endpoint radius, time, seats, verification, direction, and tenant, but ranks a normalized geographic distance. It does not return a documented multi-factor explanation, detour estimate, model/version record, or feedback outcome. `src/utils/match-score.ts` is a client-side helper and is not the authoritative service.
+1. **Matching** — the candidate RPC now returns tenant identity and endpoint distances for a server-side `hybrid-learning-to-rank-v2` pipeline. Hard eligibility stays outside the score; the API combines route/time/reliability features with a conservative online logistic model trained from matching outcomes and feedback. The mobile result exposes the model version, explanation, feature breakdown, learning confidence, and feedback outcome id. Navigation-provider detour remains a labelled estimate until a route result is available.
 2. **Green metrics** — no server-authoritative completed-trip impact records, versioned emissions methodology, net/gross/detour separation, uncertainty, or deduplicated personal/organization/platform impact reporting.
 3. **Lifecycle and reliability** — the actual database state model is `active | in_progress | completed | cancelled`; request state is separate. Cancellation RPCs are atomic, but notice-period policy, no-show disputes, review/appeal, and confidence-aware reliability history are missing.
 4. **Gamification** — no points ledger, idempotent qualifying events, badges, challenges, rewards, or privacy-aware leaderboards.
@@ -37,6 +37,6 @@ The current deployment is **one shared Supabase project with tenant keys and RLS
 ## Explicit limitations retained until external configuration exists
 
 - Routing uses Amazon Location when configured and a labelled Haversine fallback; no provider is treated as ground truth when unavailable.
-- The matching baseline is deterministic and explainable. No ML model is claimed or enabled without representative consent-appropriate data and evaluation.
+- The matching pipeline is explainable and cold-start safe. The learned component is disabled until representative, consent-appropriate feedback labels exist and is capped at 35% of the final score; it cannot bypass safety, tenant, verification, block-list, or consent rules.
 - Safe-arrival messages remain conditional on verified completion and configured consent; the existing pilot still has no emergency-service dispatch.
 - Physical rewards, payments, continuous location tracking, speeding enforcement, and jurisdiction-specific legal approval remain operational/legal dependencies.

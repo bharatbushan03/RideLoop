@@ -5,6 +5,7 @@ import {
   isEligibleMobileMember,
   isMissingMobilityConfigError,
   normalizePhone,
+  scopeCandidateRows,
   validateAuthContact,
   validateProfileInput,
   validateRideInput,
@@ -120,4 +121,13 @@ test('ride and search validation enforces bounded route inputs', () => {
     validateSearchInput({ ...search.value, startRadiusKm: 501 }).error !== undefined,
     true,
   );
+});
+
+test('candidate rows keep the RPC tenant identity for the second-stage matcher', () => {
+  const rows = scopeCandidateRows(
+    [{ id: 'ride-1' }, { id: 'ride-2', organization_id: 'org-b' }],
+    'org-a',
+  );
+  assert.equal(rows[0].organization_id, 'org-a');
+  assert.equal(rows[1].organization_id, 'org-b');
 });

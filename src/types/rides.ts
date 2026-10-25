@@ -63,20 +63,34 @@ export type RideMatchInfo = {
   startKm: number | null;
   /** Km from the search destination to the ride end; null when not computed */
   endKm: number | null;
-  /** 0 = exact match; lower is closer. Null when no geography given. */
+  /** Bounded match quality; higher is better. Null when no geography is given. */
   score: number | null;
-  /** Deterministic server-side match explanation. */
+  /** Server-side hybrid matching explanation and feature signals. */
   reasons?: string[];
+  /** Matching outcome id used for explicit feedback, when telemetry is available. */
+  outcomeId?: string | null;
   /** Approximate endpoint-deviation proxy, never presented as exact routing. */
   estimatedDetourKm?: number | null;
   detourEstimateLabel?: string | null;
   modelVersion?: string | null;
   breakdown?: Record<string, number>;
+  heuristicScore?: number | null;
+  learnedProbability?: number | null;
+  learningBlend?: number | null;
+  learningModel?: {
+    version: string;
+    sampleCount: number;
+    trained: boolean;
+    trainingStatus: string;
+    blendWeight: number;
+  } | null;
 };
 
 export type RideSearchResult = RideListItem & {
   match: RideMatchInfo;
 };
+
+export type MatchFeedbackLabel = 'useful' | 'not_useful' | 'requested' | 'accepted' | 'completed';
 
 export type CreateRideInput = {
   startLabel: string;

@@ -1179,6 +1179,7 @@ export type Database = {
         Returns: {
           id: string;
           driver_id: string;
+          organization_id: string;
           start_lat: number;
           start_lng: number;
           start_label: string;

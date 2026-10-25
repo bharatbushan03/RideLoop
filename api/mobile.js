@@ -2,7 +2,14 @@ import { createClient } from '@supabase/supabase-js';
 
 import { isUuid } from './map.js';
 import { normalizeEmail, validEmail } from './members.js';
-import { rankMatches, MATCHING_MODEL_VERSION } from './matching.js';
+import {
+  aggregateReliabilitySignals,
+  MATCHING_MODEL_VERSION,
+  modelInfo,
+  trainLearningModel,
+  coldStartLearningModel,
+  rankMatches,
+} from './matching.js';
 import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
 import { leaderboardRows } from './gamification.js';
 
@@ -10,6 +17,15 @@ const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const DIRECTIONS = new Set(['to_miet', 'from_miet']);
 const SORTS = new Set(['departure', 'route', 'price', 'rating']);
 const MAX_SEATS = 8;
+const MATCH_FEEDBACK_LABELS = new Set([
+  'useful',
+  'not_useful',
+  'requested',
+  'accepted',
+  'completed',
+]);
+const MATCHING_MODEL_CACHE_MS = 60_000;
+const matchingModelCache = new Map();
 const PROFILE_SELECT = '*';
 export const MOBILE_MEMBER_ACCESS_ERROR =
   'Only active members of a registered organization can use the mobile app.';
@@ -175,6 +191,13 @@ export function validateSearchInput(body = {}) {
       direction,
     },
   };
+}
+
+export function scopeCandidateRows(rows, organizationId) {
+  return (rows ?? []).map((row) => ({
+    ...row,
+    organization_id: row.organization_id ?? organizationId,
+  }));
 }
 
 export function validateRideInput(body = {}, { partial = false } = {}) {
@@ -387,7 +410,7 @@ function mapSearchRow(row, drivers, organizationId) {
   };
 }
 
-function mapRecommendedRow(row, drivers, organizationId, match) {
+function mapRecommendedRow(row, drivers, organizationId, match, outcomeId = null) {
   const mapped = mapSearchRow(row, drivers, organizationId);
   return {
     ...mapped,
@@ -396,12 +419,17 @@ function mapRecommendedRow(row, drivers, organizationId, match) {
     match_score: match.score,
     match: {
       score: match.score,
+      outcomeId,
       startKm: match.startDistanceKm,
       endKm: match.endDistanceKm,
       estimatedDetourKm: match.estimatedDetourKm,
       detourEstimateLabel: match.detourEstimateLabel,
       reasons: match.reasons,
       breakdown: match.breakdown,
+      heuristicScore: match.heuristicScore,
+      learnedProbability: match.learnedProbability,
+      learningBlend: match.learningBlend,
+      learningModel: match.learningModel,
       modelVersion: match.modelVersion,
     },
   };
@@ -423,6 +451,88 @@ async function organizationForProfile(client, organizationId) {
     .maybeSingle();
   if (mobilityError && !isMissingMobilityConfigError(mobilityError)) throw mobilityError;
   return { ...data, mobilityConfig: mobilityConfig ?? null };
+}
+
+async function loadMatchingLearningModel(serviceSupabase, organizationId) {
+  if (!serviceSupabase || !organizationId) return coldStartLearningModel();
+  const cached = matchingModelCache.get(organizationId);
+  if (cached && cached.expiresAt > Date.now()) return cached.model;
+
+  try {
+    const [outcomesResult, feedbackResult] = await Promise.all([
+      serviceSupabase
+        .from('matching_outcomes')
+        .select('id, breakdown')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+        .limit(2000),
+      serviceSupabase
+        .from('matching_feedback')
+        .select('outcome_id, label')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+        .limit(4000),
+    ]);
+    if (outcomesResult.error || feedbackResult.error) return coldStartLearningModel();
+    const model = trainLearningModel(outcomesResult.data ?? [], feedbackResult.data ?? []);
+    matchingModelCache.set(organizationId, {
+      model,
+      expiresAt: Date.now() + MATCHING_MODEL_CACHE_MS,
+    });
+    return model;
+  } catch {
+    // Matching must remain available when the optional learning telemetry is
+    // absent during a staged migration or when the telemetry table is down.
+    return coldStartLearningModel();
+  }
+}
+
+async function loadReliabilitySignals(serviceSupabase, organizationId, driverIds) {
+  const ids = [...new Set(driverIds.filter(Boolean))];
+  if (!serviceSupabase || !organizationId || ids.length === 0) return new Map();
+
+  try {
+    const { data, error } = await serviceSupabase
+      .from('reliability_events')
+      .select('user_id, event_type, verified, confidence')
+      .eq('organization_id', organizationId)
+      .in('user_id', ids)
+      .limit(5000);
+    if (error) return new Map();
+    return aggregateReliabilitySignals(data ?? []);
+  } catch {
+    return new Map();
+  }
+}
+
+async function recordImplicitMatchFeedback(req, rideId, label) {
+  const organizationId = req.user.profile.organization_id;
+  if (!organizationId || !MATCH_FEEDBACK_LABELS.has(label)) return;
+
+  try {
+    const { data: outcome } = await req.user.client
+      .from('matching_outcomes')
+      .select('id, organization_id')
+      .eq('user_id', req.user.id)
+      .eq('organization_id', organizationId)
+      .eq('ride_id', rideId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!outcome?.id) return;
+    await req.user.client.from('matching_feedback').upsert(
+      {
+        outcome_id: outcome.id,
+        user_id: req.user.id,
+        organization_id: organizationId,
+        label,
+      },
+      { onConflict: 'outcome_id,user_id,label' },
+    );
+    matchingModelCache.delete(organizationId);
+  } catch {
+    // Feedback is a learning signal, never a reason to fail a ride request.
+  }
 }
 
 async function loadOwnProfile(client, userId) {
@@ -632,7 +742,7 @@ async function searchRides(req, res) {
   });
 }
 
-async function recommendRides(req, res) {
+async function recommendRides(req, res, serviceSupabase) {
   const parsed = validateSearchInput(req.body ?? {});
   if (parsed.error) {
     res.status(400).json({ error: parsed.error });
@@ -666,6 +776,12 @@ async function recommendRides(req, res) {
     req.user.client,
     rows.map((row) => row.driver_id),
   );
+  const reliabilitySignals = await loadReliabilitySignals(
+    serviceSupabase,
+    organizationId,
+    rows.map((row) => row.driver_id),
+  );
+  const learningModel = await loadMatchingLearningModel(serviceSupabase, organizationId);
   const ranked = rankMatches({
     request: {
       ...filters,
@@ -681,9 +797,14 @@ async function recommendRides(req, res) {
         ...(organization?.mobilityConfig ?? {}),
       },
     },
-    rides: rows,
+    // The RPC is tenant-scoped, but older deployed search_rides functions do
+    // not return organization_id. Add the authenticated tenant as a safe
+    // fallback so hard eligibility never drops every otherwise valid result.
+    rides: scopeCandidateRows(rows, organizationId),
     drivers,
+    reliabilitySignals,
     organizationId,
+    model: learningModel,
   });
 
   const outcomes = ranked.map(({ ride, match }) => ({
@@ -692,7 +813,14 @@ async function recommendRides(req, res) {
     ride_id: ride.id,
     model_version: MATCHING_MODEL_VERSION,
     score: match.score,
-    breakdown: match.breakdown,
+    breakdown: {
+      ...match.breakdown,
+      features: match.features,
+      heuristicScore: match.heuristicScore,
+      learnedProbability: match.learnedProbability,
+      learningBlend: match.learningBlend,
+      learningModel: match.learningModel,
+    },
     explanation: match.reasons,
     request_context: {
       direction: filters.direction,
@@ -702,9 +830,14 @@ async function recommendRides(req, res) {
       departureTo: filters.departureTo,
     },
   }));
+  let outcomeIds = new Map();
   if (outcomes.length > 0) {
     try {
-      await req.user.client.from('matching_outcomes').insert(outcomes);
+      const { data: insertedOutcomes } = await req.user.client
+        .from('matching_outcomes')
+        .insert(outcomes)
+        .select('id, ride_id');
+      outcomeIds = new Map((insertedOutcomes ?? []).map((row) => [row.ride_id, row.id]));
     } catch {
       // A telemetry write must not turn an otherwise valid recommendation into
       // a failure. The result remains deterministic and explainable.
@@ -713,7 +846,10 @@ async function recommendRides(req, res) {
 
   res.json({
     modelVersion: MATCHING_MODEL_VERSION,
-    rows: ranked.map(({ ride, match }) => mapRecommendedRow(ride, drivers, organizationId, match)),
+    model: modelInfo(learningModel),
+    rows: ranked.map(({ ride, match }) =>
+      mapRecommendedRow(ride, drivers, organizationId, match, outcomeIds.get(ride.id) ?? null),
+    ),
   });
 }
 
@@ -1159,7 +1295,55 @@ async function recordCompletionEvidence(req, res) {
 
 async function requestRide(req, res) {
   requireUuidParam(req.params.id, 'Ride id');
-  res.json(unwrap(await req.user.client.rpc('request_ride', { p_ride_id: req.params.id })));
+  const request = unwrap(await req.user.client.rpc('request_ride', { p_ride_id: req.params.id }));
+  await recordImplicitMatchFeedback(req, req.params.id, 'requested');
+  res.json(request);
+}
+
+async function recordMatchFeedback(req, res) {
+  const outcomeId = req.body?.outcomeId;
+  const label = req.body?.label;
+  if (!isUuid(outcomeId) || !MATCH_FEEDBACK_LABELS.has(label)) {
+    res.status(400).json({
+      error:
+        'A valid outcomeId and one of useful, not_useful, requested, accepted, or completed is required.',
+    });
+    return;
+  }
+
+  const organizationId = req.user.profile.organization_id;
+  const { data: outcome, error: outcomeError } = await req.user.client
+    .from('matching_outcomes')
+    .select('id, organization_id')
+    .eq('id', outcomeId)
+    .eq('user_id', req.user.id)
+    .eq('organization_id', organizationId)
+    .maybeSingle();
+  if (outcomeError) throw outcomeError;
+  if (!outcome) {
+    res.status(404).json({ error: 'Matching outcome not found.' });
+    return;
+  }
+
+  const comment =
+    typeof req.body?.comment === 'string' ? req.body.comment.trim().slice(0, 500) : null;
+  const { data, error } = await req.user.client
+    .from('matching_feedback')
+    .upsert(
+      {
+        outcome_id: outcome.id,
+        user_id: req.user.id,
+        organization_id: organizationId,
+        label,
+        comment,
+      },
+      { onConflict: 'outcome_id,user_id,label' },
+    )
+    .select('*')
+    .single();
+  if (error) throw error;
+  matchingModelCache.delete(organizationId);
+  res.status(201).json(data);
 }
 
 async function respondRideRequest(req, res) {
@@ -1262,7 +1446,10 @@ export function registerMobileRoutes(app, options) {
   app.post('/api/mobile/invitation/redeem', asyncRoute(redeemInvitation));
 
   app.post('/api/mobile/rides/search', asyncRoute(searchRides));
-  app.post('/api/mobile/rides/recommendations', asyncRoute(recommendRides));
+  app.post(
+    '/api/mobile/rides/recommendations',
+    asyncRoute((req, res) => recommendRides(req, res, serviceSupabase)),
+  );
   app.post('/api/mobile/rides', asyncRoute(createRide));
   app.patch('/api/mobile/rides/:id', asyncRoute(updateRide));
   app.get('/api/mobile/rides/driving', asyncRoute(drivingRides));
@@ -1275,6 +1462,7 @@ export function registerMobileRoutes(app, options) {
   app.patch('/api/mobile/notifications/read', asyncRoute(markNotificationsRead));
 
   app.post('/api/mobile/rides/:id/request', asyncRoute(requestRide));
+  app.post('/api/mobile/rides/match-feedback', asyncRoute(recordMatchFeedback));
   app.post('/api/mobile/requests/:id/respond', asyncRoute(respondRideRequest));
   app.post('/api/mobile/requests/:id/cancel', asyncRoute(cancelRequest));
   app.post('/api/mobile/rides/:id/cancel', asyncRoute(cancelRide));

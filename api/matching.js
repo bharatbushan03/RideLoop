@@ -1,14 +1,29 @@
+import {
+  adaptiveBlendWeight,
+  coldStartLearningModel,
+  modelInfo,
+  scoreLearningModel,
+} from './matching-model.js';
+
 const DEFAULT_WEIGHTS = Object.freeze({
-  pickupProximity: 0.24,
-  destinationProximity: 0.24,
-  departureFit: 0.16,
-  routeCompatibility: 0.14,
-  preferenceFit: 0.08,
+  pickupProximity: 0.2,
+  destinationProximity: 0.2,
+  departureFit: 0.15,
+  routeCompatibility: 0.12,
+  routeEfficiency: 0.1,
+  preferenceFit: 0.07,
   reliability: 0.08,
-  verification: 0.06,
+  verification: 0.05,
+  capacity: 0.03,
 });
 
-export const MATCHING_MODEL_VERSION = 'deterministic-explainable-v1';
+export const MATCHING_MODEL_VERSION = 'hybrid-learning-to-rank-v2';
+export {
+  aggregateReliabilitySignals,
+  coldStartLearningModel,
+  modelInfo,
+  trainLearningModel,
+} from './matching-model.js';
 
 function finiteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -31,8 +46,7 @@ export function haversineKm(a, b) {
   const sinLat = Math.sin(dLat / 2);
   const sinLng = Math.sin(dLng / 2);
   const root =
-    sinLat * sinLat +
-    Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * sinLng * sinLng;
+    sinLat * sinLat + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * sinLng * sinLng;
   return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(root)));
 }
 
@@ -58,8 +72,7 @@ function directionAllowed(requestDirection, rideDirection, config = {}) {
 
 function vehicleAllowed(request, ride, config = {}) {
   const category = ride.vehicle_category || ride.vehicleCategory || 'car';
-  const allowed =
-    config?.allowed_vehicle_categories ?? config?.allowedVehicleCategories ?? ['car'];
+  const allowed = config?.allowed_vehicle_categories ?? config?.allowedVehicleCategories ?? ['car'];
   if (Array.isArray(allowed) && !allowed.includes(category)) return false;
   if (Array.isArray(request?.vehicleCategories) && request.vehicleCategories.length > 0) {
     return request.vehicleCategories.includes(category);
@@ -67,10 +80,17 @@ function vehicleAllowed(request, ride, config = {}) {
   return true;
 }
 
-function timeScore(departureTime, desiredTime, flexibilityMinutes) {
+function timeScore(departureTime, desiredTime, desiredEnd, flexibilityMinutes) {
   const departure = new Date(departureTime).getTime();
   const desired = new Date(desiredTime).getTime();
+  const end = desiredEnd == null ? null : new Date(desiredEnd).getTime();
   if (!Number.isFinite(departure) || !Number.isFinite(desired)) return 0;
+  if (Number.isFinite(end) && end >= desired) {
+    if (departure >= desired && departure <= end) return 1;
+    const edgeDistance = departure < desired ? desired - departure : departure - end;
+    const window = Math.max(1, flexibilityMinutes * 60000, end - desired);
+    return clamp(1 - edgeDistance / window);
+  }
   const difference = Math.abs(departure - desired) / 60000;
   if (difference > flexibilityMinutes) return 0;
   return 1 - difference / Math.max(1, flexibilityMinutes);
@@ -95,7 +115,21 @@ function routeDirectionScore(request, ride) {
   if (!driverMagnitude || !riderMagnitude) return 0.5;
   const cosine = (dLat * rLat + dLng * rLng) / (driverMagnitude * riderMagnitude);
   if (cosine < 0) return 0;
-  return cosine >= 0.866 ? 1 : 0.5;
+  return clamp((cosine + 1) / 2);
+}
+
+function routeEfficiencyScore(request, ride, startDistanceKm, endDistanceKm) {
+  if (startDistanceKm == null || endDistanceKm == null) return 0.5;
+  const requestDistance = haversineKm(
+    { latitude: request.startLat, longitude: request.startLng },
+    { latitude: request.endLat, longitude: request.endLng },
+  );
+  const rideDistance = haversineKm(
+    { latitude: ride.start_lat, longitude: ride.start_lng },
+    { latitude: ride.end_lat, longitude: ride.end_lng },
+  );
+  const baseline = Math.max(requestDistance ?? 0, rideDistance ?? 0, 1);
+  return clamp(1 - (startDistanceKm + endDistanceKm) / baseline);
 }
 
 function preferenceScore(request, ride) {
@@ -107,14 +141,32 @@ function preferenceScore(request, ride) {
 function reliabilityScore(driver = {}) {
   const count = finiteNumber(driver.rating_count ?? driver.ratingCount) ?? 0;
   const rating = finiteNumber(driver.rating_avg ?? driver.ratingAvg);
-  if (count <= 0 || rating == null) return 0.5;
-  const confidence = clamp(count / 10);
-  return 0.5 + 0.5 * clamp(rating / 5) * confidence;
+  const completed = finiteNumber(driver.completedRides ?? driver.completed_rides) ?? 0;
+  const onTime = finiteNumber(driver.onTimeRides ?? driver.on_time_rides) ?? 0;
+  const lateCancellations =
+    finiteNumber(driver.lateCancellations ?? driver.late_cancellations) ?? 0;
+  const noShows = finiteNumber(driver.confirmedNoShows ?? driver.confirmed_no_shows) ?? 0;
+  const behavioralObservations = completed + onTime + lateCancellations + noShows;
+  const behavioralScore =
+    (2 + completed + onTime) / Math.max(4, 4 + completed + onTime + lateCancellations + noShows);
+  const ratingScore = count > 0 && rating != null ? 0.5 + 0.5 * clamp(rating / 5) : 0.5;
+  const ratingConfidence = clamp(count / 10);
+  const behavioralConfidence = clamp(behavioralObservations / 10);
+  return clamp(
+    0.5 +
+      (ratingScore - 0.5) * ratingConfidence * 0.55 +
+      (behavioralScore - 0.5) * behavioralConfidence * 0.9,
+  );
 }
 
 function verificationScore(driver = {}) {
   if (driver.identity_verified === true || driver.identityVerified === true) return 1;
   return 0;
+}
+
+function capacityScore(ride) {
+  const seats = finiteNumber(ride?.seats_available);
+  return seats == null ? 0.5 : clamp(seats / 4);
 }
 
 export function hardEligibility({ request, ride, driver, organizationId, now = new Date() }) {
@@ -142,7 +194,14 @@ export function hardEligibility({ request, ride, driver, organizationId, now = n
   return { ok: true };
 }
 
-export function scoreMatch({ request, ride, driver = {}, organizationId, now = new Date() }) {
+export function scoreMatch({
+  request,
+  ride,
+  driver = {},
+  organizationId,
+  now = new Date(),
+  model = coldStartLearningModel(),
+}) {
   const eligible = hardEligibility({ request, ride, driver, organizationId, now });
   if (!eligible.ok) return null;
 
@@ -161,17 +220,30 @@ export function scoreMatch({ request, ride, driver = {}, organizationId, now = n
   const scores = {
     pickupProximity: proximityScore(startDistanceKm, pickupRadiusKm),
     destinationProximity: proximityScore(endDistanceKm, destinationRadiusKm),
-    departureFit: timeScore(ride.departure_time, request.departureFrom, flexibilityMinutes),
+    departureFit: timeScore(
+      ride.departure_time,
+      request.departureFrom,
+      request.departureTo,
+      flexibilityMinutes,
+    ),
     routeCompatibility: routeDirectionScore(request, ride),
+    routeEfficiency: routeEfficiencyScore(request, ride, startDistanceKm, endDistanceKm),
     preferenceFit: preferenceScore(request, ride),
     reliability: reliabilityScore(driver),
     verification: verificationScore(driver),
+    capacity: capacityScore(ride),
   };
   const weights = weightsFromConfig(config);
-  const score = clamp(
+  const heuristicScore = clamp(
     Object.entries(scores).reduce((total, [key, value]) => total + value * weights[key], 0),
   );
-  const directionText = ride.direction === 'from_miet' ? 'same configured outbound direction' : 'same configured inbound direction';
+  const learnedProbability = scoreLearningModel(scores, model);
+  const learningBlend = adaptiveBlendWeight(model);
+  const score = clamp(heuristicScore * (1 - learningBlend) + learnedProbability * learningBlend);
+  const directionText =
+    ride.direction === 'from_miet'
+      ? 'same configured outbound direction'
+      : 'same configured inbound direction';
   const reasons = [
     scores.pickupProximity >= 0.8
       ? 'Pickup is close to your requested start.'
@@ -184,7 +256,9 @@ export function scoreMatch({ request, ride, driver = {}, organizationId, now = n
       : 'Departure time is within your flexibility window.',
     directionText,
     ride.is_free ? 'Free ride preference is satisfied.' : 'Priced ride is available.',
-    driver.identity_verified === true ? 'Identity verification is complete.' : 'Verification signal is unavailable.',
+    driver.identity_verified === true
+      ? 'Identity verification is complete.'
+      : 'Verification signal is unavailable.',
   ];
   const estimatedDetourKm =
     startDistanceKm == null || endDistanceKm == null
@@ -194,7 +268,12 @@ export function scoreMatch({ request, ride, driver = {}, organizationId, now = n
   return {
     modelVersion: MATCHING_MODEL_VERSION,
     score: Math.round(score * 10000) / 10000,
+    heuristicScore: Math.round(heuristicScore * 10000) / 10000,
+    learnedProbability: Math.round(learnedProbability * 10000) / 10000,
+    learningBlend: Math.round(learningBlend * 10000) / 10000,
+    learningModel: modelInfo(model),
     breakdown: scores,
+    features: scores,
     weights,
     startDistanceKm,
     endDistanceKm,
@@ -207,18 +286,45 @@ export function scoreMatch({ request, ride, driver = {}, organizationId, now = n
   };
 }
 
-export function rankMatches({ request, rides, drivers = new Map(), organizationId, now = new Date() }) {
+export function rankMatches({
+  request,
+  rides,
+  drivers = new Map(),
+  reliabilitySignals = new Map(),
+  organizationId,
+  now = new Date(),
+  model = coldStartLearningModel(),
+  maxResults = 200,
+}) {
   const matches = [];
   for (const ride of rides ?? []) {
-    const driver = drivers instanceof Map ? drivers.get(ride.driver_id) ?? {} : drivers[ride.driver_id] ?? {};
-    const match = scoreMatch({ request, ride, driver, organizationId, now });
+    const driver =
+      drivers instanceof Map
+        ? (drivers.get(ride.driver_id) ?? {})
+        : (drivers[ride.driver_id] ?? {});
+    const reliability =
+      reliabilitySignals instanceof Map
+        ? (reliabilitySignals.get(ride.driver_id) ?? {})
+        : (reliabilitySignals[ride.driver_id] ?? {});
+    const match = scoreMatch({
+      request,
+      ride,
+      driver: { ...driver, ...reliability },
+      organizationId,
+      now,
+      model,
+    });
     if (match) matches.push({ ride, driver, match });
   }
-  return matches.sort(
-    (left, right) =>
-      right.match.score - left.match.score ||
-      new Date(left.ride.departure_time).getTime() - new Date(right.ride.departure_time).getTime(),
-  );
+  return matches
+    .sort(
+      (left, right) =>
+        right.match.score - left.match.score ||
+        right.match.heuristicScore - left.match.heuristicScore ||
+        new Date(left.ride.departure_time).getTime() -
+          new Date(right.ride.departure_time).getTime(),
+    )
+    .slice(0, maxResults);
 }
 
 export { DEFAULT_WEIGHTS };

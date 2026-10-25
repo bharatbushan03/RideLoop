@@ -1,5 +1,6 @@
 export {
   searchAvailableRides,
+  recordMatchFeedback,
   fetchDrivingRides,
   fetchDrivingRideItems,
   fetchRequestedRides,
