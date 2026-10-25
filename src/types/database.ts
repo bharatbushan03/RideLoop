@@ -10,6 +10,13 @@ export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regiona
 export type AccountStatus = 'invited' | 'active' | 'suspended' | 'banned';
 export type RideStatus = 'active' | 'in_progress' | 'completed' | 'cancelled';
 export type RideRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
+export type PickupStatus =
+  | 'scheduled'
+  | 'approaching'
+  | 'arrived'
+  | 'picked_up'
+  | 'skipped'
+  | 'cancelled';
 export type RideDirection = 'to_miet' | 'from_miet';
 export type SafetyEventType =
   | 'sos_created'
@@ -182,9 +189,12 @@ export type Database = {
           duration_seconds: number | null;
            rating_multiplier: number | null;
           vehicle_category: string;
-          estimated_distance_km: number | null;
-          estimated_detour_km: number | null;
-          departure_timezone: string | null;
+           estimated_distance_km: number | null;
+           estimated_detour_km: number | null;
+           departure_timezone: string | null;
+           planned_departure_time: string | null;
+           started_at: string | null;
+           completed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -215,9 +225,12 @@ export type Database = {
           duration_seconds?: number | null;
            rating_multiplier?: number | null;
           vehicle_category?: string;
-          estimated_distance_km?: number | null;
-          estimated_detour_km?: number | null;
-          departure_timezone?: string | null;
+           estimated_distance_km?: number | null;
+           estimated_detour_km?: number | null;
+           departure_timezone?: string | null;
+           planned_departure_time?: string | null;
+           started_at?: string | null;
+           completed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -248,9 +261,12 @@ export type Database = {
           duration_seconds?: number | null;
            rating_multiplier?: number | null;
           vehicle_category?: string;
-          estimated_distance_km?: number | null;
-          estimated_detour_km?: number | null;
-          departure_timezone?: string | null;
+           estimated_distance_km?: number | null;
+           estimated_detour_km?: number | null;
+           departure_timezone?: string | null;
+           planned_departure_time?: string | null;
+           started_at?: string | null;
+           completed_at?: string | null;
         };
         Relationships: [
           {
@@ -266,25 +282,37 @@ export type Database = {
         Row: {
           id: string;
           ride_id: string;
-          rider_id: string;
-          status: RideRequestStatus;
-          created_at: string;
+           rider_id: string;
+           status: RideRequestStatus;
+           pickup_label: string | null;
+           pickup_lat: number | null;
+           pickup_lng: number | null;
+           scheduled_pickup_at: string | null;
+           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
           ride_id: string;
-          rider_id: string;
-          status?: RideRequestStatus;
-          created_at?: string;
+           rider_id: string;
+           status?: RideRequestStatus;
+           pickup_label?: string | null;
+           pickup_lat?: number | null;
+           pickup_lng?: number | null;
+           scheduled_pickup_at?: string | null;
+           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           ride_id?: string;
-          rider_id?: string;
-          status?: RideRequestStatus;
-          created_at?: string;
+           rider_id?: string;
+           status?: RideRequestStatus;
+           pickup_label?: string | null;
+           pickup_lat?: number | null;
+           pickup_lng?: number | null;
+           scheduled_pickup_at?: string | null;
+           created_at?: string;
           updated_at?: string;
         };
         Relationships: [
@@ -766,9 +794,16 @@ export type Database = {
             | 'request_accepted'
             | 'request_rejected'
             | 'request_cancelled'
-            | 'ride_cancelled'
-            | 'ride_reminder'
-             | 'ride_completed'
+             | 'ride_cancelled'
+             | 'ride_reminder'
+             | 'pickup_reminder'
+             | 'pickup_final_reminder'
+             | 'pickup_time_reached'
+             | 'driver_approaching'
+             | 'driver_arrived'
+             | 'ride_started'
+             | 'destination_approaching'
+              | 'ride_completed'
              | 'rating_reminder'
              | 'achievement_earned'
              | 'safe_arrival_pending'
@@ -787,9 +822,16 @@ export type Database = {
             | 'request_accepted'
             | 'request_rejected'
             | 'request_cancelled'
-            | 'ride_cancelled'
-            | 'ride_reminder'
-             | 'ride_completed'
+             | 'ride_cancelled'
+             | 'ride_reminder'
+             | 'pickup_reminder'
+             | 'pickup_final_reminder'
+             | 'pickup_time_reached'
+             | 'driver_approaching'
+             | 'driver_arrived'
+             | 'ride_started'
+             | 'destination_approaching'
+              | 'ride_completed'
              | 'rating_reminder'
              | 'achievement_earned'
              | 'safe_arrival_pending'
@@ -808,9 +850,16 @@ export type Database = {
             | 'request_accepted'
             | 'request_rejected'
             | 'request_cancelled'
-            | 'ride_cancelled'
-            | 'ride_reminder'
-             | 'ride_completed'
+             | 'ride_cancelled'
+             | 'ride_reminder'
+             | 'pickup_reminder'
+             | 'pickup_final_reminder'
+             | 'pickup_time_reached'
+             | 'driver_approaching'
+             | 'driver_arrived'
+             | 'ride_started'
+             | 'destination_approaching'
+              | 'ride_completed'
              | 'rating_reminder'
              | 'achievement_earned'
              | 'safe_arrival_pending'

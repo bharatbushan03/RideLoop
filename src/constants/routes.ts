@@ -40,6 +40,9 @@ export const routes = {
 
   // Admin dashboard (root stack screen)
   adminDashboard: 'AdminDashboard' as const,
+
+  // Active ride deep link / live navigation
+  activeRide: 'ActiveRide' as const,
 } as const;
 
 export type RouteNames = (typeof routes)[keyof typeof routes];

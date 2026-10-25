@@ -14,7 +14,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.rideloop.pilot",
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": ["remote-notification"],
+        "NSLocationWhenInUseUsageDescription": "RideLoop uses your location during an active ride to share live progress and detect pickup arrival.",
+        "NSUserNotificationUsageDescription": "RideLoop sends pickup, arrival, and ride status notifications."
       },
       "buildConfiguration": [
         {
@@ -53,7 +55,7 @@
       },
       "package": "com.rideloop.pilot",
       "predictiveBackGestureEnabled": false,
-      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE"],
+      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE", "POST_NOTIFICATIONS"],
       "versionCode": 2,
       "packageVersion": "1.0.1"
     },

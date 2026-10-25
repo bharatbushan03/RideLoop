@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DriverAvatar } from '@/components/rides/RideCard';
@@ -8,6 +9,7 @@ import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import type { AcceptedPassenger, RideListItem } from '@/types/rides';
+import type { RidePickupPoint } from '@/types/live-ride';
 import { firstName, formatDepartureTime, formatRating, formatRideRoute } from '@/utils/rides';
 
 type TripCardProps = {
@@ -25,6 +27,7 @@ type TripCardProps = {
    * rendered after the contact button in each passenger row.
    */
   passengerActions?: (passenger: AcceptedPassenger) => ReactNode;
+  pickupPoints?: RidePickupPoint[];
   actions?: ReactNode;
 };
 
@@ -41,17 +44,36 @@ export function TripCard({
   onRevealPassengerContact,
   revealLoading,
   passengerActions,
+  pickupPoints = [],
   actions,
 }: TripCardProps) {
+  const [now, refreshClock] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => refreshClock(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const driverName = ride.driver?.full_name ?? 'Driver';
   const driverFirstName = firstName(driverName);
+  const nextPickup = pickupPoints.find(
+    (point) => !['picked_up', 'cancelled', 'skipped'].includes(point.pickup_status),
+  );
+  const pickupMinutes = nextPickup
+    ? Math.max(0, Math.ceil((new Date(nextPickup.scheduled_pickup_at).getTime() - now) / 60_000))
+    : null;
 
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>{formatRideRoute(ride.start_label, ride.end_label)}</Text>
-          <Text style={styles.time}>Departs {formatDepartureTime(ride.departure_time)}</Text>
+      <Text style={styles.time}>Departs {formatDepartureTime(ride.departure_time)}</Text>
+          {pickupPoints.length > 0 ? (
+            <Text style={styles.pickupTime}>
+              {nextPickup
+                ? `Pickup ${nextPickup.pickup_label} · ${pickupMinutes === 0 ? 'now' : `in ${pickupMinutes} min`}`
+                : 'All pickups complete'}
+            </Text>
+          ) : null}
         </View>
         <RideStatusBadge status={ride.status} />
       </View>
@@ -153,6 +175,11 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
+  },
+  pickupTime: {
+    fontFamily: typography.fontFamily.sansMedium,
+    fontSize: typography.size.xs,
+    color: colors.brand.primary,
   },
   driverRow: {
     flexDirection: 'row',

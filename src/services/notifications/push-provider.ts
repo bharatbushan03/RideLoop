@@ -52,9 +52,18 @@ export class RNPushNotificationProvider implements PushProvider {
         this.lastToken = token;
         this.tokenListeners.forEach((listener) => listener(token));
       },
-      onNotification: () => {
-        // Foreground presentation is handled by the OS / system tray; tapping
-        // a notification routes to the inbox, which polls on its own.
+      onNotification: (notification) => {
+        // The OS decides whether a background notification can wake/open the
+        // app. When the user explicitly taps one, hand the private ride id to
+        // React Navigation through the existing rideloop deep-link scheme.
+        const event = notification as unknown as {
+          data?: { rideId?: unknown };
+          userInteraction?: boolean;
+        };
+        const data = event.data;
+        if (event.userInteraction && typeof data?.rideId === 'string') {
+          void Linking.openURL(`rideloop://ride/${encodeURIComponent(data.rideId)}`);
+        }
       },
       onRegistrationError: (error) => {
         console.warn('Push token registration failed:', error);

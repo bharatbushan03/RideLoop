@@ -5,6 +5,7 @@ import type {
   RideRequestStatus,
   RideStatus,
 } from '@/types/database';
+import type { RidePickupPoint } from '@/types/live-ride';
 
 export interface RideCostInfo {
   distanceMeters: number;
@@ -169,6 +170,7 @@ export type RideListItem = Ride & {
 export type RequestedRideItem = RideRequest & {
   ride: Ride;
   driver: RideDriverSummary | null;
+  pickupPoint?: RidePickupPoint | null;
 };
 
 export type UpcomingRide =
@@ -193,6 +195,7 @@ export type AcceptedPassenger = RideDriverSummary & {
 /** A ride the user drives, with its accepted passengers attached. */
 export type DrivingRideItem = RideListItem & {
   passengers: AcceptedPassenger[];
+  pickupPoints?: RidePickupPoint[];
 };
 
 /**

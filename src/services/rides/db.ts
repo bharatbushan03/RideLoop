@@ -16,6 +16,7 @@ import type {
   UpcomingRide,
   UpdateRideInput,
 } from '@/types/rides';
+import type { RidePickupPoint } from '@/types/live-ride';
 import { assertValidRideInput } from '@/utils/ride-validation';
 
 type RowsResponse<T> = { rows: T[] };
@@ -179,20 +180,24 @@ export async function fetchDrivingRides(_userId: string): Promise<RideListItem[]
 export async function fetchDrivingRideItems(_userId: string): Promise<DrivingRideItem[]> {
   const response = await apiJson<RowsResponse<unknown>>('/api/mobile/rides/driving-items');
   return rowsFrom(response).map((value) => {
-    const row = value as RideListItem & { passengers?: unknown[] };
+    const row = value as RideListItem & { passengers?: unknown[]; pickupPoints?: RidePickupPoint[] };
     const passengers: AcceptedPassenger[] = (row.passengers ?? []).flatMap((passenger) => {
       const summary = normalizeDriver(passenger);
       const requestId = asRecord(passenger).requestId;
       return summary && typeof requestId === 'string' ? [{ ...summary, requestId }] : [];
     });
-    return { ...normalizeRideListItem(row), passengers };
+    return { ...normalizeRideListItem(row), passengers, pickupPoints: row.pickupPoints ?? [] };
   });
 }
 
 export async function fetchRequestedRides(_userId: string): Promise<RequestedRideItem[]> {
   const response = await apiJson<RowsResponse<unknown>>('/api/mobile/rides/requested');
   return rowsFrom(response).flatMap((value) => {
-    const row = value as RideRequest & { ride?: Ride | null; driver?: unknown };
+    const row = value as RideRequest & {
+      ride?: Ride | null;
+      driver?: unknown;
+      pickupPoint?: RidePickupPoint | null;
+    };
     if (!row.ride) {
       return [];
     }
@@ -201,6 +206,7 @@ export async function fetchRequestedRides(_userId: string): Promise<RequestedRid
         ...row,
         ride: row.ride,
         driver: normalizeDriver(row.driver),
+        pickupPoint: row.pickupPoint ?? null,
       },
     ];
   });

@@ -46,6 +46,13 @@ descriptor will still fail when MapLibre requests vector tiles.
 AWS Location handles autocomplete, geocoding, reverse geocoding, route distance, and map tiles.
 Route distance falls back to a straight-line estimate when routing is unavailable.
 
+The active ride screen uses MapLibre for the authorized live map and an
+approximate route line between the current location and the next stop. The
+existing Amazon Location integration exposes route summaries, not turn-by-turn
+maneuver instructions, so drivers can hand off the next stop to the installed
+Google Maps/navigation app. The UI labels this handoff explicitly; a line on
+the RideLoop map is not presented as turn-by-turn guidance.
+
 ## Components
 
 ### `LocationAutocomplete`

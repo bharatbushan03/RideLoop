@@ -47,6 +47,7 @@ import {
 import { registerMobileRoutes, validateAuthContact } from './mobile.js';
 import { aggregateGreenImpact } from './impact.js';
 import { ensureImpactRecords } from './impact-service.js';
+import { createRideNotificationWorker } from './ride-worker.js';
 
 dotenv.config();
 
@@ -724,6 +725,7 @@ app.patch(
       'direction_rules',
       'allowed_vehicle_categories',
       'cancellation_policy',
+      'ride_notification_config',
       'green_factors',
       'languages',
     ]) {
@@ -1448,6 +1450,7 @@ const port = Number(process.env.PORT) || 4000;
 const server = app.listen(port, '0.0.0.0', () => {
   console.warn(`RideLoop API listening on ${port}`);
 });
+const rideNotificationWorker = createRideNotificationWorker({ client: supabase });
 const metricTimer = setInterval(() => {
   flushMetrics().catch(() => {});
 }, 20000);
@@ -1455,6 +1458,7 @@ metricTimer.unref?.();
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
+    rideNotificationWorker.stop();
     server.close(() => process.exit(0));
   });
 }

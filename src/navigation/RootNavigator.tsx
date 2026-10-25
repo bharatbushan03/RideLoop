@@ -36,6 +36,7 @@ import DriverDocumentsScreen from '@/app/driver-documents';
 import AdminDashboardScreen from '@/app/admin';
 import PilotAccessScreen from '@/app/pilot-access';
 import EditProfileScreen from '@/app/edit-profile';
+import ActiveRideScreen from '@/app/rides/active';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -51,6 +52,7 @@ export type RootStackParamList = {
   DriverDocuments: undefined;
   AdminDashboard: undefined;
   EditProfile: undefined;
+  ActiveRide: { rideId: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -78,7 +80,12 @@ export function RootNavigator() {
   const canAccessPilot = isAuthenticated && isProfileComplete && isPilot;
 
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      linking={{
+        prefixes: ['rideloop://'],
+        config: { screens: { ActiveRide: 'ride/:rideId' } },
+      }}
+    >
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -108,6 +115,14 @@ export function RootNavigator() {
             headerTitleStyle: {
               ...theme.typography.headline.sm,
             },
+          }}
+        />
+        <Stack.Screen
+          name="ActiveRide"
+          component={ActiveRideScreen}
+          options={{
+            headerShown: false,
+            gestureEnabled: false,
           }}
         />
         <Stack.Screen

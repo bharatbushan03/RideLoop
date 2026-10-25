@@ -12,6 +12,7 @@ import {
 } from './matching.js';
 import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
 import { leaderboardRows } from './gamification.js';
+import { assertRideId, validateLocationInput } from './realtime.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const DIRECTIONS = new Set(['to_miet', 'from_miet']);
@@ -26,6 +27,7 @@ const MATCH_FEEDBACK_LABELS = new Set([
 ]);
 const MATCHING_MODEL_CACHE_MS = 60_000;
 const matchingModelCache = new Map();
+const locationRateWindows = new Map();
 const PROFILE_SELECT = '*';
 export const MOBILE_MEMBER_ACCESS_ERROR =
   'Only active members of a registered organization can use the mobile app.';
@@ -125,6 +127,20 @@ export function validateProfileInput(body = {}) {
 
 function numberValue(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function allowLocationUpdate(userId, rideId) {
+  const key = `${userId}:${rideId}`;
+  const now = Date.now();
+  const window = locationRateWindows.get(key);
+  if (!window || now - window.startedAt >= 10_000) {
+    if (locationRateWindows.size > 10_000) locationRateWindows.clear();
+    locationRateWindows.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (window.count >= 6) return false;
+  window.count += 1;
+  return true;
 }
 
 function dateValue(value) {
@@ -864,6 +880,7 @@ function rideInsert(input, organizationId, userId) {
     end_lng: input.endLng,
     end_label: input.endLabel,
     departure_time: input.departureTime,
+    planned_departure_time: input.departureTime,
     seats_available: input.seatsAvailable,
     is_free: input.isFree,
     price_per_km: input.pricePerKm,
@@ -955,6 +972,7 @@ async function updateRide(req, res) {
       end_lng: validated.value.endLng,
       end_label: validated.value.endLabel,
       departure_time: validated.value.departureTime,
+      planned_departure_time: existing.planned_departure_time ?? validated.value.departureTime,
       seats_available: validated.value.seatsAvailable,
       is_free: validated.value.isFree,
       price_per_km: validated.value.pricePerKm,
@@ -1012,6 +1030,18 @@ async function drivingRideItems(req, res) {
   if (requestError) throw requestError;
 
   const requestRows = accepted ?? [];
+  const pickupResult = await req.user.client
+    .from('ride_pickup_points')
+    .select('*')
+    .in('ride_id', rideIds)
+    .order('scheduled_pickup_at', { ascending: true });
+  if (pickupResult.error) throw pickupResult.error;
+  const pickupsByRide = new Map();
+  for (const pickup of pickupResult.data ?? []) {
+    const rows = pickupsByRide.get(pickup.ride_id) ?? [];
+    rows.push(pickup);
+    pickupsByRide.set(pickup.ride_id, rows);
+  }
   const drivers = await fetchPublicProfiles(
     req.user.client,
     rideRows.map((ride) => ride.driver_id),
@@ -1033,6 +1063,7 @@ async function drivingRideItems(req, res) {
     rows: rideRows.map((ride) => ({
       ...withDriver(ride, drivers),
       passengers: passengersByRide.get(ride.id) ?? [],
+      pickupPoints: pickupsByRide.get(ride.id) ?? [],
     })),
   });
 }
@@ -1045,12 +1076,25 @@ async function requestedRides(req, res) {
     .order('created_at', { ascending: false });
   if (error) throw error;
   const rows = (data ?? []).filter((row) => row.ride);
+  const requestIds = rows.map((row) => row.id).filter(Boolean);
+  const pickupResult = requestIds.length
+    ? await req.user.client
+        .from('ride_pickup_points')
+        .select('*')
+        .in('request_id', requestIds)
+    : { data: [], error: null };
+  if (pickupResult.error) throw pickupResult.error;
+  const pickupByRequest = new Map((pickupResult.data ?? []).map((pickup) => [pickup.request_id, pickup]));
   const drivers = await fetchPublicProfiles(
     req.user.client,
     rows.map((row) => row.ride?.driver_id),
   );
   res.json({
-    rows: rows.map((row) => ({ ...row, driver: drivers.get(row.ride.driver_id) ?? null })),
+    rows: rows.map((row) => ({
+      ...row,
+      driver: drivers.get(row.ride.driver_id) ?? null,
+      pickupPoint: pickupByRequest.get(row.id) ?? null,
+    })),
   });
 }
 
@@ -1103,6 +1147,141 @@ async function upcomingRide(req, res) {
     result = driving || rider;
   }
   res.json(result);
+}
+
+async function loadAuthorizedLiveRide(req, serviceSupabase, rideId) {
+  assertRideId(rideId);
+  const ride = unwrap(
+    await serviceSupabase.from('rides').select('*').eq('id', rideId).maybeSingle(),
+  );
+  if (!ride) {
+    const error = new Error('Ride not found.');
+    error.status = 404;
+    throw error;
+  }
+
+  if (ride.driver_id === req.user.id) {
+    return { ride, role: 'driver', riderId: null };
+  }
+
+  const request = unwrap(
+    await serviceSupabase
+      .from('ride_requests')
+      .select('id, rider_id, status')
+      .eq('ride_id', rideId)
+      .eq('rider_id', req.user.id)
+      .eq('status', 'accepted')
+      .maybeSingle(),
+  );
+  if (!request) {
+    const error = new Error('Only the assigned driver and accepted riders can view live ride data.');
+    error.status = 403;
+    throw error;
+  }
+  return { ride, role: 'rider', riderId: request.rider_id };
+}
+
+async function liveRide(req, res, serviceSupabase) {
+  const access = await loadAuthorizedLiveRide(req, serviceSupabase, req.params.id);
+  let pickupsQuery = serviceSupabase
+    .from('ride_pickup_points')
+    .select('*')
+    .eq('ride_id', access.ride.id)
+    .order('scheduled_pickup_at', { ascending: true });
+  if (access.role === 'rider') pickupsQuery = pickupsQuery.eq('rider_id', access.riderId);
+
+  const [pickups, location] = await Promise.all([
+    pickupsQuery,
+    serviceSupabase
+      .from('ride_live_locations')
+      .select('*')
+      .eq('ride_id', access.ride.id)
+      .maybeSingle(),
+  ]);
+  if (pickups.error) throw pickups.error;
+  if (location.error) throw location.error;
+
+  res.json({
+    ride: access.ride,
+    role: access.role,
+    pickupPoints: pickups.data ?? [],
+    liveLocation: location.data ?? null,
+    serverTime: new Date().toISOString(),
+  });
+}
+
+async function publishDriverLocation(req, res, serviceSupabase) {
+  const access = await loadAuthorizedLiveRide(req, serviceSupabase, req.params.id);
+  if (access.role !== 'driver') {
+    res.status(403).json({ error: 'Only the assigned driver can publish location.' });
+    return;
+  }
+  if (!allowLocationUpdate(req.user.id, access.ride.id)) {
+    res.status(429).json({ error: 'Location updates are arriving too quickly. Try again shortly.' });
+    return;
+  }
+  const parsed = validateLocationInput(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+
+  const { data, error } = await serviceSupabase.rpc('record_driver_location', {
+    p_ride_id: access.ride.id,
+    p_driver_id: req.user.id,
+    p_latitude: parsed.value.latitude,
+    p_longitude: parsed.value.longitude,
+    p_recorded_at: parsed.value.recordedAt,
+    p_accuracy_m: parsed.value.accuracyM,
+    p_speed_mps: parsed.value.speedMps,
+    p_heading_deg: parsed.value.headingDeg,
+    p_sequence_no: parsed.value.sequenceNo,
+  });
+  if (error) throw error;
+  res.status(202).json(data);
+}
+
+async function confirmPickup(req, res) {
+  requireUuidParam(req.params.pickupId, 'Pickup id');
+  const { data, error } = await req.user.client.rpc('confirm_ride_pickup', {
+    p_pickup_point_id: req.params.pickupId,
+  });
+  if (error) throw error;
+  res.json(data);
+}
+
+async function setRequestPickup(req, res) {
+  requireUuidParam(req.params.id, 'Request id');
+  const latitude = typeof req.body?.latitude === 'number' ? req.body.latitude : null;
+  const longitude = typeof req.body?.longitude === 'number' ? req.body.longitude : null;
+  const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+  const scheduledPickupAt = req.body?.scheduledPickupAt ?? null;
+  if (!label || latitude == null || longitude == null) {
+    res.status(400).json({ error: 'Pickup label, latitude, and longitude are required.' });
+    return;
+  }
+  const { data, error } = await req.user.client.rpc('set_ride_request_pickup', {
+    p_request_id: req.params.id,
+    p_pickup_label: label,
+    p_pickup_lat: latitude,
+    p_pickup_lng: longitude,
+    p_scheduled_pickup_at: scheduledPickupAt,
+  });
+  if (error) throw error;
+  res.json(data);
+}
+
+async function rideNotifications(req, res) {
+  requireUuidParam(req.params.id, 'Ride id');
+  const { data, error } = await req.user.client
+    .from('app_notifications')
+    .select('*')
+    .eq('user_id', req.user.id)
+    .eq('ride_id', req.params.id)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  res.json({ rows: data ?? [] });
 }
 
 async function driverRequests(req, res) {
@@ -1457,6 +1636,15 @@ export function registerMobileRoutes(app, options) {
   app.get('/api/mobile/rides/requested', asyncRoute(requestedRides));
   app.get('/api/mobile/rides/upcoming', asyncRoute(upcomingRide));
   app.get('/api/mobile/rides/requests', asyncRoute(driverRequests));
+  app.get(
+    '/api/mobile/rides/:id/live',
+    asyncRoute((req, res) => liveRide(req, res, serviceSupabase)),
+  );
+  app.post(
+    '/api/mobile/rides/:id/location',
+    asyncRoute((req, res) => publishDriverLocation(req, res, serviceSupabase)),
+  );
+  app.get('/api/mobile/rides/:id/notifications', asyncRoute(rideNotifications));
 
   app.get('/api/mobile/notifications', asyncRoute(notifications));
   app.patch('/api/mobile/notifications/read', asyncRoute(markNotificationsRead));
@@ -1465,6 +1653,8 @@ export function registerMobileRoutes(app, options) {
   app.post('/api/mobile/rides/match-feedback', asyncRoute(recordMatchFeedback));
   app.post('/api/mobile/requests/:id/respond', asyncRoute(respondRideRequest));
   app.post('/api/mobile/requests/:id/cancel', asyncRoute(cancelRequest));
+  app.patch('/api/mobile/requests/:id/pickup', asyncRoute(setRequestPickup));
+  app.post('/api/mobile/pickups/:pickupId/confirm', asyncRoute(confirmPickup));
   app.post('/api/mobile/rides/:id/cancel', asyncRoute(cancelRide));
   app.post('/api/mobile/rides/:id/start', asyncRoute(startRide));
   app.post('/api/mobile/rides/:id/complete', asyncRoute(completeRide));

@@ -118,6 +118,11 @@ keeps `+1` by default for backward compatibility.
 
 Never put `SUPABASE_SERVICE_ROLE_KEY` in the mobile `.env` or `frontend/.env`.
 
+The API process also runs a durable ride-notification worker. It claims due rows
+from Supabase `background_jobs`, so reminders survive an API restart. Do not
+run a second worker against the same database unless it uses the same claim RPC;
+database leases and unique event keys make overlapping workers safe.
+
 Admin variables belong in `frontend/.env`. Leave `VITE_API_URL` empty locally; Vite proxies `/api` to `http://localhost:4000`.
 
 ## Supabase
@@ -125,6 +130,8 @@ Admin variables belong in `frontend/.env`. Leave `VITE_API_URL` empty locally; V
 Schema and access control: [`docs/database.md`](docs/database.md).  
 Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
 Maps: [`docs/maps.md`](docs/maps.md).
+Real-time ride audit: [`docs/ride-realtime-audit.md`](docs/ride-realtime-audit.md).
+Real-time deployment: [`docs/ride-realtime-deployment.md`](docs/ride-realtime-deployment.md).
 
 ### Local
 
@@ -159,6 +166,32 @@ npx supabase db push
 ```
 
 Keep Auth invite-only for the closed pilot.
+
+### Real-time rides
+
+Apply `supabase/migrations/20261026000000_realtime_ride_notifications.sql` with
+the normal migration flow. It adds participant-scoped pickup points, one latest
+live-location row per active ride, notification idempotency events, and durable
+pickup reminder jobs. Accepted requests are backfilled with the ride start as a
+safe default pickup; riders can change their pickup before a ride starts.
+
+Tune `organization_mobility_config.ride_notification_config` per organization:
+
+```json
+{
+  "reminderMinutes": [15, 5],
+  "approachMeters": 150,
+  "arrivalMeters": 50,
+  "destinationMeters": 250,
+  "minAccuracyMeters": 100,
+  "staleSeconds": 90,
+  "consecutiveSamples": 2
+}
+```
+
+Scheduled notifications are backend-driven. Live GPS publishing currently
+requires the driver active-ride screen to be open because this repository does
+not yet include a native background-location service.
 
 ### First superadmin
 

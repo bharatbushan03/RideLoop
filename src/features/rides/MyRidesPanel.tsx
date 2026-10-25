@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { RequestCard } from '@/components/rides/RequestCard';
@@ -24,6 +24,7 @@ import {
   useRequestedRides,
   useRespondToRideRequest,
   useRevealRideContact,
+  useStartRide,
 } from '@/hooks/use-rides';
 import { useMyRatings } from '@/hooks/use-ratings';
 import type { RideFlowTabNavigationProp } from '@/navigation';
@@ -77,6 +78,7 @@ export function MyRidesPanel() {
   const respond = useRespondToRideRequest();
   const markRead = useMarkNotificationsRead();
   const reveal = useRevealRideContact();
+  const startRide = useStartRide();
   const myRatings = useMyRatings();
 
   const [tab, setTab] = useState<MyRideTab>('upcoming');
@@ -217,19 +219,6 @@ export function MyRidesPanel() {
     ]);
   };
 
-  if (isLoading) {
-    return <LoadingState message="Loading your rides…" />;
-  }
-
-  if (isError) {
-    return (
-      <ErrorState
-        message={error instanceof Error ? error.message : 'Could not load your rides.'}
-        onRetry={refetchAll}
-      />
-    );
-  }
-
   const drivingActive = drivingRides.filter(
     (ride) => ride.status === 'active' || ride.status === 'in_progress',
   );
@@ -252,6 +241,24 @@ export function MyRidesPanel() {
   const upcomingRides = [...drivingActive, ...riderUpcoming];
   const completedRides = [...drivingCompleted, ...riderCompleted];
   const cancelledRides = [...drivingCancelled, ...riderCancelled];
+  const activeRiderId = riderUpcoming.find((item) => item.ride.status === 'in_progress')?.ride.id;
+
+  useEffect(() => {
+    if (activeRiderId) navigation.navigate('ActiveRide', { rideId: activeRiderId });
+  }, [activeRiderId, navigation]);
+
+  if (isLoading) {
+    return <LoadingState message="Loading your rides…" />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message={error instanceof Error ? error.message : 'Could not load your rides.'}
+        onRetry={refetchAll}
+      />
+    );
+  }
 
   const asRideListItem = (item: RequestedRideItem): RideListItem => ({
     ...item.ride,
@@ -325,6 +332,28 @@ export function MyRidesPanel() {
 
   const renderDrivingActions = (ride: DrivingRideItem) => (
     <>
+      {ride.status === 'active' ? (
+        <Button
+          label="Start ride"
+          variant="success"
+          size="sm"
+          loading={startRide.isPending}
+          onPress={() =>
+            startRide.mutate(ride.id, {
+              onSuccess: () => navigation.navigate('ActiveRide', { rideId: ride.id }),
+              onError: (error) =>
+                Alert.alert('Could not start ride', error instanceof Error ? error.message : 'Try again.'),
+            })
+          }
+        />
+      ) : (
+        <Button
+          label="Open live ride"
+          variant="success"
+          size="sm"
+          onPress={() => navigation.navigate('ActiveRide', { rideId: ride.id })}
+        />
+      )}
       <Button
         label="Safety"
         variant="ghost"
@@ -383,9 +412,16 @@ export function MyRidesPanel() {
     }
     return upcomingRides.map((item) => (
       <View key={item.id} style={styles.item}>
-        <TripCard
-          ride={'passengers' in item ? item : asRideListItem(item)}
-          passengers={'passengers' in item ? item.passengers : []}
+          <TripCard
+            ride={'passengers' in item ? item : asRideListItem(item)}
+            passengers={'passengers' in item ? item.passengers : []}
+            pickupPoints={
+              'passengers' in item
+                ? item.pickupPoints
+                : item.pickupPoint
+                  ? [item.pickupPoint]
+                  : []
+            }
           onRevealPassengerContact={'passengers' in item ? revealPassenger(item) : undefined}
           revealLoading={revealingKey !== null}
           actions={
@@ -394,12 +430,20 @@ export function MyRidesPanel() {
             ) : item.ride.status === 'active' ? (
               renderRiderActions(item)
             ) : item.ride.status === 'in_progress' ? (
-              <Button
-                label="Safety"
-                variant="ghost"
-                size="sm"
-                onPress={() => navigation.navigate(routes.safetyCenter, { rideId: item.ride.id })}
-              />
+              <>
+                <Button
+                  label="Open live ride"
+                  variant="success"
+                  size="sm"
+                  onPress={() => navigation.navigate('ActiveRide', { rideId: item.ride.id })}
+                />
+                <Button
+                  label="Safety"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => navigation.navigate(routes.safetyCenter, { rideId: item.ride.id })}
+                />
+              </>
             ) : undefined
           }
         />
@@ -433,6 +477,7 @@ export function MyRidesPanel() {
           <View key={item.id} style={styles.item}>
             <TripCard
               ride={asRideListItem(item)}
+              pickupPoints={item.pickupPoint ? [item.pickupPoint] : []}
               actions={
                 <Button
                   label="Cancel request"

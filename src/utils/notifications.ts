@@ -42,6 +42,13 @@ export function notificationPreferenceKey(
     case 'ride_cancelled':
       return 'ride_cancellations';
     case 'ride_reminder':
+    case 'pickup_reminder':
+    case 'pickup_final_reminder':
+    case 'pickup_time_reached':
+    case 'driver_approaching':
+    case 'driver_arrived':
+    case 'ride_started':
+    case 'destination_approaching':
       return 'ride_reminders';
     case 'ride_completed':
       return 'ride_completions';

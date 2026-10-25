@@ -84,9 +84,34 @@ Post-trip scores `1..5` with optional comment.
 
 Pseudonymous product events for pilot analytics (see `docs/analytics.md` for events, metric definitions, and the privacy model). Columns: `event_name` (13-value allowlist), `user_id` (opaque UUID, `null` pre-signup), `properties` (typed, non-identifying attributes only), `created_at`.
 
+### Real-time ride tables
+
+The additive migration `20261026000000_realtime_ride_notifications.sql` adds:
+
+- **`ride_pickup_points`** — one row per accepted `(ride, request)` with the
+  rider's private pickup coordinates, scheduled UTC pickup time, pickup state,
+  geofence sample counters, and confirmation timestamps. It cascades with the
+  ride/request and is readable only by the assigned driver or accepted rider.
+- **`ride_live_locations`** — one latest location row per active ride. It has
+  sequence and freshness metadata for out-of-order protection and is deleted
+  when a ride is completed or cancelled. It is not a location history table.
+- **`ride_notification_events`** — an idempotency ledger keyed by event key for
+  scheduled reminders, approach/arrival, start, and destination notifications.
+  It contains no route labels or contact data and follows the ride retention
+  policy.
+- **`background_jobs`** (existing table reused) — durable pickup reminder jobs
+  with payloads, leases, attempts, retry time, and terminal status. Obsolete
+  jobs are safely marked succeeded when a ride is cancelled, a booking leaves,
+  or a pickup time is rescheduled.
+
+The live-location row is intentionally short-lived. If a future safety feature
+needs historical traces, create a separately reviewed retention policy rather
+than extending this table into indefinite precise-location storage.
+
 ## Row Level Security
 
-All five tables have RLS enabled.
+All client-visible tables have RLS enabled; service-only queues and ledgers are
+also protected and granted only to the API/Edge Function service role.
 
 | Table              | Select                                               | Insert                                 | Update                                              | Delete                 |
 | ------------------ | ---------------------------------------------------- | -------------------------------------- | --------------------------------------------------- | ---------------------- |
