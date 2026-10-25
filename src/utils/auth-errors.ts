@@ -6,6 +6,7 @@ export type AuthErrorCode =
   | 'invalid_contact'
   | 'invalid_credentials'
   | 'account_disabled'
+  | 'mobile_access_denied'
   | 'profile_not_found'
   | 'not_configured'
   | 'unknown';
@@ -103,6 +104,13 @@ export function mapSupabaseAuthError(error: unknown): AuthError {
     return {
       code: 'account_disabled',
       message: 'Your account has been suspended. Contact the pilot team for help.',
+    };
+  }
+
+  if (message.includes('only active members of a registered organization')) {
+    return {
+      code: 'mobile_access_denied',
+      message: 'Only registered organization members can sign in to the mobile app.',
     };
   }
 

@@ -1,5 +1,3 @@
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,18 +15,11 @@ import { apiJson } from '@/lib/api';
 import { useAuth } from '@/lib/auth-provider';
 import { supabase } from '@/lib/supabase';
 import { completeProfile } from '@/services/auth';
-import type { AuthStackParamList } from '@/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import type { RoleHint } from '@/types/database';
 import { normalizePhoneInput } from '@/utils/phone';
 
-type CreateProfileScreenNavigationProp = NativeStackNavigationProp<
-  AuthStackParamList,
-  'CreateProfile'
->;
-
 export default function CreateProfileScreen() {
-  const navigation = useNavigation<CreateProfileScreenNavigationProp>();
   const { session, refreshProfile } = useAuth();
   const queryClient = useQueryClient();
   const channel = useAuthStore((state) => state.channel);
@@ -188,18 +179,8 @@ export default function CreateProfileScreen() {
 
     setLoading(false);
 
-    // Parent RootNavigator handles transition via auth state change automatically
-    const parentNav = navigation.getParent();
-    if (parentNav) {
-      try {
-        parentNav.reset({
-          index: 0,
-          routes: [{ name: 'Main' as any }],
-        });
-      } catch {
-        // RootNavigator state listener will switch automatically
-      }
-    }
+    // RootNavigator observes the completed profile and swaps the auth stack
+    // for Main. Main is not a route owned by AuthNavigator.
   };
 
   return (

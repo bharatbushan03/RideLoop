@@ -116,6 +116,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       const mapped = mapSupabaseAuthError(error);
       const message = error instanceof Error ? error.message.toLowerCase() : '';
+      if (mapped.code === 'mobile_access_denied') {
+        await authSignOut();
+        setSession(null);
+        setProfile(null);
+        setOrganization(null);
+        setAuthError(mapped);
+        return null;
+      }
       if (
         mapped.code === 'profile_not_found' ||
         (error instanceof ApiError &&

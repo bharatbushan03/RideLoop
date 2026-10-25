@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  isEligibleMobileMember,
+  isMissingMobilityConfigError,
   normalizePhone,
   validateAuthContact,
   validateProfileInput,
@@ -9,6 +11,42 @@ import {
   validateSearchInput,
   validPhone,
 } from './mobile.js';
+
+test('missing mobility config is treated as optional for older schemas', () => {
+  assert.equal(isMissingMobilityConfigError({ code: 'PGRST205' }), true);
+  assert.equal(
+    isMissingMobilityConfigError({
+      code: 'PGRST999',
+      message: "Could not find the table 'public.organization_mobility_config' in the schema cache",
+    }),
+    true,
+  );
+  assert.equal(
+    isMissingMobilityConfigError({ code: 'PGRST999', message: 'Database unavailable' }),
+    false,
+  );
+});
+
+test('mobile access is limited to active members of active organizations', () => {
+  const profile = { account_status: 'active', organization_id: 'org-1' };
+  const organization = { id: 'org-1', status: 'active' };
+
+  assert.equal(isEligibleMobileMember(profile, 'user', organization), true);
+  assert.equal(isEligibleMobileMember(profile, 'moderator', organization), false);
+  assert.equal(isEligibleMobileMember(profile, 'admin', organization), false);
+  assert.equal(
+    isEligibleMobileMember({ ...profile, organization_id: null }, 'user', organization),
+    false,
+  );
+  assert.equal(
+    isEligibleMobileMember(profile, 'user', { id: 'org-1', status: 'suspended' }),
+    false,
+  );
+  assert.equal(
+    isEligibleMobileMember({ ...profile, account_status: 'invited' }, 'user', organization),
+    false,
+  );
+});
 
 test('auth contact validation normalizes email and phone and rejects malformed input', () => {
   assert.deepEqual(validateAuthContact('email', ' Ada@Example.com '), {

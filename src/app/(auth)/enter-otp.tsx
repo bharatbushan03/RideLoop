@@ -71,18 +71,8 @@ export default function EnterOtpScreen() {
     setLoading(false);
 
     if (checkProfileComplete(profile)) {
-      // User already has an active complete profile, navigate into main app
-      const parentNav = navigation.getParent();
-      if (parentNav) {
-        try {
-          parentNav.reset({
-            index: 0,
-            routes: [{ name: 'Main' as any }],
-          });
-        } catch {
-          // RootNavigator state listener handles switch
-        }
-      }
+      // RootNavigator observes the updated auth/profile state and swaps the
+      // auth stack for Main. Main is not a route owned by AuthNavigator.
     } else {
       // New user or incomplete profile, go to create profile
       navigation.replace(routes.createProfile);

@@ -8,6 +8,7 @@ import EnterOtpScreen from '@/app/(auth)/enter-otp';
 import CreateProfileScreen from '@/app/(auth)/create-profile';
 
 import { useAuth } from '@/lib/auth-provider';
+import { getInitialAuthRoute } from './auth-routes';
 
 export type AuthStackParamList = {
   Welcome: undefined;
@@ -21,8 +22,9 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 export function AuthNavigator() {
   const { session, isProfileComplete } = useAuth();
 
-  // Decide where to land if the user is already signed in but has no profile
-  const initialRoute = session && !isProfileComplete ? 'CreateProfile' : 'Welcome';
+  // New installs should open on sign-in. A signed-in member who still needs to
+  // finish onboarding must continue to the profile form instead.
+  const initialRoute = getInitialAuthRoute(Boolean(session), isProfileComplete);
 
   return (
     <Stack.Navigator
@@ -40,7 +42,12 @@ export function AuthNavigator() {
       }}
     >
       <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: 'Sign in' }} />
+      <Stack.Screen
+        name="SignIn"
+        component={SignInScreen}
+        initialParams={{ mode: 'password' }}
+        options={{ title: 'Sign in' }}
+      />
       <Stack.Screen name="EnterOtp" component={EnterOtpScreen} options={{ title: 'Enter code' }} />
       <Stack.Screen
         name="CreateProfile"

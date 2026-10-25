@@ -11,6 +11,27 @@ const DIRECTIONS = new Set(['to_miet', 'from_miet']);
 const SORTS = new Set(['departure', 'route', 'price', 'rating']);
 const MAX_SEATS = 8;
 const PROFILE_SELECT = '*';
+export const MOBILE_MEMBER_ACCESS_ERROR =
+  'Only active members of a registered organization can use the mobile app.';
+
+export function isMissingMobilityConfigError(error) {
+  return Boolean(
+    error &&
+    (['PGRST116', 'PGRST205', '42P01'].includes(error.code) ||
+      /organization_mobility_config.*schema cache/i.test(error.message ?? '')),
+  );
+}
+
+export function isEligibleMobileMember(profile, staffRole, organization) {
+  return Boolean(
+    profile &&
+    profile.account_status === 'active' &&
+    staffRole === 'user' &&
+    profile.organization_id &&
+    organization?.id === profile.organization_id &&
+    organization.status === 'active',
+  );
+}
 
 export function normalizePhone(value) {
   if (typeof value !== 'string') return '';
@@ -400,7 +421,7 @@ async function organizationForProfile(client, organizationId) {
     .select('*')
     .eq('organization_id', organizationId)
     .maybeSingle();
-  if (mobilityError && !['PGRST116', '42P01'].includes(mobilityError.code)) throw mobilityError;
+  if (mobilityError && !isMissingMobilityConfigError(mobilityError)) throw mobilityError;
   return { ...data, mobilityConfig: mobilityConfig ?? null };
 }
 
@@ -414,7 +435,7 @@ async function loadOwnProfile(client, userId) {
   return data;
 }
 
-export function createRequireUser({ supabase, supabaseUrl, anonKey }) {
+export function createRequireUser({ supabase, serviceSupabase = supabase, supabaseUrl, anonKey }) {
   return async function requireUser(req, res, next) {
     const token = bearerToken(req);
     if (!token) {
@@ -443,7 +464,31 @@ export function createRequireUser({ supabase, supabaseUrl, anonKey }) {
         return;
       }
 
-      req.user = { id: data.user.id, authUser: data.user, profile, client, token };
+      const { data: roleRow, error: roleError } = await serviceSupabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', data.user.id)
+        .maybeSingle();
+      if (roleError) throw roleError;
+
+      const staffRole = roleRow?.role ?? 'user';
+      let organization = null;
+      if (profile.organization_id) {
+        const { data: organizationRow, error: organizationError } = await serviceSupabase
+          .from('organizations')
+          .select('id, status')
+          .eq('id', profile.organization_id)
+          .maybeSingle();
+        if (organizationError) throw organizationError;
+        organization = organizationRow;
+      }
+
+      if (!isEligibleMobileMember(profile, staffRole, organization)) {
+        res.status(403).json({ error: MOBILE_MEMBER_ACCESS_ERROR });
+        return;
+      }
+
+      req.user = { id: data.user.id, authUser: data.user, profile, client, token, staffRole };
       req.metricsOrg = profile.organization_id ?? null;
       next();
     } catch (error) {
@@ -1083,7 +1128,8 @@ async function openNoShowDispute(req, res) {
   requireUuidParam(req.params.id, 'Ride id');
   const subjectUserId = req.body?.subjectUserId;
   requireUuidParam(subjectUserId, 'Subject user id');
-  const evidence = req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
+  const evidence =
+    req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
   res.status(201).json(
     unwrap(
       await req.user.client.rpc('open_no_show_dispute', {
@@ -1098,7 +1144,8 @@ async function openNoShowDispute(req, res) {
 async function recordCompletionEvidence(req, res) {
   requireUuidParam(req.params.id, 'Ride id');
   const evidenceType = req.body?.evidenceType;
-  const evidence = req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
+  const evidence =
+    req.body?.evidence && typeof req.body.evidence === 'object' ? req.body.evidence : {};
   res.status(201).json(
     unwrap(
       await req.user.client.rpc('record_trip_completion_evidence', {
@@ -1176,7 +1223,13 @@ export function registerMobileRoutes(app, options) {
   const serviceSupabase = options.serviceSupabase ?? options.supabase;
   app.use('/api/mobile', requireUser);
   app.use(
-    ['/api/mobile/rides', '/api/mobile/requests', '/api/mobile/notifications', '/api/mobile/achievements', '/api/mobile/leaderboard'],
+    [
+      '/api/mobile/rides',
+      '/api/mobile/requests',
+      '/api/mobile/notifications',
+      '/api/mobile/achievements',
+      '/api/mobile/leaderboard',
+    ],
     requirePilot,
   );
 

@@ -220,8 +220,8 @@ Signed-out flow:
 
 | Screen | Purpose |
 | --- | --- |
-| Welcome | Pilot intro and sign-in entry |
-| Sign in | Request an OTP by phone or email |
+| Sign in | Default first screen; join with an invite or use email and password |
+| Welcome | Optional pilot intro and sign-in entry |
 | Enter code | Verify the one-time code |
 | Create profile | Name, contact, role, optional photo |
 

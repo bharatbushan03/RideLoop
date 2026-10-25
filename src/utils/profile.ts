@@ -8,14 +8,11 @@ export function isProfileComplete(profile: Profile | null | undefined): boolean 
   // Onboarding is complete once the profile fields are filled. Access to the
   // pilot itself is decided separately: disabled accounts are signed out by
   // the auth provider, and pilot membership is enforced by the root gate via
-  // is_user_pilot_allowed() (pending approval keeps the account 'invited').
+  // is_user_pilot_allowed(). Admin-provisioned invitees can keep the
+  // 'invited' status while their profile is already complete, so account
+  // status must not send them back through profile setup.
   const hasName = Boolean(profile.full_name && profile.full_name.trim().length > 0);
   if (!hasName) {
-    return false;
-  }
-
-  // Invited accounts still need onboarding (role choice, profile completion).
-  if (profile.account_status === 'invited') {
     return false;
   }
 

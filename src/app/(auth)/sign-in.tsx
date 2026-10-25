@@ -8,30 +8,34 @@ import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { useAuth } from '@/lib/auth-provider';
 import type { AuthStackParamList } from '@/navigation';
 import { signInWithInvitation, signInWithPassword } from '@/services/auth';
 
 type SignInMode = 'invite' | 'password';
 
-const COPY: Record<SignInMode, { eyebrow: string; title: string; subtitle: string; action: string }> =
-  {
-    invite: {
-      eyebrow: 'New member',
-      title: 'Join with your invite',
-      subtitle:
-        'Enter the email and invitation code your administrator sent you, then choose a password for next time.',
-      action: 'Continue',
-    },
-    password: {
-      eyebrow: 'Welcome back',
-      title: 'Sign in to RideLoop',
-      subtitle: 'Use the email and password you created when you joined.',
-      action: 'Sign in',
-    },
-  };
+const COPY: Record<
+  SignInMode,
+  { eyebrow: string; title: string; subtitle: string; action: string }
+> = {
+  invite: {
+    eyebrow: 'New member',
+    title: 'Join with your invite',
+    subtitle:
+      'Enter the email and invitation code your administrator sent you, then choose a password for next time.',
+    action: 'Continue',
+  },
+  password: {
+    eyebrow: 'Welcome back',
+    title: 'Sign in to RideLoop',
+    subtitle: 'Use the email and password you created when you joined.',
+    action: 'Sign in',
+  },
+};
 
 export default function SignInScreen() {
   const route = useRoute<RouteProp<AuthStackParamList, 'SignIn'>>();
+  const { authError, clearAuthError, refreshProfile } = useAuth();
   const [mode, setMode] = useState<SignInMode>(route.params?.mode ?? 'invite');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -46,17 +50,22 @@ export default function SignInScreen() {
     }
   }, [route.params?.mode]);
 
-  const clearError = () => setError(null);
+  const clearError = () => {
+    setError(null);
+    clearAuthError();
+  };
 
   const switchMode = (next: SignInMode) => {
     setMode(next);
     setError(null);
+    clearAuthError();
     setPassword('');
     setConfirmPassword('');
   };
 
   const handleSignIn = async () => {
     setError(null);
+    clearAuthError();
     setLoading(true);
 
     if (mode === 'invite') {
@@ -69,7 +78,12 @@ export default function SignInScreen() {
       setLoading(false);
       if (!result.ok) {
         setError(result.error.message);
+        return;
       }
+      // RootNavigator observes the updated auth/profile state and swaps the
+      // auth stack for Main. Do not reset Main from this nested auth stack:
+      // AuthNavigator does not own a Main route.
+      await refreshProfile();
       return;
     }
 
@@ -77,10 +91,13 @@ export default function SignInScreen() {
     setLoading(false);
     if (!result.ok) {
       setError(result.error.message);
+      return;
     }
+    await refreshProfile();
   };
 
   const copy = COPY[mode];
+  const visibleError = error ?? authError?.message ?? null;
 
   return (
     <Screen scroll>
@@ -114,9 +131,9 @@ export default function SignInScreen() {
           <Text style={styles.subtitle}>{copy.subtitle}</Text>
         </View>
 
-        {error ? (
+        {visibleError ? (
           <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{error}</Text>
+            <Text style={styles.errorBannerText}>{visibleError}</Text>
           </View>
         ) : null}
 
