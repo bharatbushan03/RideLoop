@@ -1,5 +1,4 @@
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RideCard } from '@/components/rides/RideCard';
@@ -14,12 +13,8 @@ import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useNotifications, useUpcomingRide } from '@/hooks/use-rides';
+import { useHomeData } from '@/hooks/use-home';
 import { useAuth } from '@/lib/auth-provider';
-import { supabase } from '@/lib/supabase';
-import { fetchPersonalImpact } from '@/services/impact';
-import type { GreenImpactSummary } from '@/types/impact';
-import { fetchAchievements } from '@/services/gamification';
-import type { AchievementSummary } from '@/types/gamification';
 import type { RideFlowTabNavigationProp } from '@/navigation';
 import { formatRelativeDeparture } from '@/utils/rides';
 
@@ -30,52 +25,7 @@ export function HomeOverview() {
   const { profile, organization } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
   const notifications = useNotifications();
-  const [notices, setNotices] = useState<{ id: string; title: string; body: string }[]>([]);
-  const [impact, setImpact] = useState<GreenImpactSummary | null>(null);
-  const [achievements, setAchievements] = useState<AchievementSummary | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    supabase
-      .from('announcements')
-      .select('id, title, body')
-      .order('created_at', { ascending: false })
-      .limit(3)
-      .then(({ data }) => {
-        if (!cancelled && data) setNotices(data);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile?.organization_id]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPersonalImpact()
-      .then((value) => {
-        if (!cancelled) setImpact(value);
-      })
-      .catch(() => {
-        if (!cancelled) setImpact(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile?.id]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchAchievements()
-      .then((value) => {
-        if (!cancelled) setAchievements(value);
-      })
-      .catch(() => {
-        if (!cancelled) setAchievements(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile?.id]);
+  const { notices, impact, achievements } = useHomeData();
 
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
   const notificationRows = notifications.data ?? [];

@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 export const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const base = apiBase;
 const devOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+let requestSequence = 0;
 
 export class ApiError extends Error {
   status: number;
@@ -18,6 +19,10 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   const headers = new Headers(init.headers);
   const token = data.session?.access_token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  headers.set(
+    'X-Request-ID',
+    `admin-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`,
+  );
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   try {
     return await fetch(`${base}${path}`, { ...init, headers, signal: init.signal });

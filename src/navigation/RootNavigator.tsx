@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -21,23 +22,24 @@ import type { SafetyCenterParams } from '@/types/safety';
 
 // Import navigators
 import { AuthNavigator } from './AuthNavigator';
-import { TabNavigator } from './TabNavigator';
 import type { TabParamList } from './TabNavigator';
 
-// Import offer-a-ride flow screens
-import RidePreviewScreen from '@/app/rides/preview';
-import RideSuccessScreen from '@/app/rides/success';
-import EditRideScreen from '@/app/rides/edit';
-import RequestSeatScreen from '@/app/rides/request';
-import RateRideScreen from '@/app/rides/rate';
-import SafetyCenterScreen from '@/app/safety';
-import DriverVerificationScreen from '@/app/driver-verification';
-import DriverDocumentsScreen from '@/app/driver-documents';
-import AdminDashboardScreen from '@/app/admin';
-import PilotAccessScreen from '@/app/pilot-access';
-import EditProfileScreen from '@/app/edit-profile';
-import ActiveRideScreen from '@/app/rides/active';
-import NotificationsScreen from '@/app/notifications';
+const TabNavigator = lazy(async () => ({
+  default: (await import('./TabNavigator')).TabNavigator,
+}));
+const RidePreviewScreen = lazy(() => import('@/app/rides/preview'));
+const RideSuccessScreen = lazy(() => import('@/app/rides/success'));
+const EditRideScreen = lazy(() => import('@/app/rides/edit'));
+const RequestSeatScreen = lazy(() => import('@/app/rides/request'));
+const RateRideScreen = lazy(() => import('@/app/rides/rate'));
+const SafetyCenterScreen = lazy(() => import('@/app/safety'));
+const DriverVerificationScreen = lazy(() => import('@/app/driver-verification'));
+const DriverDocumentsScreen = lazy(() => import('@/app/driver-documents'));
+const AdminDashboardScreen = lazy(() => import('@/app/admin'));
+const PilotAccessScreen = lazy(() => import('@/app/pilot-access'));
+const EditProfileScreen = lazy(() => import('@/app/edit-profile'));
+const ActiveRideScreen = lazy(() => import('@/app/rides/active'));
+const NotificationsScreen = lazy(() => import('@/app/notifications'));
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -82,27 +84,28 @@ export function RootNavigator() {
   const canAccessPilot = isAuthenticated && isPilot;
 
   return (
-    <NavigationContainer
-      linking={{
-        prefixes: ['greencommute://'],
-        config: { screens: { ActiveRide: 'ride/:rideId' } },
-      }}
-    >
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: theme.colors.background.DEFAULT,
-          },
+    <Suspense fallback={<LoadingState fullScreen message="Loading GreenCommute…" />}>
+      <NavigationContainer
+        linking={{
+          prefixes: ['greencommute://'],
+          config: { screens: { ActiveRide: 'ride/:rideId' } },
         }}
       >
-        {!isAuthenticated ? (
-          <Stack.Screen name="Auth" component={AuthNavigator} />
-        ) : canAccessPilot ? (
-          <Stack.Screen name="Main" component={TabNavigator} />
-        ) : (
-          <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
-        )}
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: theme.colors.background.DEFAULT,
+            },
+          }}
+        >
+          {!isAuthenticated ? (
+            <Stack.Screen name="Auth" component={AuthNavigator} />
+          ) : canAccessPilot ? (
+            <Stack.Screen name="Main" component={TabNavigator} />
+          ) : (
+            <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
+          )}
         <Stack.Screen
           name="EditProfile"
           component={EditProfileScreen}
@@ -279,7 +282,8 @@ export function RootNavigator() {
             },
           }}
         />
-      </Stack.Navigator>
-    </NavigationContainer>
+        </Stack.Navigator>
+      </NavigationContainer>
+    </Suspense>
   );
 }

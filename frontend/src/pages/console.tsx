@@ -140,12 +140,14 @@ function useRows<T>(path: string) {
     setOffset(0);
   }, [path]);
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     setLoading(true);
     const joiner = path.includes('?') ? '&' : '?';
-    apiJson<T[] | { rows: T[]; total: number; truncated?: boolean }>(
-      `${path}${joiner}limit=${limit}&offset=${offset}`,
-    )
+      apiJson<T[] | { rows: T[]; total: number; truncated?: boolean }>(
+        `${path}${joiner}limit=${limit}&offset=${offset}`,
+        { signal: controller.signal },
+      )
       .then((data) => {
         if (cancelled) return;
         if (Array.isArray(data)) {
@@ -160,7 +162,7 @@ function useRows<T>(path: string) {
         setError(null);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        if (cancelled || controller.signal.aborted) return;
         setRows([]);
         setTotal(0);
         setError(err instanceof Error ? err.message : 'Could not load data.');
@@ -170,6 +172,7 @@ function useRows<T>(path: string) {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [path, tick, offset]);
   return {
@@ -235,16 +238,17 @@ function useOne<T>(path: string) {
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
     setLoading(true);
-    apiJson<T>(path)
+    apiJson<T>(path, { signal: controller.signal })
       .then((data) => {
         if (cancelled) return;
         setValue(data);
         setError(null);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        if (cancelled || controller.signal.aborted) return;
         setValue(null);
         setError(err instanceof Error ? err.message : 'Could not load data.');
       })
@@ -253,6 +257,7 @@ function useOne<T>(path: string) {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [path, tick]);
   return { value, error, loading, reload: () => setTick((value) => value + 1) };

@@ -28,7 +28,13 @@ const MATCH_FEEDBACK_LABELS = new Set([
 const MATCHING_MODEL_CACHE_MS = 60_000;
 const matchingModelCache = new Map();
 const locationRateWindows = new Map();
-const PROFILE_SELECT = '*';
+const PROFILE_SELECT =
+  'id, full_name, phone, email, avatar_url, role_hint, verification_status, rating_avg, rating_count, account_status, pilot_cohort, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, organization_id, created_at, updated_at';
+const AUTH_PROFILE_SELECT = 'id, full_name, phone, email, account_status, organization_id';
+const ORGANIZATION_SELECT =
+  'id, name, status, transport_hub, transport_hub_lat, transport_hub_lng, config, created_at, updated_at';
+const MOBILITY_CONFIG_SELECT =
+  'organization_id, timezone, locale, distance_unit, currency, matching_weights, direction_rules, allowed_vehicle_categories, cancellation_policy, green_factors, languages, ride_notification_config, updated_at';
 export const MOBILE_MEMBER_ACCESS_ERROR =
   'Only active members of a registered organization can use the mobile app.';
 
@@ -453,18 +459,22 @@ function mapRecommendedRow(row, drivers, organizationId, match, outcomeId = null
 
 async function organizationForProfile(client, organizationId) {
   if (!organizationId) return null;
-  const { data, error } = await client
-    .from('organizations')
-    .select('*')
-    .eq('id', organizationId)
-    .maybeSingle();
+  const [organizationResult, mobilityResult] = await Promise.all([
+    client
+      .from('organizations')
+      .select(ORGANIZATION_SELECT)
+      .eq('id', organizationId)
+      .maybeSingle(),
+    client
+      .from('organization_mobility_config')
+      .select(MOBILITY_CONFIG_SELECT)
+      .eq('organization_id', organizationId)
+      .maybeSingle(),
+  ]);
+  const { data, error } = organizationResult;
   if (error) throw error;
   if (!data) return null;
-  const { data: mobilityConfig, error: mobilityError } = await client
-    .from('organization_mobility_config')
-    .select('*')
-    .eq('organization_id', organizationId)
-    .maybeSingle();
+  const { data: mobilityConfig, error: mobilityError } = mobilityResult;
   if (mobilityError && !isMissingMobilityConfigError(mobilityError)) throw mobilityError;
   return { ...data, mobilityConfig: mobilityConfig ?? null };
 }
@@ -551,10 +561,10 @@ async function recordImplicitMatchFeedback(req, rideId, label) {
   }
 }
 
-async function loadOwnProfile(client, userId) {
+async function loadOwnProfile(client, userId, select = PROFILE_SELECT) {
   const { data, error } = await client
     .from('profiles')
-    .select(PROFILE_SELECT)
+    .select(select)
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -580,7 +590,13 @@ export function createRequireUser({ supabase, serviceSupabase = supabase, supaba
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
-      const profile = await loadOwnProfile(client, data.user.id);
+      const profile = await loadOwnProfile(
+        client,
+        data.user.id,
+        req.originalUrl.split('?')[0] === '/api/mobile/me'
+          ? PROFILE_SELECT
+          : AUTH_PROFILE_SELECT,
+      );
       if (!profile) {
         res.status(403).json({ error: 'Complete your profile before using the mobile API.' });
         return;
@@ -590,24 +606,25 @@ export function createRequireUser({ supabase, serviceSupabase = supabase, supaba
         return;
       }
 
-      const { data: roleRow, error: roleError } = await serviceSupabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', data.user.id)
-        .maybeSingle();
-      if (roleError) throw roleError;
+      const [roleResult, organizationResult] = await Promise.all([
+        serviceSupabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', data.user.id)
+          .maybeSingle(),
+        profile.organization_id
+          ? serviceSupabase
+              .from('organizations')
+              .select('id, status')
+              .eq('id', profile.organization_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (roleResult.error) throw roleResult.error;
+      if (organizationResult.error) throw organizationResult.error;
 
-      const staffRole = roleRow?.role ?? 'user';
-      let organization = null;
-      if (profile.organization_id) {
-        const { data: organizationRow, error: organizationError } = await serviceSupabase
-          .from('organizations')
-          .select('id, status')
-          .eq('id', profile.organization_id)
-          .maybeSingle();
-        if (organizationError) throw organizationError;
-        organization = organizationRow;
-      }
+      const staffRole = roleResult.data?.role ?? 'user';
+      const organization = organizationResult.data;
 
       if (!isEligibleMobileMember(profile, staffRole, organization)) {
         res.status(403).json({ error: MOBILE_MEMBER_ACCESS_ERROR });
@@ -770,8 +787,10 @@ async function recommendRides(req, res, serviceSupabase) {
     res.status(403).json({ error: 'Join an active organization before searching for matches.' });
     return;
   }
-  const organization = await organizationForProfile(req.user.client, organizationId);
-  const verification = await req.user.client.rpc('driver_verification_required');
+  const [organization, verification] = await Promise.all([
+    organizationForProfile(req.user.client, organizationId),
+    req.user.client.rpc('driver_verification_required'),
+  ]);
   const { data, error } = await req.user.client.rpc('search_rides', {
     p_start_lat: filters.startLat,
     p_start_lng: filters.startLng,
@@ -788,16 +807,18 @@ async function recommendRides(req, res, serviceSupabase) {
   });
   if (error) throw error;
   const rows = data ?? [];
-  const drivers = await fetchPublicProfiles(
-    req.user.client,
-    rows.map((row) => row.driver_id),
-  );
-  const reliabilitySignals = await loadReliabilitySignals(
-    serviceSupabase,
-    organizationId,
-    rows.map((row) => row.driver_id),
-  );
-  const learningModel = await loadMatchingLearningModel(serviceSupabase, organizationId);
+  const [drivers, reliabilitySignals, learningModel] = await Promise.all([
+    fetchPublicProfiles(
+      req.user.client,
+      rows.map((row) => row.driver_id),
+    ),
+    loadReliabilitySignals(
+      serviceSupabase,
+      organizationId,
+      rows.map((row) => row.driver_id),
+    ),
+    loadMatchingLearningModel(serviceSupabase, organizationId),
+  ]);
   const ranked = rankMatches({
     request: {
       ...filters,
@@ -1022,34 +1043,37 @@ async function drivingRideItems(req, res) {
   }
 
   const rideIds = rideRows.map((ride) => ride.id);
-  const { data: accepted, error: requestError } = await req.user.client
-    .from('ride_requests')
-    .select('id, ride_id, rider_id')
-    .in('ride_id', rideIds)
-    .eq('status', 'accepted');
-  if (requestError) throw requestError;
-
-  const requestRows = accepted ?? [];
-  const pickupResult = await req.user.client
-    .from('ride_pickup_points')
-    .select('*')
-    .in('ride_id', rideIds)
-    .order('scheduled_pickup_at', { ascending: true });
+  const [acceptedResult, pickupResult] = await Promise.all([
+    req.user.client
+      .from('ride_requests')
+      .select('id, ride_id, rider_id')
+      .in('ride_id', rideIds)
+      .eq('status', 'accepted'),
+    req.user.client
+      .from('ride_pickup_points')
+      .select('*')
+      .in('ride_id', rideIds)
+      .order('scheduled_pickup_at', { ascending: true }),
+  ]);
+  if (acceptedResult.error) throw acceptedResult.error;
   if (pickupResult.error) throw pickupResult.error;
+  const requestRows = acceptedResult.data ?? [];
   const pickupsByRide = new Map();
   for (const pickup of pickupResult.data ?? []) {
     const rows = pickupsByRide.get(pickup.ride_id) ?? [];
     rows.push(pickup);
     pickupsByRide.set(pickup.ride_id, rows);
   }
-  const drivers = await fetchPublicProfiles(
-    req.user.client,
-    rideRows.map((ride) => ride.driver_id),
-  );
-  const riders = await fetchPublicProfiles(
-    req.user.client,
-    requestRows.map((request) => request.rider_id),
-  );
+  const [drivers, riders] = await Promise.all([
+    fetchPublicProfiles(
+      req.user.client,
+      rideRows.map((ride) => ride.driver_id),
+    ),
+    fetchPublicProfiles(
+      req.user.client,
+      requestRows.map((request) => request.rider_id),
+    ),
+  ]);
   const passengersByRide = new Map();
   for (const request of requestRows) {
     const rider = riders.get(request.rider_id);
@@ -1077,17 +1101,21 @@ async function requestedRides(req, res) {
   if (error) throw error;
   const rows = (data ?? []).filter((row) => row.ride);
   const requestIds = rows.map((row) => row.id).filter(Boolean);
-  const pickupResult = requestIds.length
-    ? await req.user.client
-        .from('ride_pickup_points')
-        .select('*')
-        .in('request_id', requestIds)
-    : { data: [], error: null };
+  const [pickupResult, drivers] = await Promise.all([
+    requestIds.length
+      ? req.user.client
+          .from('ride_pickup_points')
+          .select('*')
+          .in('request_id', requestIds)
+      : Promise.resolve({ data: [], error: null }),
+    fetchPublicProfiles(
+      req.user.client,
+      rows.map((row) => row.ride?.driver_id),
+    ),
+  ]);
   if (pickupResult.error) throw pickupResult.error;
-  const pickupByRequest = new Map((pickupResult.data ?? []).map((pickup) => [pickup.request_id, pickup]));
-  const drivers = await fetchPublicProfiles(
-    req.user.client,
-    rows.map((row) => row.ride?.driver_id),
+  const pickupByRequest = new Map(
+    (pickupResult.data ?? []).map((pickup) => [pickup.request_id, pickup]),
   );
   res.json({
     rows: rows.map((row) => ({
@@ -1304,11 +1332,12 @@ async function rideNotifications(req, res) {
 async function driverRequests(req, res) {
   const { data, error } = await req.user.client
     .from('ride_requests')
-    .select('*, ride:rides(*)')
+    .select('*, ride:rides!inner(*)')
+    .eq('ride.driver_id', req.user.id)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw error;
-  const rows = (data ?? []).filter((row) => row.ride?.driver_id === req.user.id);
+  const rows = data ?? [];
   const riders = await fetchPublicProfiles(
     req.user.client,
     rows.map((row) => row.rider_id),
@@ -1367,24 +1396,26 @@ async function personalImpact(req, res, serviceSupabase) {
     return;
   }
 
-  const driving = await unwrapImpactQuery(
-    serviceSupabase
-      .from('rides')
-      .select('*')
-      .eq('organization_id', organizationId)
-      .eq('driver_id', req.user.id)
-      .eq('status', 'completed')
-      .order('departure_time', { ascending: false })
-      .limit(500),
-  );
-  const requests = await unwrapImpactQuery(
-    serviceSupabase
-      .from('ride_requests')
-      .select('ride_id')
-      .eq('rider_id', req.user.id)
-      .eq('status', 'accepted')
-      .limit(500),
-  );
+  const [driving, requests] = await Promise.all([
+    unwrapImpactQuery(
+      serviceSupabase
+        .from('rides')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('driver_id', req.user.id)
+        .eq('status', 'completed')
+        .order('departure_time', { ascending: false })
+        .limit(500),
+    ),
+    unwrapImpactQuery(
+      serviceSupabase
+        .from('ride_requests')
+        .select('ride_id')
+        .eq('rider_id', req.user.id)
+        .eq('status', 'accepted')
+        .limit(500),
+    ),
+  ]);
   const riderRideIds = requests.map((row) => row.ride_id).filter(Boolean);
   const riding = riderRideIds.length
     ? await unwrapImpactQuery(
@@ -1492,7 +1523,7 @@ async function recordCompletionEvidence(req, res) {
 async function requestRide(req, res) {
   requireUuidParam(req.params.id, 'Ride id');
   const request = unwrap(await req.user.client.rpc('request_ride', { p_ride_id: req.params.id }));
-  await recordImplicitMatchFeedback(req, req.params.id, 'requested');
+  void recordImplicitMatchFeedback(req, req.params.id, 'requested');
   res.json(request);
 }
 
@@ -1616,12 +1647,16 @@ export function registerMobileRoutes(app, options) {
   app.get(
     '/api/mobile/me',
     asyncRoute(async (req, res) => {
-      const profile = await loadOwnProfile(req.user.client, req.user.id);
-      const organization = await organizationForProfile(
-        req.user.client,
-        profile?.organization_id ?? null,
-      );
-      res.json({ profile, organization });
+      const profile = req.user.profile;
+      const [organization, pilotResult] = await Promise.all([
+        organizationForProfile(req.user.client, profile?.organization_id ?? null),
+        req.user.client.rpc('is_user_pilot_allowed', { p_user_id: req.user.id }),
+      ]);
+      res.json({
+        profile,
+        organization,
+        pilotAllowed: pilotResult.error ? null : pilotResult.data === true,
+      });
     }),
   );
   app.get('/api/mobile/access', asyncRoute(pilotAccess));

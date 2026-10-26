@@ -100,6 +100,7 @@ export function SystemHealthPage() {
     let timer = 0;
     let inFlight = false;
     async function load() {
+      if (document.visibilityState === 'hidden') return;
       if (inFlight) return;
       inFlight = true;
       setLoading(true);
@@ -127,9 +128,14 @@ export function SystemHealthPage() {
     }
     void load();
     if (auto) timer = window.setInterval(() => void load(), 45000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       controller.abort();
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [minutes, auto, tick, orgId]);
 

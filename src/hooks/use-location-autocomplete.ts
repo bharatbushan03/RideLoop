@@ -14,41 +14,60 @@ export function useLocationAutocomplete() {
   const [error, setError] = useState<string | null>(null);
   const sessionTokenRef = useRef(createPlacesSessionToken());
   const latestQueryRef = useRef('');
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchSequenceRef = useRef(0);
 
-  const search = useCallback(async (nextQuery: string) => {
+  const search = useCallback((nextQuery: string) => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    const sequence = (searchSequenceRef.current += 1);
     latestQueryRef.current = nextQuery;
     setQuery(nextQuery);
     setError(null);
 
     if (nextQuery.trim().length < 2) {
       setPredictions([]);
+      setIsSearching(false);
       return;
     }
 
     if (!mapsService.isConfigured()) {
       setPredictions([]);
       setError(mapsService.isMock ? null : 'Location search is unavailable.');
+      setIsSearching(false);
       return;
     }
 
     setIsSearching(true);
-    try {
-      const results = await mapsService.autocomplete(nextQuery, sessionTokenRef.current);
-      if (latestQueryRef.current !== nextQuery) return;
-      setPredictions(results);
-    } catch (err) {
-      if (latestQueryRef.current !== nextQuery) return;
-      setPredictions([]);
-      setError(mapsErrorMessage(err));
-    } finally {
-      if (latestQueryRef.current === nextQuery) {
-        setIsSearching(false);
-      }
-    }
+    searchTimerRef.current = setTimeout(() => {
+      void (async () => {
+        try {
+          const results = await mapsService.autocomplete(nextQuery, sessionTokenRef.current);
+          if (searchSequenceRef.current !== sequence) return;
+          setPredictions(results);
+        } catch (err) {
+          if (searchSequenceRef.current !== sequence) return;
+          setPredictions([]);
+          setError(mapsErrorMessage(err));
+        } finally {
+          if (searchSequenceRef.current === sequence) {
+            setIsSearching(false);
+          }
+        }
+      })();
+    }, 250);
   }, []);
 
   const resolveSelection = useCallback(
     async (prediction: PlacePrediction): Promise<SelectedLocation> => {
+      if (searchTimerRef.current) {
+        clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+      }
+      searchSequenceRef.current += 1;
+      setIsSearching(false);
       setIsResolving(true);
       setError(null);
       try {
@@ -72,8 +91,15 @@ export function useLocationAutocomplete() {
   );
 
   const resetSession = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    searchSequenceRef.current += 1;
     sessionTokenRef.current = createPlacesSessionToken();
+    latestQueryRef.current = '';
     setPredictions([]);
+    setIsSearching(false);
     setError(null);
   }, []);
 

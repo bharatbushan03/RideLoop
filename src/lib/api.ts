@@ -16,6 +16,26 @@ type ApiErrorPayload = {
   message?: unknown;
 };
 
+let sessionRead: Promise<string | null> | null = null;
+let requestSequence = 0;
+
+async function currentAccessToken(): Promise<string | null> {
+  if (!sessionRead) {
+    sessionRead = supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          throw new ApiError('Unable to read your session. Please sign in again.', 401);
+        }
+        return data.session?.access_token ?? null;
+      })
+      .finally(() => {
+        sessionRead = null;
+      });
+  }
+  return sessionRead;
+}
+
 function apiBaseUrl(): string {
   const baseUrl = env.apiUrl.trim().replace(/\/+$/, '');
   if (!baseUrl) {
@@ -64,16 +84,16 @@ function errorMessage(payload: ApiErrorPayload): string {
  */
 export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const baseUrl = apiBaseUrl();
-  const { data, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) {
-    throw new ApiError('Unable to read your session. Please sign in again.', 401);
-  }
+  const accessToken = await currentAccessToken();
 
   const headers = new Headers(init.headers);
-  const accessToken = data.session?.access_token;
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
+  headers.set(
+    'X-Request-ID',
+    `mobile-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`,
+  );
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }

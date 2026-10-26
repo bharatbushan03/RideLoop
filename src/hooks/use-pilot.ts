@@ -52,13 +52,15 @@ export function usePilotMode() {
  * loading/error state reports no access — the app never trusts client state.
  */
 export function usePilotAccess(userId?: string) {
-  const { session } = useAuth();
+  const { session, pilotAccess } = useAuth();
   const targetId = userId ?? session?.user.id ?? '';
 
   const query = useQuery({
     queryKey: PILOT_QUERY_KEYS.access(targetId),
     queryFn: () => isUserPilotAllowed(targetId),
     enabled: Boolean(targetId),
+    initialData: pilotAccess ?? undefined,
+    initialDataUpdatedAt: pilotAccess == null ? undefined : Date.now(),
     staleTime: 30_000,
     // Re-check on focus so freshly approved users get in without a restart.
     refetchOnWindowFocus: true,

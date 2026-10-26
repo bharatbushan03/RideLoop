@@ -2,7 +2,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import https from 'node:https';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 import {
@@ -154,15 +154,37 @@ async function organizationForToken(token) {
 }
 
 app.use((req, res, next) => {
+  const suppliedRequestId = typeof req.headers['x-request-id'] === 'string'
+    ? req.headers['x-request-id'].trim()
+    : '';
+  const requestId = /^[A-Za-z0-9._:-]{1,100}$/.test(suppliedRequestId)
+    ? suppliedRequestId
+    : randomUUID();
+  req.requestId = requestId;
+  res.setHeader('X-Request-ID', requestId);
   const started = process.hrtime.bigint();
   res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    const path = req.originalUrl.split('?')[0];
+    if (ms >= 500) {
+      console.info(
+        JSON.stringify({
+          event: 'api.request.slow',
+          requestId,
+          path,
+          method: req.method,
+          status: res.statusCode,
+          ms: Number(ms.toFixed(1)),
+        }),
+      );
+    }
     if (!shouldMeasure(req.originalUrl)) return;
     const sample = {
       at: Date.now(),
-      path: req.originalUrl,
+      path,
       category: categoryFor(req.originalUrl),
       status: res.statusCode,
-      ms: Number(process.hrtime.bigint() - started) / 1e6,
+      ms,
       organizationId: req.metricsOrg || null,
     };
     const token = sample.organizationId ? '' : bearerToken(req);
@@ -188,6 +210,13 @@ app.use(express.json());
 function unwrap(result) {
   if (result.error) throw result.error;
   return result.data;
+}
+
+function isMissingRpcFunctionError(error) {
+  return Boolean(
+    error &&
+    (error.code === 'PGRST202' || /function .*admin_organization_stats.*not found/i.test(error.message ?? '')),
+  );
 }
 
 const route = (handler) => async (req, res) => {
@@ -533,6 +562,26 @@ app.get(
 app.get(
   '/api/organizations',
   route(async (req, res) => {
+    const orgId = scopedOrg(req.admin, queryOrg(req));
+    const { limit, offset } = pageWindow(req.query);
+    const aggregated = await supabase.rpc('admin_organization_stats', {
+      p_organization_id: orgId,
+    });
+    if (!aggregated.error) {
+      const rows = (aggregated.data ?? []).map((row) => ({
+        ...row,
+        activeRides: Number(row.active_rides ?? 0),
+        users: Number(row.users ?? 0),
+        admins: Number(row.admins ?? 0),
+        bookings: Number(row.bookings ?? 0),
+        created: row.created_at,
+        lastActivity: row.updated_at,
+      }));
+      res.json({ rows: rows.slice(offset, offset + limit), total: rows.length });
+      return;
+    }
+    if (!isMissingRpcFunctionError(aggregated.error)) throw aggregated.error;
+
     const [orgs, profiles, roles, rides, requests] = await Promise.all([
       supabase.from('organizations').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, organization_id'),
@@ -540,7 +589,6 @@ app.get(
       supabase.from('rides').select('id, organization_id, status'),
       supabase.from('ride_requests').select('ride_id'),
     ]);
-    const orgId = scopedOrg(req.admin, queryOrg(req));
     const stats = organizationStats(
       unwrap(orgs) ?? [],
       unwrap(profiles) ?? [],
@@ -549,7 +597,7 @@ app.get(
       unwrap(requests) ?? [],
     );
     const visible = orgId ? stats.filter((org) => org.id === orgId) : stats;
-    res.json({ rows: visible, total: visible.length });
+    res.json({ rows: visible.slice(offset, offset + limit), total: visible.length });
   }),
 );
 

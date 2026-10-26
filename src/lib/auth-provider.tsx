@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -24,6 +25,7 @@ type AuthContextValue = {
   organization: Organization | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  pilotAccess: boolean | null;
   isProfileComplete: boolean;
   isAccountDisabled: boolean;
   authError: AuthError | null;
@@ -57,6 +59,7 @@ function isTransientProfileError(error: { message?: string; status?: number }): 
 type MobileMeResponse = {
   profile: Profile | null;
   organization: Organization | null;
+  pilotAllowed?: boolean | null;
 };
 
 async function fetchMobileMe(): Promise<MobileMeResponse> {
@@ -85,60 +88,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
+  const [pilotAccess, setPilotAccess] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<AuthError | null>(null);
   const resetAuthFlow = useAuthStore((state) => state.reset);
+  const meRequests = useRef(new Map<string, Promise<MobileMeResponse | null>>());
 
-  const loadMe = useCallback(async (): Promise<MobileMeResponse | null> => {
-    try {
-      const response = await fetchMobileMe();
-      const nextProfile = response.profile;
-      setProfile(nextProfile);
-      setOrganization(response.organization);
-
-      if (nextProfile && isAccountDisabled(nextProfile.account_status)) {
-        setAuthError({
-          code: 'account_disabled',
-          message:
-            nextProfile.account_status === 'banned'
-              ? 'Your account has been removed from the pilot.'
-              : 'Your account is suspended. Contact the pilot team for help.',
-        });
-        await authSignOut();
-        setSession(null);
-        setProfile(null);
-        setOrganization(null);
-        return null;
+  const loadMe = useCallback(
+    (expectedUserId?: string): Promise<MobileMeResponse | null> => {
+      const key = expectedUserId ?? 'current';
+      const pending = meRequests.current.get(key);
+      if (pending) {
+        return pending;
       }
 
-      setAuthError(null);
-      return response;
-    } catch (error) {
-      const mapped = mapSupabaseAuthError(error);
-      const message = error instanceof Error ? error.message.toLowerCase() : '';
-      if (mapped.code === 'mobile_access_denied') {
-        await authSignOut();
-        setSession(null);
-        setProfile(null);
-        setOrganization(null);
-        setAuthError(mapped);
-        return null;
-      }
-      if (
-        mapped.code === 'profile_not_found' ||
-        (error instanceof ApiError &&
-          error.status === 403 &&
-          message.includes('complete your profile'))
-      ) {
-        setProfile(null);
-        setOrganization(null);
-        setAuthError(null);
-      } else {
-        setAuthError(mapped);
-      }
-      return null;
-    }
-  }, []);
+      const request = (async (): Promise<MobileMeResponse | null> => {
+        try {
+          const response = await fetchMobileMe();
+          const nextProfile = response.profile;
+          setProfile(nextProfile);
+          setOrganization(response.organization);
+          setPilotAccess(response.pilotAllowed ?? null);
+
+          if (nextProfile && isAccountDisabled(nextProfile.account_status)) {
+            setAuthError({
+              code: 'account_disabled',
+              message:
+                nextProfile.account_status === 'banned'
+                  ? 'Your account has been removed from the pilot.'
+                  : 'Your account is suspended. Contact the pilot team for help.',
+            });
+            await authSignOut();
+            setSession(null);
+            setProfile(null);
+            setOrganization(null);
+            setPilotAccess(null);
+            return null;
+          }
+
+          setAuthError(null);
+          return response;
+        } catch (error) {
+          const mapped = mapSupabaseAuthError(error);
+          const message = error instanceof Error ? error.message.toLowerCase() : '';
+          if (mapped.code === 'mobile_access_denied') {
+            await authSignOut();
+            setSession(null);
+            setProfile(null);
+            setOrganization(null);
+            setPilotAccess(null);
+            setAuthError(mapped);
+            return null;
+          }
+          if (
+            mapped.code === 'profile_not_found' ||
+            (error instanceof ApiError &&
+              error.status === 403 &&
+              message.includes('complete your profile'))
+          ) {
+            setProfile(null);
+            setOrganization(null);
+            setPilotAccess(null);
+            setAuthError(null);
+          } else {
+            setAuthError(mapped);
+          }
+          return null;
+        }
+      })();
+
+      const tracked = request.finally(() => {
+        if (meRequests.current.get(key) === tracked) {
+          meRequests.current.delete(key);
+        }
+      });
+      meRequests.current.set(key, tracked);
+      return tracked;
+    },
+    [],
+  );
 
   const refreshProfile = useCallback(async (): Promise<Profile | null> => {
     let currentUserId = session?.user.id;
@@ -152,7 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!currentUserId) {
       return null;
     }
-    const response = await loadMe();
+    const response = await loadMe(currentUserId);
     return response?.profile ?? null;
   }, [loadMe, session]);
 
@@ -168,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!currentUserId) {
       return null;
     }
-    const response = await loadMe();
+    const response = await loadMe(currentUserId);
     return response?.organization ?? null;
   }, [loadMe, session]);
 
@@ -182,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setAnalyticsUserId(data.session?.user.id ?? null);
       if (data.session?.user.id) {
-        void loadMe().finally(() => {
+        void loadMe(data.session.user.id).finally(() => {
           if (mounted) {
             setIsLoading(false);
           }
@@ -200,10 +228,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (nextSession?.user.id) {
         setIsLoading(true);
-        await loadMe();
+        await loadMe(nextSession.user.id);
       } else {
         setProfile(null);
         setOrganization(null);
+        setPilotAccess(null);
       }
 
       if (mounted) {
@@ -225,6 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAnalyticsUserId(null);
       setProfile(null);
       setOrganization(null);
+      setPilotAccess(null);
       setAuthError(null);
     }
     return result;
@@ -237,6 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       organization,
       isLoading,
       isAuthenticated: Boolean(session),
+      pilotAccess,
       isProfileComplete: isProfileComplete(profile),
       isAccountDisabled: isAccountDisabled(profile?.account_status),
       authError,
@@ -252,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       organization,
       isLoading,
+      pilotAccess,
       authError,
       refreshProfile,
       refreshOrganization,

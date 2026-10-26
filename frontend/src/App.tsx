@@ -1,20 +1,43 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { JoinPage, RequireAuth, SignInPage } from './auth';
 import { OrgAdminRegisterPage } from './pages/org-admin-register';
 import Layout from './components/Layout';
-import { SecurityPage, SystemHealthPage } from './pages/system-health';
-import {
-  AnnouncementsPage,
-  AuditPage,
-  BookingsPage,
-  InvitationsPage,
-  MembersPage,
-  OrganizationsPage,
-  OverviewPage,
-  ReportsPage,
-  RidesPage,
-} from './pages/console';
+
+const OverviewPage = lazy(async () => ({
+  default: (await import('./pages/console')).OverviewPage,
+}));
+const OrganizationsPage = lazy(async () => ({
+  default: (await import('./pages/console')).OrganizationsPage,
+}));
+const MembersPage = lazy(async () => ({
+  default: (await import('./pages/console')).MembersPage,
+}));
+const InvitationsPage = lazy(async () => ({
+  default: (await import('./pages/console')).InvitationsPage,
+}));
+const RidesPage = lazy(async () => ({
+  default: (await import('./pages/console')).RidesPage,
+}));
+const BookingsPage = lazy(async () => ({
+  default: (await import('./pages/console')).BookingsPage,
+}));
+const ReportsPage = lazy(async () => ({
+  default: (await import('./pages/console')).ReportsPage,
+}));
+const AnnouncementsPage = lazy(async () => ({
+  default: (await import('./pages/console')).AnnouncementsPage,
+}));
+const AuditPage = lazy(async () => ({
+  default: (await import('./pages/console')).AuditPage,
+}));
+const SystemHealthPage = lazy(async () => ({
+  default: (await import('./pages/system-health')).SystemHealthPage,
+}));
+const SecurityPage = lazy(async () => ({
+  default: (await import('./pages/system-health')).SecurityPage,
+}));
 
 function RootRedirect() {
   return <Navigate to="/admin" replace />;
@@ -33,34 +56,38 @@ export default function App() {
         path="*"
         element={
           <RequireAuth>
-            <Routes>
-              <Route path="/" element={<RootRedirect />} />
-              <Route path="/admin" element={<Layout mode="platform" />}>
-                <Route index element={<OverviewPage />} />
-                <Route path="organizations" element={<OrganizationsPage />} />
-                <Route path="users" element={<MembersPage />} />
-                <Route path="invitations" element={<InvitationsPage />} />
-                <Route path="rides" element={<RidesPage />} />
-                <Route path="bookings" element={<BookingsPage />} />
-                <Route path="reports" element={<ReportsPage />} />
-                <Route path="announcements" element={<AnnouncementsPage />} />
-                <Route path="health" element={<SystemHealthPage />} />
-                <Route path="security" element={<SecurityPage />} />
-                <Route path="audit" element={<AuditPage />} />
-              </Route>
-              <Route path="/org/:orgId" element={<Layout mode="organization" />}>
-                <Route index element={<OverviewPage />} />
-                <Route path="users" element={<MembersPage />} />
-                <Route path="invitations" element={<InvitationsPage />} />
-                <Route path="rides" element={<RidesPage />} />
-                <Route path="bookings" element={<BookingsPage />} />
-                <Route path="reports" element={<ReportsPage />} />
-                <Route path="announcements" element={<AnnouncementsPage />} />
-                <Route path="health" element={<SystemHealthPage />} />
-                <Route path="security" element={<SecurityPage />} />
-              </Route>
-              <Route path="*" element={<RootRedirect />} />
-            </Routes>
+            <Suspense
+              fallback={<div className="p-6 text-sm text-slate-500">Loading admin console…</div>}
+            >
+              <Routes>
+                <Route path="/" element={<RootRedirect />} />
+                <Route path="/admin" element={<Layout mode="platform" />}>
+                  <Route index element={<OverviewPage />} />
+                  <Route path="organizations" element={<OrganizationsPage />} />
+                  <Route path="users" element={<MembersPage />} />
+                  <Route path="invitations" element={<InvitationsPage />} />
+                  <Route path="rides" element={<RidesPage />} />
+                  <Route path="bookings" element={<BookingsPage />} />
+                  <Route path="reports" element={<ReportsPage />} />
+                  <Route path="announcements" element={<AnnouncementsPage />} />
+                  <Route path="health" element={<SystemHealthPage />} />
+                  <Route path="security" element={<SecurityPage />} />
+                  <Route path="audit" element={<AuditPage />} />
+                </Route>
+                <Route path="/org/:orgId" element={<Layout mode="organization" />}>
+                  <Route index element={<OverviewPage />} />
+                  <Route path="users" element={<MembersPage />} />
+                  <Route path="invitations" element={<InvitationsPage />} />
+                  <Route path="rides" element={<RidesPage />} />
+                  <Route path="bookings" element={<BookingsPage />} />
+                  <Route path="reports" element={<ReportsPage />} />
+                  <Route path="announcements" element={<AnnouncementsPage />} />
+                  <Route path="health" element={<SystemHealthPage />} />
+                  <Route path="security" element={<SecurityPage />} />
+                </Route>
+                <Route path="*" element={<RootRedirect />} />
+              </Routes>
+            </Suspense>
           </RequireAuth>
         }
       />
