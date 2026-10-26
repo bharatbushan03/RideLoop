@@ -3,7 +3,7 @@ import { MyRidesPanel } from '@/features/rides/MyRidesPanel';
 
 export default function MyRidesScreen() {
   return (
-    <Screen scroll>
+    <Screen scroll performanceName="my-rides">
       <MyRidesPanel />
     </Screen>
   );

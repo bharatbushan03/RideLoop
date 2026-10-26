@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { performanceEvent, performanceNow } from '@/lib/performance';
 import { supabase } from '@/lib/supabase';
 
 export class ApiError extends Error {
@@ -83,25 +84,35 @@ function errorMessage(payload: ApiErrorPayload): string {
  * the session only as a bearer credential.
  */
 export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const startedAt = performanceNow();
   const baseUrl = apiBaseUrl();
+  const sessionStartedAt = performanceNow();
   const accessToken = await currentAccessToken();
+  const sessionMs = performanceNow() - sessionStartedAt;
 
   const headers = new Headers(init.headers);
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
-  headers.set(
-    'X-Request-ID',
-    `mobile-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`,
-  );
+  const requestId = `mobile-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`;
+  headers.set('X-Request-ID', requestId);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
   let response: Response;
+  const networkStartedAt = performanceNow();
   try {
     response = await fetch(`${baseUrl}${path}`, { ...init, headers });
   } catch (error) {
+    performanceEvent('api.client', {
+      path,
+      requestId,
+      ok: false,
+      sessionMs: Number(sessionMs.toFixed(1)),
+      networkMs: Number((performanceNow() - networkStartedAt).toFixed(1)),
+      totalMs: Number((performanceNow() - startedAt).toFixed(1)),
+    });
     throw new ApiError(
       error instanceof Error
         ? error.message
@@ -110,7 +121,18 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
     );
   }
 
+  const parseStartedAt = performanceNow();
   const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload & T;
+  performanceEvent('api.client', {
+    path,
+    requestId,
+    ok: response.ok,
+    status: response.status,
+    sessionMs: Number(sessionMs.toFixed(1)),
+    networkMs: Number((parseStartedAt - networkStartedAt).toFixed(1)),
+    parseMs: Number((performanceNow() - parseStartedAt).toFixed(1)),
+    totalMs: Number((performanceNow() - startedAt).toFixed(1)),
+  });
   if (!response.ok) {
     throw new ApiError(errorMessage(payload), response.status);
   }

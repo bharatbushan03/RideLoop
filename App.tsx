@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Linking, StyleSheet, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,15 +7,20 @@ import SplashScreen from 'react-native-splash-screen';
 import { RootNavigator } from '@/navigation';
 import { AppProviders } from '@/lib/providers';
 import { completeOAuthSignIn, OAUTH_CALLBACK_URL } from '@/services/auth';
+import { performanceEvent, performanceNow } from '@/lib/performance';
+
+const appModuleLoadedAt = performanceNow();
+performanceEvent('app.module_loaded');
 
 export default function App() {
-  const [fontsLoaded, setFontsLoaded] = useState(false);
-
   useEffect(() => {
-    // Load custom fonts here if needed
-    // For now, we'll use system fonts
-    setFontsLoaded(true);
     SplashScreen.hide();
+    const task = setTimeout(() => {
+      performanceEvent('app.ready', {
+        startupMs: Number((performanceNow() - appModuleLoadedAt).toFixed(1)),
+      });
+    }, 0);
+    return () => clearTimeout(task);
   }, []);
 
   useEffect(() => {
@@ -42,10 +47,6 @@ export default function App() {
       subscription.remove();
     };
   }, []);
-
-  if (!fontsLoaded) {
-    return null;
-  }
 
   return (
     <GestureHandlerRootView style={styles.root}>

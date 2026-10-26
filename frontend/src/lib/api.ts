@@ -1,9 +1,23 @@
 import { supabase } from './supabase';
+import { performanceEvent, performanceNow } from './performance';
 
 export const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const base = apiBase;
 const devOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
 let requestSequence = 0;
+let sessionRead: Promise<string | null> | null = null;
+
+async function currentAccessToken(): Promise<string | null> {
+  if (!sessionRead) {
+    sessionRead = supabase.auth
+      .getSession()
+      .then(({ data }) => data.session?.access_token ?? null)
+      .finally(() => {
+        sessionRead = null;
+      });
+  }
+  return sessionRead;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -15,18 +29,36 @@ export class ApiError extends Error {
 }
 
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
-  const { data } = await supabase.auth.getSession();
+  const startedAt = performanceNow();
+  const sessionStartedAt = performanceNow();
+  const token = await currentAccessToken();
+  const sessionMs = performanceNow() - sessionStartedAt;
   const headers = new Headers(init.headers);
-  const token = data.session?.access_token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  headers.set(
-    'X-Request-ID',
-    `admin-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`,
-  );
+  const requestId = `admin-${Date.now().toString(36)}-${(requestSequence += 1).toString(36)}`;
+  headers.set('X-Request-ID', requestId);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const networkStartedAt = performanceNow();
   try {
-    return await fetch(`${base}${path}`, { ...init, headers, signal: init.signal });
+    const response = await fetch(`${base}${path}`, { ...init, headers, signal: init.signal });
+    performanceEvent('api.client', {
+      path,
+      requestId,
+      status: response.status,
+      sessionMs: Number(sessionMs.toFixed(1)),
+      networkMs: Number((performanceNow() - networkStartedAt).toFixed(1)),
+      totalMs: Number((performanceNow() - startedAt).toFixed(1)),
+    });
+    return response;
   } catch {
+    performanceEvent('api.client', {
+      path,
+      requestId,
+      ok: false,
+      sessionMs: Number(sessionMs.toFixed(1)),
+      networkMs: Number((performanceNow() - networkStartedAt).toFixed(1)),
+      totalMs: Number((performanceNow() - startedAt).toFixed(1)),
+    });
     const where = base || 'http://localhost:4000';
     throw new ApiError(
       `Cannot reach the GreenCommute API at ${where}. Start the API, then try again.`,

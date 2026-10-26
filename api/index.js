@@ -48,6 +48,7 @@ import { registerMobileRoutes, validateAuthContact } from './mobile.js';
 import { aggregateGreenImpact } from './impact.js';
 import { ensureImpactRecords } from './impact-service.js';
 import { createRideNotificationWorker } from './ride-worker.js';
+import { instrumentedFetch, performanceLoggingEnabled } from './performance.js';
 
 dotenv.config();
 
@@ -85,11 +86,13 @@ if (keyRole(serviceKey) !== 'service_role') {
 
 const supabase = createClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: instrumentedFetch },
 });
 // This client is intentionally public/ephemeral. It is used only for OTP
 // operations; the service-role client above never leaves this server process.
 const publicAuth = createClient(supabaseUrl, anonKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { fetch: instrumentedFetch },
 });
 
 if (new URL(supabaseUrl).hostname.endsWith('onrender.com')) {
@@ -175,6 +178,18 @@ app.use((req, res, next) => {
           method: req.method,
           status: res.statusCode,
           ms: Number(ms.toFixed(1)),
+        }),
+      );
+    }
+    if (performanceLoggingEnabled()) {
+      console.info(
+        JSON.stringify({
+          event: 'performance.api.request',
+          requestId,
+          path,
+          method: req.method,
+          status: res.statusCode,
+          durationMs: Number(ms.toFixed(1)),
         }),
       );
     }
@@ -295,18 +310,30 @@ function health(_req, res) {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 }
 
+let databaseStateCache = null;
+let databaseStatePending = null;
+
 async function databaseState() {
+  if (databaseStateCache && databaseStateCache.expiresAt > Date.now()) {
+    return databaseStateCache.value;
+  }
+  if (databaseStatePending) return databaseStatePending;
+
   const query = supabase.from('organizations').select('id').limit(1);
   const timeout = new Promise((resolve) => setTimeout(() => resolve('down'), 2000));
-  try {
-    const result = await Promise.race([
-      query.then(({ error }) => (error ? 'down' : 'up')),
-      timeout,
-    ]);
-    return result;
-  } catch {
-    return 'down';
-  }
+  databaseStatePending = Promise.race([
+    query.then(({ error }) => (error ? 'down' : 'up')),
+    timeout,
+  ])
+    .catch(() => 'down')
+    .then((value) => {
+      databaseStateCache = { value, expiresAt: Date.now() + 5000 };
+      return value;
+    })
+    .finally(() => {
+      databaseStatePending = null;
+    });
+  return databaseStatePending;
 }
 
 app.get('/', health);
@@ -622,8 +649,8 @@ app.get(
       bookings = bookings.eq('ride.organization_id', orgId);
       orgs = orgs.eq('id', orgId);
     }
-    const invitations = await listInvitations(supabase, orgId);
-    const [organizations, members, rideCount, activeRideCount, bookingCount] = await Promise.all([
+    const [invitations, organizations, members, rideCount, activeRideCount, bookingCount] = await Promise.all([
+      listInvitations(supabase, orgId),
       countRows(orgs),
       countRows(profiles),
       countRows(rides),
@@ -1176,11 +1203,25 @@ app.get(
   '/api/analytics',
   route(async (req, res) => {
     const orgId = scopedOrg(req.admin, queryOrg(req));
+    let orgsQuery = supabase.from('organizations').select('id, name');
+    let ridesQuery = supabase
+      .from('rides')
+      .select('id, organization_id, status, created_at, departure_time');
+    let profilesQuery = supabase.from('profiles').select('id, organization_id, created_at');
+    let requestsQuery = supabase.from('ride_requests').select('ride_id, created_at');
+    if (orgId) {
+      orgsQuery = orgsQuery.eq('id', orgId);
+      ridesQuery = ridesQuery.eq('organization_id', orgId);
+      profilesQuery = profilesQuery.eq('organization_id', orgId);
+      requestsQuery = requestsQuery
+        .select('ride_id, created_at, ride:rides!inner(organization_id)')
+        .eq('ride.organization_id', orgId);
+    }
     const [orgs, rides, profiles, requests] = await Promise.all([
-      supabase.from('organizations').select('id, name'),
-      supabase.from('rides').select('id, organization_id, status, created_at, departure_time'),
-      supabase.from('profiles').select('id, organization_id, created_at'),
-      supabase.from('ride_requests').select('ride_id, created_at'),
+      orgsQuery,
+      ridesQuery,
+      profilesQuery,
+      requestsQuery,
     ]);
     const orgRows = (unwrap(orgs) ?? []).filter((org) => !orgId || org.id === orgId);
     const rideRows = (unwrap(rides) ?? []).filter(
@@ -1218,7 +1259,9 @@ app.get(
       rows.push(record);
       byOrganization.set(record.organization_id, rows);
     }
-    const organizations = unwrap(await supabase.from('organizations').select('id, name')) ?? [];
+    let organizationsQuery = supabase.from('organizations').select('id, name');
+    if (organizationId) organizationsQuery = organizationsQuery.eq('id', organizationId);
+    const organizations = unwrap(await organizationsQuery) ?? [];
     res.json({
       scope: { type: organizationId ? 'organization' : 'platform', organizationId },
       methodologyVersion: 'greencommute-baseline-2026-01',

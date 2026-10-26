@@ -59,6 +59,11 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
       ] as const);
 
   useEffect(() => {
+    if (!canSwitch) {
+      setOrgs([]);
+      setOrgError(null);
+      return undefined;
+    }
     apiJson<Org[] | { rows: Org[] }>('/api/organizations')
       .then((payload) => {
         setOrgs(Array.isArray(payload) ? payload : payload.rows);
@@ -68,7 +73,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
         setOrgs([]);
         setOrgError(err instanceof Error ? err.message : 'Could not load organizations.');
       });
-  }, []);
+  }, [canSwitch]);
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800">

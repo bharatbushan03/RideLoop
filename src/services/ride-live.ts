@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { apiJson } from '@/lib/api';
+import { performanceEvent } from '@/lib/performance';
 import type {
   DriverLocationSample,
   LiveRideSnapshot,
@@ -35,6 +36,7 @@ export function subscribeToRideLiveUpdates(
   onRideStatus: (ride: Partial<LiveRideSnapshot['ride']>) => void,
   onConnection: (connected: boolean) => void,
 ): () => void {
+  const subscribedAt = Date.now();
   const channel = supabase
     .channel(`ride-live:${rideId}`)
     .on(
@@ -46,6 +48,15 @@ export function subscribeToRideLiveUpdates(
         filter: `ride_id=eq.${rideId}`,
       },
       (payload) => {
+        const row = payload.new as Record<string, unknown>;
+        const sourceTime = row.recorded_at ?? row.updated_at;
+        const sourceMs = typeof sourceTime === 'string' ? Date.parse(sourceTime) : NaN;
+        performanceEvent('realtime.update', {
+          rideId,
+          table: 'ride_live_locations',
+          eventType: payload.eventType,
+          latencyMs: Number.isFinite(sourceMs) ? Math.max(0, Date.now() - sourceMs) : null,
+        });
         if (payload.eventType === 'DELETE') {
           onLocation(null);
           return;
@@ -57,6 +68,11 @@ export function subscribeToRideLiveUpdates(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'ride_pickup_points', filter: `ride_id=eq.${rideId}` },
       (payload) => {
+        performanceEvent('realtime.update', {
+          rideId,
+          table: 'ride_pickup_points',
+          eventType: payload.eventType,
+        });
         if (payload.eventType !== 'DELETE') {
           onPickup(payload.new as unknown as RidePickupPoint);
         }
@@ -67,7 +83,15 @@ export function subscribeToRideLiveUpdates(
       { event: 'UPDATE', schema: 'public', table: 'rides', filter: `id=eq.${rideId}` },
       (payload) => onRideStatus(payload.new as unknown as Partial<LiveRideSnapshot['ride']>),
     )
-    .subscribe((status) => onConnection(status === 'SUBSCRIBED'));
+    .subscribe((status) => {
+      const connected = status === 'SUBSCRIBED';
+      performanceEvent('realtime.connection', {
+        rideId,
+        status,
+        subscribeMs: connected ? Date.now() - subscribedAt : null,
+      });
+      onConnection(connected);
+    });
 
   return () => {
     void supabase.removeChannel(channel);

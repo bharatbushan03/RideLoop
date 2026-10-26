@@ -231,7 +231,7 @@ export default function ActiveRideScreen({ route }: Props) {
   };
 
   return (
-    <Screen scroll contentStyle={styles.content}>
+      <Screen scroll performanceName="active-ride" contentStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>

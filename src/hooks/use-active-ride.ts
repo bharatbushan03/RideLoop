@@ -25,6 +25,7 @@ export function useActiveRide(rideId: string) {
 
   useEffect(() => {
     if (!session?.user.id || !rideId) return undefined;
+    const subscribedAt = Date.now();
 
     const unsubscribe = subscribeToRideLiveUpdates(
       rideId,
@@ -52,7 +53,16 @@ export function useActiveRide(rideId: string) {
       },
       (connectedState) => {
         setConnected(connectedState);
-        if (connectedState) void queryClient.invalidateQueries({ queryKey: liveRideKey(rideId) });
+        if (connectedState) {
+          // If the initial request finished after the channel connected, it is
+          // already a current snapshot. Otherwise refresh once to cover the
+          // narrow fetch/subscribe race without creating a duplicate startup
+          // request on every active-ride screen.
+          const state = queryClient.getQueryState<LiveRideSnapshot>(liveRideKey(rideId));
+          if (!state?.dataUpdatedAt || state.dataUpdatedAt <= subscribedAt) {
+            void queryClient.invalidateQueries({ queryKey: liveRideKey(rideId) });
+          }
+        }
       },
     );
 

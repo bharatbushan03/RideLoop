@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { JoinPage, RequireAuth, SignInPage } from './auth';
 import { OrgAdminRegisterPage } from './pages/org-admin-register';
 import Layout from './components/Layout';
+import { performanceEvent } from './lib/performance';
 
 const OverviewPage = lazy(async () => ({
   default: (await import('./pages/console')).OverviewPage,
@@ -44,6 +45,10 @@ function RootRedirect() {
 }
 
 export default function App() {
+  useEffect(() => {
+    performanceEvent('admin.app.ready');
+  }, []);
+
   return (
     <Routes>
       <Route path="/join" element={<JoinPage />} />

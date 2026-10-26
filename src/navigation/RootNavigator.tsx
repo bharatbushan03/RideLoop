@@ -11,6 +11,7 @@ import {
 } from '@/hooks/use-notifications';
 import { usePilotAccess } from '@/hooks/use-pilot';
 import { useAuth } from '@/lib/auth-provider';
+import { performanceEvent } from '@/lib/performance';
 import type {
   EditRideParams,
   RequestSeatParams,
@@ -86,6 +87,7 @@ export function RootNavigator() {
   return (
     <Suspense fallback={<LoadingState fullScreen message="Loading GreenCommute…" />}>
       <NavigationContainer
+        onReady={() => performanceEvent('navigation.ready')}
         linking={{
           prefixes: ['greencommute://'],
           config: { screens: { ActiveRide: 'ride/:rideId' } },

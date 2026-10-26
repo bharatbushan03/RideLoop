@@ -60,6 +60,7 @@
     "ios": "react-native run-ios",
     "start": "react-native start",
     "dev:api": "npm --prefix api start",
+    "perf:api": "node scripts/measure-api.mjs",
     "test": "jest",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

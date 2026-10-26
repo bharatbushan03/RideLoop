@@ -3,7 +3,7 @@ import { OfferRidePanel } from '@/features/rides/OfferRidePanel';
 
 export default function OfferRideScreen() {
   return (
-    <Screen scroll>
+    <Screen scroll performanceName="offer-ride">
       <OfferRidePanel />
     </Screen>
   );

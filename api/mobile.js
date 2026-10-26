@@ -13,6 +13,7 @@ import {
 import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
 import { leaderboardRows } from './gamification.js';
 import { assertRideId, validateLocationInput } from './realtime.js';
+import { instrumentedFetch } from './performance.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const DIRECTIONS = new Set(['to_miet', 'from_miet']);
@@ -35,6 +36,12 @@ const ORGANIZATION_SELECT =
   'id, name, status, transport_hub, transport_hub_lat, transport_hub_lng, config, created_at, updated_at';
 const MOBILITY_CONFIG_SELECT =
   'organization_id, timezone, locale, distance_unit, currency, matching_weights, direction_rules, allowed_vehicle_categories, cancellation_policy, green_factors, languages, ride_notification_config, updated_at';
+const MOBILE_RIDE_SELECT =
+  'id, driver_id, organization_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label, departure_time, seats_available, price_per_km, is_free, status, direction, created_at, updated_at, cost_per_km, estimated_revenue, vehicle_make, vehicle_model, vehicle_plate, avg_distance_km, efficiency_score, distance_routing_method, duration_seconds, rating_multiplier, vehicle_category, estimated_distance_km, estimated_detour_km, departure_timezone, planned_departure_time, started_at, completed_at';
+const LIVE_RIDE_SELECT =
+  'id, driver_id, organization_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label, departure_time, seats_available, is_free, status, direction, planned_departure_time, started_at, completed_at';
+const IMPACT_RIDE_SELECT =
+  'id, organization_id, status, start_lat, start_lng, end_lat, end_lng, vehicle_category, estimated_distance_km, estimated_detour_km';
 export const MOBILE_MEMBER_ACCESS_ERROR =
   'Only active members of a registered organization can use the mobile app.';
 
@@ -588,7 +595,7 @@ export function createRequireUser({ supabase, serviceSupabase = supabase, supaba
 
       const client = createClient(supabaseUrl, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        global: { headers: { Authorization: `Bearer ${token}` } },
+        global: { fetch: instrumentedFetch, headers: { Authorization: `Bearer ${token}` } },
       });
       const profile = await loadOwnProfile(
         client,
@@ -1017,7 +1024,7 @@ async function updateRide(req, res) {
 async function drivingRides(req, res) {
   const { data, error } = await req.user.client
     .from('rides')
-    .select('*')
+    .select(MOBILE_RIDE_SELECT)
     .eq('driver_id', req.user.id)
     .order('departure_time', { ascending: false });
   if (error) throw error;
@@ -1032,7 +1039,7 @@ async function drivingRides(req, res) {
 async function drivingRideItems(req, res) {
   const { data: rides, error: ridesError } = await req.user.client
     .from('rides')
-    .select('*')
+    .select(MOBILE_RIDE_SELECT)
     .eq('driver_id', req.user.id)
     .order('departure_time', { ascending: false });
   if (ridesError) throw ridesError;
@@ -1095,7 +1102,7 @@ async function drivingRideItems(req, res) {
 async function requestedRides(req, res) {
   const { data, error } = await req.user.client
     .from('ride_requests')
-    .select('*, ride:rides(*)')
+    .select(`*, ride:rides!inner(${MOBILE_RIDE_SELECT})`)
     .eq('rider_id', req.user.id)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -1131,7 +1138,7 @@ async function upcomingRide(req, res) {
   const [drivingResult, requestedResult] = await Promise.all([
     req.user.client
       .from('rides')
-      .select('*')
+      .select(MOBILE_RIDE_SELECT)
       .eq('driver_id', req.user.id)
       .eq('status', 'active')
       .gte('departure_time', now)
@@ -1140,9 +1147,11 @@ async function upcomingRide(req, res) {
       .maybeSingle(),
     req.user.client
       .from('ride_requests')
-      .select('status, ride:rides(*)')
+      .select(`status, ride:rides!inner(${MOBILE_RIDE_SELECT})`)
       .eq('rider_id', req.user.id)
       .in('status', ['pending', 'accepted'])
+      .eq('ride.status', 'active')
+      .gte('ride.departure_time', now)
       .order('created_at', { ascending: false }),
   ]);
   if (drivingResult.error) throw drivingResult.error;
@@ -1180,7 +1189,7 @@ async function upcomingRide(req, res) {
 async function loadAuthorizedLiveRide(req, serviceSupabase, rideId) {
   assertRideId(rideId);
   const ride = unwrap(
-    await serviceSupabase.from('rides').select('*').eq('id', rideId).maybeSingle(),
+    await serviceSupabase.from('rides').select(LIVE_RIDE_SELECT).eq('id', rideId).maybeSingle(),
   );
   if (!ride) {
     const error = new Error('Ride not found.');
@@ -1400,7 +1409,7 @@ async function personalImpact(req, res, serviceSupabase) {
     unwrapImpactQuery(
       serviceSupabase
         .from('rides')
-        .select('*')
+        .select(IMPACT_RIDE_SELECT)
         .eq('organization_id', organizationId)
         .eq('driver_id', req.user.id)
         .eq('status', 'completed')
@@ -1421,7 +1430,7 @@ async function personalImpact(req, res, serviceSupabase) {
     ? await unwrapImpactQuery(
         serviceSupabase
           .from('rides')
-          .select('*')
+          .select(IMPACT_RIDE_SELECT)
           .eq('organization_id', organizationId)
           .eq('status', 'completed')
           .in('id', riderRideIds)

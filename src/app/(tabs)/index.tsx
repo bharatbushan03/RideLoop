@@ -3,7 +3,7 @@ import { HomeOverview } from '@/features/home/HomeOverview';
 
 export default function HomeScreen() {
   return (
-    <Screen scroll>
+    <Screen scroll performanceName="home">
       <HomeOverview />
     </Screen>
   );

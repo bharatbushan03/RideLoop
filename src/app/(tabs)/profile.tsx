@@ -3,7 +3,7 @@ import { ProfilePanel } from '@/features/profile/ProfilePanel';
 
 export default function ProfileScreen() {
   return (
-    <Screen scroll>
+    <Screen scroll performanceName="profile">
       <ProfilePanel />
     </Screen>
   );

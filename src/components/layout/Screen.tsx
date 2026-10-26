@@ -1,5 +1,5 @@
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { type ReactNode, useContext } from 'react';
+import { Profiler, type ReactNode, useContext, useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
+import { performanceEvent } from '@/lib/performance';
 
 export type ScreenProps = {
   children: ReactNode;
@@ -18,6 +19,7 @@ export type ScreenProps = {
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   edges?: ('top' | 'right' | 'bottom' | 'left')[];
+  performanceName?: string;
 };
 
 export function Screen({
@@ -26,6 +28,7 @@ export function Screen({
   style,
   contentStyle,
   edges = ['top', 'left', 'right'],
+  performanceName,
 }: ScreenProps) {
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const lastOffsetY = useSharedValue(0);
@@ -60,8 +63,31 @@ export function Screen({
     },
   });
 
+  useEffect(() => {
+    if (!performanceName) return undefined;
+    const task = setTimeout(() => {
+      performanceEvent('screen.ready', { screen: performanceName });
+    }, 0);
+    return () => clearTimeout(task);
+  }, [performanceName]);
+
+  const onRender = (
+    id: string,
+    phase: 'mount' | 'update' | 'nested-update',
+    actualDuration: number,
+    baseDuration: number,
+  ) => {
+    performanceEvent('react.render', {
+      screen: id,
+      phase,
+      actualDurationMs: Number(actualDuration.toFixed(1)),
+      baseDurationMs: Number(baseDuration.toFixed(1)),
+    });
+  };
+
+  let content: ReactNode;
   if (scroll) {
-    return (
+    content = (
       <SafeAreaView style={[styles.safe, style]} edges={edges}>
         <Animated.ScrollView
           contentContainerStyle={[
@@ -78,20 +104,28 @@ export function Screen({
         </Animated.ScrollView>
       </SafeAreaView>
     );
+  } else {
+    content = (
+      <SafeAreaView style={[styles.safe, style]} edges={edges}>
+        <View
+          style={[
+            styles.content,
+            tabBarHeight > 0 ? { paddingBottom: tabBarHeight } : null,
+            contentStyle,
+          ]}
+        >
+          {children}
+        </View>
+      </SafeAreaView>
+    );
   }
 
-  return (
-    <SafeAreaView style={[styles.safe, style]} edges={edges}>
-      <View
-        style={[
-          styles.content,
-          tabBarHeight > 0 ? { paddingBottom: tabBarHeight } : null,
-          contentStyle,
-        ]}
-      >
-        {children}
-      </View>
-    </SafeAreaView>
+  return performanceName ? (
+    <Profiler id={performanceName} onRender={onRender}>
+      {content}
+    </Profiler>
+  ) : (
+    content
   );
 }
 

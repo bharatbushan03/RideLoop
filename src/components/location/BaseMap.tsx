@@ -1,10 +1,11 @@
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Camera, Map, type CameraRef, type MapProps } from '@maplibre/maplibre-react-native';
 
 import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import { env } from '@/lib/env';
+import { performanceEvent, performanceNow } from '@/lib/performance';
 
 type MapRegion = {
   latitude: number;
@@ -41,6 +42,23 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
   ref,
 ) {
   const [mapError, setMapError] = useState<string | null>(null);
+  const mapStartedAt = useRef(performanceNow());
+  const mapReady = useRef(false);
+
+  useEffect(() => {
+    performanceEvent('map.init', { provider: 'maplibre' });
+    return () => performanceEvent('map.unmount', { provider: 'maplibre' });
+  }, []);
+
+  const markMapReady = () => {
+    if (mapReady.current) return;
+    mapReady.current = true;
+    performanceEvent('map.ready', {
+      provider: 'maplibre',
+      durationMs: Number((performanceNow() - mapStartedAt.current).toFixed(1)),
+    });
+    setMapError(null);
+  };
 
   if (!awsMapConfigured()) {
     return (
@@ -64,13 +82,14 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         // Hide the MapLibre logo while keeping provider attribution visible.
         attribution
         logo={false}
-        onDidFinishLoadingMap={() => setMapError(null)}
-        onDidFinishLoadingStyle={() => setMapError(null)}
-        onDidFailLoadingMap={() =>
+        onDidFinishLoadingMap={markMapReady}
+        onDidFinishLoadingStyle={markMapReady}
+        onDidFailLoadingMap={() => {
+          performanceEvent('map.error', { provider: 'maplibre' });
           setMapError(
             'AWS map tiles could not load. Verify the API key allows geo-maps:* in the configured region.',
-          )
-        }
+          );
+        }}
       >
         <Camera
           ref={ref}

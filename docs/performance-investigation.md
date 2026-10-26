@@ -208,3 +208,72 @@ that the endpoint remained healthy.
 6. Enable a local Supabase/PostgreSQL container or provide approved staging diagnostics for query
    plans and connection-pool/lock measurements. `npx supabase status` could not inspect Docker
    because Docker Desktop's Linux engine was unavailable.
+
+## 8. Follow-up instrumentation and measured changes
+
+Follow-up revision: working tree after `f2ea6ac` (2026-10-26). The changes are intentionally
+incremental and keep Supabase/PostgreSQL, RLS, service-role boundaries, realtime ride streams, and
+authoritative lifecycle RPCs intact.
+
+### Instrumentation added
+
+Set `PERF_LOGGING=true` for the API and mobile `PERF_LOGGING=true` / admin
+`VITE_PERF_LOGGING=true` when profiling. Logs are structured and local-only:
+
+- Mobile startup/navigation and screen-ready markers.
+- React Profiler commit duration and base duration for instrumented screens.
+- Mobile/admin API session-read, network, parse, status, and total timing with correlation IDs.
+- API request duration and Supabase gateway/DB request duration (URL paths only; no tokens,
+  bodies, or location payloads).
+- MapLibre initialization, ready, unmount, and error timing.
+- Realtime subscription status, subscribe latency, event type, and live-location freshness.
+
+This separates client/session, network, API-server, Supabase request, render, map, and realtime
+stages. PostgreSQL execution time is still not directly observable from the repository runtime;
+the Supabase request duration includes gateway/database work and must be paired with hosted logs or
+`EXPLAIN (ANALYZE, BUFFERS)` on an approved staging dataset.
+
+### Focused changes
+
+- Removed the first-render `fontsLoaded` null gate; the app uses system fonts and can hide the
+  splash after its first committed render.
+- Avoided a duplicate active-ride invalidation when the initial snapshot completed after the
+  realtime channel connected, while retaining reconnect/app-resume refresh behavior.
+- Reduced mobile list/live/impact payload projections and server-filtered upcoming rider rides.
+- Scoped organization analytics and green-impact organization lookups at the database query,
+  instead of downloading unrelated tenants for Node-side filtering.
+- Parallelized admin summary invitations with count queries and skipped the workspace lookup for
+  organization moderators who cannot switch workspaces.
+- Coalesced concurrent admin session reads.
+- Coalesced repeated readiness checks for five seconds and reused an in-flight readiness probe.
+
+### Same-scenario before/after measurement
+
+Command for both samples: start the API on `127.0.0.1:4000`, then run
+`npm run perf:api` (or set `PERF_PATHS=/api/health/ready PERF_SAMPLES=10`). The script issues
+sequential requests and consumes each response body.
+
+| Revision / condition | Statuses | p50 | p95 |
+| --- | --- | ---: | ---: |
+| Before, no readiness cache | 9 × 200, 1 × 503 | 1,136.76 ms | 2,008.40 ms |
+| After, 5-second in-process cache | 10 × 200 | 2.38 ms | 382.01 ms |
+
+The after sample's first request was the slowest (382.01 ms) and the remaining requests hit the
+cache. The comparison proves the repeated-probe improvement under this local workload; it does not
+prove a hosted database or physical-device improvement. Authenticated journeys, Supabase Query
+Performance/Performance Advisor/Index Advisor output, realtime service metrics, and device frame
+data still require an approved staging project and a representative device.
+
+### Verification after follow-up changes
+
+- `npm test -- --runInBand`: 10 suites, 83 tests passed.
+- `npm --prefix api test`: 43 tests passed.
+- `npm run typecheck`: passed.
+- `npm --prefix frontend run build`: passed; initial admin JS 432.79 kB / 126.91 kB gzip; console
+  chunk 1,478.11 kB / 428.66 kB gzip; MapLibre worker 516.71 kB.
+- `node --check api/index.js; node --check api/mobile.js; node --check api/performance.js`: passed.
+- `npm run lint`: passed with existing warnings and no errors.
+
+No new database migration was added or applied by the follow-up work. The reviewed
+`20261026000002_performance_indexes_and_org_stats.sql` remains pending the existing migration
+approval/deployment process and must be validated with real query plans before production use.
