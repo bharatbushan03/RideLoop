@@ -1,4 +1,4 @@
--- RideLoop: backend ride-publishing validation verification script.
+-- GreenCommute: backend ride-publishing validation verification script.
 --
 -- Asserts the database enforces every "Offer a Ride" business rule:
 --   * seats_available >= 1

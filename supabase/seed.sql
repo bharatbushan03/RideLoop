@@ -37,7 +37,7 @@ begin
       driver_id,
       'authenticated',
       'authenticated',
-      'driver@rideloop.local',
+      'driver@greencommute.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -54,7 +54,7 @@ begin
       rider_id,
       'authenticated',
       'authenticated',
-      'rider@rideloop.local',
+      'rider@greencommute.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -71,7 +71,7 @@ begin
       both_id,
       'authenticated',
       'authenticated',
-      'both@rideloop.local',
+      'both@greencommute.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -99,7 +99,7 @@ begin
     (
       driver_id,
       driver_id,
-      format('{"sub":"%s","email":"driver@rideloop.local"}', driver_id)::jsonb,
+      format('{"sub":"%s","email":"driver@greencommute.local"}', driver_id)::jsonb,
       'email',
       driver_id::text,
       timezone('utc', now()),
@@ -109,7 +109,7 @@ begin
     (
       rider_id,
       rider_id,
-      format('{"sub":"%s","email":"rider@rideloop.local"}', rider_id)::jsonb,
+      format('{"sub":"%s","email":"rider@greencommute.local"}', rider_id)::jsonb,
       'email',
       rider_id::text,
       timezone('utc', now()),
@@ -119,7 +119,7 @@ begin
     (
       both_id,
       both_id,
-      format('{"sub":"%s","email":"both@rideloop.local"}', both_id)::jsonb,
+      format('{"sub":"%s","email":"both@greencommute.local"}', both_id)::jsonb,
       'email',
       both_id::text,
       timezone('utc', now()),
@@ -131,7 +131,7 @@ begin
   update public.profiles
   set
     full_name = 'Dana Driver',
-    email = 'driver@rideloop.local',
+    email = 'driver@greencommute.local',
     role_hint = 'driver',
     verification_status = 'verified',
     account_status = 'active',
@@ -145,7 +145,7 @@ begin
   update public.profiles
   set
     full_name = 'Riley Rider',
-    email = 'rider@rideloop.local',
+    email = 'rider@greencommute.local',
     role_hint = 'rider',
     verification_status = 'pending',
     account_status = 'active',
@@ -155,7 +155,7 @@ begin
   update public.profiles
   set
     full_name = 'Alex Both',
-    email = 'both@rideloop.local',
+    email = 'both@greencommute.local',
     role_hint = 'both',
     verification_status = 'verified',
     account_status = 'active',

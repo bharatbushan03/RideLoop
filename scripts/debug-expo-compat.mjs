@@ -20,7 +20,7 @@ const expoPkg = JSON.parse(
 const sdkMajor = Number(expoPkg.version.split('.')[0]);
 const playStoreMaxSdk = 56;
 
-console.log('\nRideLoop Expo Go compatibility\n');
+console.log('\nGreenCommute Expo Go compatibility\n');
 console.log(`Project SDK: ${sdkMajor} (expo ${expoPkg.version})`);
 console.log(`React Native: ${pkg.dependencies['react-native']}`);
 console.log(`New Architecture: ${appJson.expo.newArchEnabled ?? false}`);

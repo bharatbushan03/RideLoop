@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rideloop-api
+    name: greencommute-api
     runtime: node
     rootDir: api
     buildCommand: npm ci

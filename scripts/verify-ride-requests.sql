@@ -1,4 +1,4 @@
--- RideLoop: ride request flow verification script.
+-- GreenCommute: ride request flow verification script.
 --
 -- Asserts the request_ride / respond_ride_request RPCs enforce every rule:
 --   * authenticated caller (auth context simulated via request.jwt.claim.sub)

@@ -1,4 +1,4 @@
-package com.rideloop.pilot
+package com.greencommute.pilot
 
 import android.os.Bundle
 import com.facebook.react.ReactActivity
@@ -14,7 +14,7 @@ class MainActivity : ReactActivity() {
     super.onCreate(savedInstanceState)
   }
 
-  override fun getMainComponentName(): String = "RideLoop"
+  override fun getMainComponentName(): String = "GreenCommute"
 
   override fun createReactActivityDelegate(): ReactActivityDelegate =
     DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)

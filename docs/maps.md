@@ -1,6 +1,6 @@
 # Maps and location selection
 
-RideLoop uses Amazon Location Service for maps, search, geocoding, and routing. MapLibre Native
+GreenCommute uses Amazon Location Service for maps, search, geocoding, and routing. MapLibre Native
 renders AWS map styles in the mobile app, and MapLibre GL JS renders the admin web map. The mock
 provider is available for local mobile development.
 
@@ -51,7 +51,7 @@ approximate route line between the current location and the next stop. The
 existing Amazon Location integration exposes route summaries, not turn-by-turn
 maneuver instructions, so drivers can hand off the next stop to the installed
 Google Maps/navigation app. The UI labels this handoff explicitly; a line on
-the RideLoop map is not presented as turn-by-turn guidance.
+the GreenCommute map is not presented as turn-by-turn guidance.
 
 ## Components
 

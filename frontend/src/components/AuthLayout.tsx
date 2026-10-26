@@ -11,7 +11,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-[400px]">
         <div className="mb-6 text-center">
-          <p className="text-lg font-semibold tracking-tight text-slate-900">RideLoop</p>
+          <p className="text-lg font-semibold tracking-tight text-slate-900">GreenCommute</p>
           <p className="text-sm text-slate-500">Admin console</p>
         </div>
         <div className="card p-6 shadow-sm sm:p-8">

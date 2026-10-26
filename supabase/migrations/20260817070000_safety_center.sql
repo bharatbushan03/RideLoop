@@ -1,4 +1,4 @@
--- RideLoop Safety Center
+-- GreenCommute Safety Center
 --
 -- Emergency contacts (strictly private), an append-only safety audit log,
 -- user blocks, user safety reports, SOS events, private vehicle details
@@ -564,7 +564,7 @@ begin
       v_request.rider_id,
       'request_accepted',
       'Seat request accepted',
-      'Your RideLoop ride request was accepted.',
+      'Your GreenCommute ride request was accepted.',
       v_ride.id
     );
   else
@@ -572,7 +572,7 @@ begin
       v_request.rider_id,
       'request_rejected',
       'Seat request declined',
-      'Your RideLoop ride request was declined.',
+      'Your GreenCommute ride request was declined.',
       v_ride.id
     );
   end if;

@@ -1,5 +1,5 @@
 /**
- * User blocking and reporting tests for RideLoop
+ * User blocking and reporting tests for GreenCommute
  *
  * Tests user blocking, reporting, and moderation flows.
  * Uses mock Supabase client - no production data dependency.

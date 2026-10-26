@@ -1,4 +1,4 @@
--- RideLoop: Driver verification verification script.
+-- GreenCommute: Driver verification verification script.
 --
 -- Asserts the driver verification backend end to end:
 --   * pilot_config: seed rows, pilot_config_bool defaults (fail-closed), admin toggle

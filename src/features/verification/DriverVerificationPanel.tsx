@@ -85,7 +85,7 @@ export function DriverVerificationPanel({
       <Card title="Verification Progress">
         <Text style={styles.body} numberOfLines={3} ellipsizeMode="tail">
           {driver.required
-            ? 'To publish and offer rides in RideLoop, complete all required verification steps below. Our safety team reviews all documents to ensure rider and driver safety.'
+            ? 'To publish and offer rides in GreenCommute, complete all required verification steps below. Our safety team reviews all documents to ensure rider and driver safety.'
             : 'Driver verification is optional but highly recommended to build trust and earn the Verified Driver badge.'}
         </Text>
 
@@ -114,7 +114,7 @@ export function DriverVerificationPanel({
             <View style={styles.itemInfo}>
               <Text style={styles.itemTitle}>1. Government Identity</Text>
               <Text style={styles.itemDescription}>
-                Basic account identity confirmation for all RIDELOOP members.
+                Basic account identity confirmation for all GREENCOMMUTE members.
               </Text>
             </View>
             <DriverItemBadge status={identity.status} />

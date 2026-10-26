@@ -1,4 +1,4 @@
--- RideLoop: notifications verification script.
+-- GreenCommute: notifications verification script.
 --
 -- Asserts the notification system end to end:
 --   * all seven events produce in-app notifications and push-queue messages
@@ -170,7 +170,7 @@ begin
     and q.token = v_ios_token
     and q.platform = 'ios'
     and q.title = 'Seat request accepted'
-    and q.body = 'Your RideLoop ride request was accepted.'
+    and q.body = 'Your GreenCommute ride request was accepted.'
     and q.data ->> 'type' = 'request_accepted';
   if v_count <> 1 then
     raise exception 'FAIL: rider push message for request_accepted missing';
@@ -205,7 +205,7 @@ begin
   from public.push_queue q
   where q.user_id = v_rider
     and q.title = 'Seat request declined'
-    and q.body = 'Your RideLoop ride request was declined.';
+    and q.body = 'Your GreenCommute ride request was declined.';
   if v_count <> 1 then
     raise exception 'FAIL: rider push message for request_rejected missing';
   end if;

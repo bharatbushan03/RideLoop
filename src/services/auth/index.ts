@@ -10,7 +10,7 @@ import type { Provider } from '@supabase/supabase-js';
 export type AuthChannel = 'email' | 'phone';
 
 /** Deep link the Supabase Auth server redirects to after email/OAuth auth. */
-export const OAUTH_CALLBACK_URL = 'rideloop://auth/callback';
+export const OAUTH_CALLBACK_URL = 'greencommute://auth/callback';
 
 export type SendOtpResult = { ok: true } | { ok: false; error: AuthError };
 export type VerifyOtpResult = { ok: true } | { ok: false; error: AuthError };
@@ -263,7 +263,7 @@ export async function verifyOtp(
  * with a code, which `completeOAuthSignIn` exchanges for a session.
  *
  * OAuth intentionally remains on Supabase because native callback handling
- * depends on Supabase's PKCE exchange and the rideloop:// callback URL.
+ * depends on Supabase's PKCE exchange and the greencommute:// callback URL.
  */
 export async function startOAuthSignIn(provider: Provider): Promise<OAuthStartResult> {
   const configError = ensureConfigured();

@@ -1,4 +1,4 @@
--- RideLoop server-authoritative rewards, cancellation audit, no-show review,
+-- GreenCommute server-authoritative rewards, cancellation audit, no-show review,
 -- completion evidence, and achievement notifications.
 
 create table if not exists public.point_rules (
@@ -366,7 +366,7 @@ begin
         perform public.notify_user(
           v_user,
           'achievement_earned',
-          'New RideLoop achievement',
+          'New GreenCommute achievement',
           format('You earned the %s badge.', v_badge.name),
           p_ride_id
         );

@@ -1,5 +1,5 @@
 /**
- * Notification tests for RideLoop
+ * Notification tests for GreenCommute
  *
  * Tests ride status change notifications, rating reminders, and cancellation alerts.
  * Uses mock Supabase client - no production data dependency.

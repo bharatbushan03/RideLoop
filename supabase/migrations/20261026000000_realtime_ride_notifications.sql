@@ -1,4 +1,4 @@
--- RideLoop real-time ride operations.
+-- GreenCommute real-time ride operations.
 --
 -- Additive migration. Existing rides, ride_requests, notification tables, RLS,
 -- and lifecycle RPCs remain the source of truth. This migration adds:
@@ -559,14 +559,14 @@ begin
   end if;
 
   if v_event_type = 'pickup_reminder' then
-    v_title := 'RideLoop pickup reminder';
-    v_body := format('Your RideLoop pickup is in %s minutes.', coalesce(v_minutes, 15));
+    v_title := 'GreenCommute pickup reminder';
+    v_body := format('Your GreenCommute pickup is in %s minutes.', coalesce(v_minutes, 15));
   elsif v_event_type = 'pickup_final_reminder' then
-    v_title := 'RideLoop pickup soon';
-    v_body := format('Your RideLoop pickup is in %s minutes. Please be ready.', coalesce(v_minutes, 5));
+    v_title := 'GreenCommute pickup soon';
+    v_body := format('Your GreenCommute pickup is in %s minutes. Please be ready.', coalesce(v_minutes, 5));
   elsif v_event_type = 'pickup_time_reached' then
-    v_title := 'RideLoop pickup time';
-    v_body := 'Your scheduled RideLoop pickup time has arrived.';
+    v_title := 'GreenCommute pickup time';
+    v_body := 'Your scheduled GreenCommute pickup time has arrived.';
   else
     return false;
   end if;
@@ -771,7 +771,7 @@ begin
         perform public.emit_ride_notification(
           p_ride_id, v_point.id, v_point.rider_id, 'driver_arrived',
           'Your driver has arrived',
-          'Your driver has arrived at your pickup point. Confirm pickup in RideLoop when you are together.',
+          'Your driver has arrived at your pickup point. Confirm pickup in GreenCommute when you are together.',
           format('pickup:%s:arrived', v_point.id)
         );
       end if;
@@ -795,7 +795,7 @@ begin
       perform public.emit_ride_notification(
         p_ride_id, null, v_user_id, 'destination_approaching',
         'You are approaching your destination',
-        'You are approaching your RideLoop destination.',
+        'You are approaching your GreenCommute destination.',
         format('ride:%s:destination-approaching:%s', p_ride_id, v_user_id)
       );
     end loop;
@@ -953,8 +953,8 @@ begin
     loop
       perform public.emit_ride_notification(
         new.id, null, v_user, 'ride_started',
-        'Your RideLoop ride has started',
-        'Your RideLoop ride has started. Live navigation is available.',
+        'Your GreenCommute ride has started',
+        'Your GreenCommute ride has started. Live navigation is available.',
         format('ride:%s:started:%s', new.id, v_user)
       );
     end loop;

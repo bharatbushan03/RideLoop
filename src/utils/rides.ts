@@ -21,9 +21,9 @@ export function formatRating(ratingAvg: number | null, ratingCount: number | nul
 export function firstName(fullName: string | null | undefined): string {
   const name = (fullName ?? '').trim();
   if (!name) {
-    return 'RIDELOOP member';
+    return 'GREENCOMMUTE member';
   }
-  return name.split(' ')[0] ?? 'RIDELOOP member';
+  return name.split(' ')[0] ?? 'GREENCOMMUTE member';
 }
 
 export function formatDepartureTime(iso: string): string {

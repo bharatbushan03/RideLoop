@@ -74,7 +74,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
     <div className="flex min-h-screen bg-slate-50 text-slate-800">
       <aside className="fixed inset-y-0 left-0 z-20 flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="px-5 py-5">
-          <p className="text-lg font-semibold text-slate-900">RideLoop</p>
+          <p className="text-lg font-semibold text-slate-900">GreenCommute</p>
           <p
             className={`mt-1 text-xs font-medium ${platform ? 'text-indigo-700' : 'text-teal-700'}`}
           >

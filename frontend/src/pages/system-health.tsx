@@ -442,7 +442,7 @@ export function SecurityPage() {
           {expires || 'Not available for local open access'}
         </p>
         <p>
-          <span className="text-slate-500">Other active sessions</span> Not tracked by RideLoop.
+          <span className="text-slate-500">Other active sessions</span> Not tracked by GreenCommute.
         </p>
         <p>
           <span className="text-slate-500">Password</span> Admins sign in with an email link. There

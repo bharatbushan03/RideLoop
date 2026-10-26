@@ -1,4 +1,4 @@
--- RideLoop admin system: role-based access control, admin surfaces, and audit logs.
+-- GreenCommute admin system: role-based access control, admin surfaces, and audit logs.
 --
 -- Roles: user < moderator < admin (user_roles table). Every admin RPC re-checks
 -- the caller's role server-side — frontend role checks are cosmetic only.
@@ -694,12 +694,12 @@ begin
   -- account_status is protected by protect_profile_private_fields for
   -- authenticated sessions; the definer function opts out like
   -- complete_pilot_profile does.
-  perform set_config('rideloop.allow_profile_setup', 'true', true);
+  perform set_config('greencommute.allow_profile_setup', 'true', true);
   update public.profiles
   set account_status = 'suspended'::public.account_status, updated_at = timezone('utc', now())
   where id = p_user_id
   returning * into v_row;
-  perform set_config('rideloop.allow_profile_setup', 'false', true);
+  perform set_config('greencommute.allow_profile_setup', 'false', true);
 
   perform public.log_admin_action(
     'user.suspended',
@@ -746,12 +746,12 @@ begin
     raise exception 'Only suspended accounts can be reactivated' using errcode = 'check_violation';
   end if;
 
-  perform set_config('rideloop.allow_profile_setup', 'true', true);
+  perform set_config('greencommute.allow_profile_setup', 'true', true);
   update public.profiles
   set account_status = 'active'::public.account_status, updated_at = timezone('utc', now())
   where id = p_user_id
   returning * into v_row;
-  perform set_config('rideloop.allow_profile_setup', 'false', true);
+  perform set_config('greencommute.allow_profile_setup', 'false', true);
 
   perform public.log_admin_action(
     'user.reactivated',

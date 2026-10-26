@@ -1,5 +1,5 @@
 /**
- * Admin authorization tests for RideLoop
+ * Admin authorization tests for GreenCommute
  *
  * Tests admin-only actions and authorization enforcement.
  * Uses mock Supabase client - no production data dependency.

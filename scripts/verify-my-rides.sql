@@ -1,4 +1,4 @@
--- RideLoop: My Rides verification script.
+-- GreenCommute: My Rides verification script.
 --
 -- Asserts the My Rides backend end to end:
 --   * rider cancels a PENDING request → request cancelled, driver notified
@@ -299,13 +299,13 @@ begin
 
   perform _set_auth(v_rider);
   select full_name, phone, email into v_contact from public.reveal_ride_contact(v_ride);
-  if v_contact.phone <> '+15550001111' or v_contact.email <> 'driver@rideloop.local' then
+  if v_contact.phone <> '+15550001111' or v_contact.email <> 'driver@greencommute.local' then
     raise exception 'FAIL: rider should reveal the driver''s contact, got % / %', v_contact.phone, v_contact.email;
   end if;
 
   perform _set_auth(v_driver);
   select full_name, phone, email into v_contact from public.reveal_ride_contact(v_ride, v_rider);
-  if v_contact.phone <> '+15550002222' or v_contact.email <> 'rider@rideloop.local' then
+  if v_contact.phone <> '+15550002222' or v_contact.email <> 'rider@greencommute.local' then
     raise exception 'FAIL: driver should reveal the accepted rider''s contact, got % / %', v_contact.phone, v_contact.email;
   end if;
 

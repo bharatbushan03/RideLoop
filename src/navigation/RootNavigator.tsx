@@ -58,7 +58,7 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
-  const { isLoading, isAuthenticated, isProfileComplete } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
   // Server-validated pilot membership. Fail-closed: while pending, the gate
   // shows a loader and access stays denied.
   const { isPilot, isPending: pilotAccessPending } = usePilotAccess();
@@ -70,19 +70,19 @@ export function RootNavigator() {
   useRevokePushOnSignOut();
 
   if (isLoading) {
-    return <LoadingState fullScreen message="Starting RideLoop…" />;
+    return <LoadingState fullScreen message="Starting GreenCommute…" />;
   }
 
-  if (isAuthenticated && isProfileComplete && pilotAccessPending) {
+  if (isAuthenticated && pilotAccessPending) {
     return <LoadingState fullScreen message="Checking pilot access…" />;
   }
 
-  const canAccessPilot = isAuthenticated && isProfileComplete && isPilot;
+  const canAccessPilot = isAuthenticated && isPilot;
 
   return (
     <NavigationContainer
       linking={{
-        prefixes: ['rideloop://'],
+        prefixes: ['greencommute://'],
         config: { screens: { ActiveRide: 'ride/:rideId' } },
       }}
     >
@@ -94,7 +94,7 @@ export function RootNavigator() {
           },
         }}
       >
-        {!isAuthenticated || !isProfileComplete ? (
+        {!isAuthenticated ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />
         ) : canAccessPilot ? (
           <Stack.Screen name="Main" component={TabNavigator} />

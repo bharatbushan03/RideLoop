@@ -96,7 +96,9 @@ function mapShortWindowsRoot(targetDir) {
 
   const existing = existingSubstDrive(targetDir);
   if (existing) {
-    console.log(`Using ${existing[0]}: for the Android build so native paths stay under the Windows limit.`);
+    console.log(
+      `Using ${existing[0]}: for the Android build so native paths stay under the Windows limit.`,
+    );
     return existing;
   }
 
@@ -127,7 +129,11 @@ function withActiveArchOnly(userArgs) {
 
   const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
   const modeIndex = userArgs.indexOf('--mode');
-  const mode = modeFlag ? modeFlag.slice('--mode='.length) : modeIndex >= 0 ? userArgs[modeIndex + 1] : 'debug';
+  const mode = modeFlag
+    ? modeFlag.slice('--mode='.length)
+    : modeIndex >= 0
+      ? userArgs[modeIndex + 1]
+      : 'debug';
   if (mode && mode !== 'debug') {
     return userArgs;
   }
@@ -135,7 +141,7 @@ function withActiveArchOnly(userArgs) {
   return [...userArgs, '--active-arch-only'];
 }
 
-const APPLICATION_ID = 'com.rideloop.pilot';
+const APPLICATION_ID = 'com.greencommute.pilot';
 
 function normalizeFingerprint(value) {
   return value.replace(/[^0-9a-f]/gi, '').toLowerCase();
@@ -144,7 +150,11 @@ function normalizeFingerprint(value) {
 function resolveKeytool() {
   const javaHome = process.env.JAVA_HOME;
   if (javaHome) {
-    const candidate = path.join(javaHome, 'bin', process.platform === 'win32' ? 'keytool.exe' : 'keytool');
+    const candidate = path.join(
+      javaHome,
+      'bin',
+      process.platform === 'win32' ? 'keytool.exe' : 'keytool',
+    );
     if (fs.existsSync(candidate)) {
       return candidate;
     }
@@ -178,6 +188,45 @@ function connectedDeviceSerials() {
     .filter(Boolean);
 }
 
+function localApiPort() {
+  const configuredUrl = process.env.API_URL?.trim();
+  if (!configuredUrl) {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(configuredUrl);
+  } catch {
+    return null;
+  }
+
+  if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(parsed.hostname)) {
+    return null;
+  }
+
+  const port = Number(parsed.port || (parsed.protocol === 'https:' ? 443 : 80));
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
+}
+
+function forwardLocalApiPort() {
+  const port = localApiPort();
+  if (!port || port === 80 || port === 443) {
+    return;
+  }
+
+  for (const serial of connectedDeviceSerials()) {
+    const result = spawnSync(adbPath, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`], {
+      encoding: 'utf8',
+    });
+    if (result.status === 0) {
+      console.log(`Forwarded device localhost:${port} to the computer for ${serial}.`);
+    } else {
+      console.warn(`Could not forward device localhost:${port} for ${serial}.`);
+    }
+  }
+}
+
 function installedCertificateSha256(serial) {
   const result = spawnSync(adbPath, ['-s', serial, 'shell', 'dumpsys', 'package', APPLICATION_ID], {
     encoding: 'utf8',
@@ -194,7 +243,11 @@ function installedCertificateSha256(serial) {
 function uninstallMismatchedDebugInstalls(userArgs) {
   const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
   const modeIndex = userArgs.indexOf('--mode');
-  const mode = modeFlag ? modeFlag.slice('--mode='.length) : modeIndex >= 0 ? userArgs[modeIndex + 1] : 'debug';
+  const mode = modeFlag
+    ? modeFlag.slice('--mode='.length)
+    : modeIndex >= 0
+      ? userArgs[modeIndex + 1]
+      : 'debug';
   if (mode !== 'debug') {
     return;
   }
@@ -226,7 +279,11 @@ function sameProjectRoot(header, directory) {
     return false;
   }
 
-  const normalize = (value) => path.resolve(value).replace(/[\\/]+$/g, '').toLowerCase();
+  const normalize = (value) =>
+    path
+      .resolve(value)
+      .replace(/[\\/]+$/g, '')
+      .toLowerCase();
   return normalize(header) === normalize(directory);
 }
 
@@ -311,7 +368,9 @@ async function ensurePackager(directory, port) {
     process.exit(1);
   }
 
-  console.log('Starting Metro from the project directory. The native build still uses the short drive.');
+  console.log(
+    'Starting Metro from the project directory. The native build still uses the short drive.',
+  );
   startPackagerWindow(directory, port);
 
   const deadline = Date.now() + 90000;
@@ -333,6 +392,7 @@ async function ensurePackager(directory, port) {
 
 const args = withActiveArchOnly(process.argv.slice(2));
 uninstallMismatchedDebugInstalls(args);
+forwardLocalApiPort();
 const buildRoot = mapShortWindowsRoot(rootDir);
 const port = metroPort(args);
 

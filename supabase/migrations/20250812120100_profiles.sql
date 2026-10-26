@@ -1,4 +1,4 @@
--- RideLoop profiles (1:1 with auth.users)
+-- GreenCommute profiles (1:1 with auth.users)
 -- Private verification / account fields are never exposed via public_profiles.
 
 create table public.profiles (

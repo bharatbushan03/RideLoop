@@ -1,10 +1,10 @@
-# RideLoop upgrade gap analysis and implementation plan
+# GreenCommute upgrade gap analysis and implementation plan
 
 Date: 2026-10-24
 
 ## Verified repository state
 
-RideLoop is an existing three-app system:
+GreenCommute is an existing three-app system:
 
 - `src/` — React Native 0.88 / TypeScript mobile app using React Navigation, TanStack Query, Zustand, React Native Keychain, MapLibre, and Supabase-backed sessions.
 - `api/` — Express API. Mobile ride/profile/lifecycle requests use an authenticated bearer token; admin endpoints use the API service-role client and server-side role checks.

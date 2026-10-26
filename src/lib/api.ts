@@ -19,8 +19,31 @@ type ApiErrorPayload = {
 function apiBaseUrl(): string {
   const baseUrl = env.apiUrl.trim().replace(/\/+$/, '');
   if (!baseUrl) {
-    throw new ApiError('RideLoop API is not configured. Set API_URL in .env and restart Metro.', 0);
+    throw new ApiError(
+      'GreenCommute API is not configured. Set API_URL in .env and restart Metro.',
+      0,
+    );
   }
+
+  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(baseUrl)) {
+    throw new ApiError(
+      'API_URL is invalid. Use a full URL such as http://localhost:4000, then restart Metro.',
+      0,
+    );
+  }
+
+  try {
+    const parsed = new URL(baseUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
+      throw new Error('unsupported protocol or missing host');
+    }
+  } catch {
+    throw new ApiError(
+      'API_URL is invalid. Use a full URL such as http://localhost:4000, then restart Metro.',
+      0,
+    );
+  }
+
   return baseUrl;
 }
 
@@ -35,7 +58,7 @@ function errorMessage(payload: ApiErrorPayload): string {
 }
 
 /**
- * Calls the RideLoop API with the current Supabase access token, when one is
+ * Calls the GreenCommute API with the current Supabase access token, when one is
  * available. Supabase remains the source of session truth; the API receives
  * the session only as a bearer credential.
  */

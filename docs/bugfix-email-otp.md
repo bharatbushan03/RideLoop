@@ -71,7 +71,7 @@ Verify:
 
 ```html
 <h2>Your verification code</h2>
-<p>Enter this code to sign in to RideLoop:</p>
+<p>Enter this code to sign in to GreenCommute:</p>
 <h1 style="font-size: 32px; font-weight: bold;">{{ .Token }}</h1>
 <p>This code expires in 10 minutes.</p>
 ```
@@ -106,7 +106,7 @@ Verify:
 
 - OAuth (Google sign-in) still uses magic links correctly - this fix only affects email OTP
 - Phone OTP was already working correctly (no changes needed)
-- Deep linking (`rideloop://auth/callback`) is still used for OAuth flows
+- Deep linking (`greencommute://auth/callback`) is still used for OAuth flows
 
 ## Verification Checklist
 

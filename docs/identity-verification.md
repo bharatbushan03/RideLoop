@@ -1,6 +1,6 @@
 # Identity verification architecture
 
-RideLoop separates **authentication** (contact OTP) from **identity verification** (KYC / government ID). The app never claims government-ID verification unless the backend sets `verification_status = verified`.
+GreenCommute separates **authentication** (contact OTP) from **identity verification** (KYC / government ID). The app never claims government-ID verification unless the backend sets `verification_status = verified`.
 
 ## Status model
 
@@ -57,7 +57,7 @@ Register in `services/verification/index.ts`.
 
 - Users read own verification rows via RLS
 - Users start verification via `start_identity_verification()` RPC only
-- `protect_profile_private_fields` trigger blocks client self-updates to `verification_status` (sync RPCs bypass via `rideloop.sync_verification_status`)
+- `protect_profile_private_fields` trigger blocks client self-updates to `verification_status` (sync RPCs bypass via `greencommute.sync_verification_status`)
 - Admins listed in `pilot_admins` may call `admin_review_verification()` and `admin_list_pending_verifications()`
 - `handle_verification_provider_callback()` is **service_role only** (future webhooks)
 
@@ -73,7 +73,7 @@ Smoke-tests pending → admin approve → profile sync → `public_profiles.iden
 
 1. User opens **Account → Identity verification → Start verification**
 2. Row created with `status = pending`, `provider = manual`
-3. Pilot admin (seed: `driver@rideloop.local`) opens **Pilot admin review queue**
+3. Pilot admin (seed: `driver@greencommute.local`) opens **Pilot admin review queue**
 4. Admin approves / rejects / expires
 5. Profile `verification_status` syncs via trigger; UI reads backend state
 
@@ -88,5 +88,5 @@ Smoke-tests pending → admin approve → profile sync → `public_profiles.iden
 ## UI rules
 
 - **Authentication:** “Your contact information has been verified.”
-- **Identity (verified only):** “Your identity has been verified.” / “Government ID verification confirmed by RideLoop.”
+- **Identity (verified only):** “Your identity has been verified.” / “Government ID verification confirmed by GreenCommute.”
 - Other users see at most `identity_verified: true` on `public_profiles` — never KYC details

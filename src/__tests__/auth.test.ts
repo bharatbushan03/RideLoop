@@ -1,5 +1,5 @@
 /**
- * Authentication tests for RideLoop
+ * Authentication tests for GreenCommute
  *
  * Tests OTP sign-in, sign-out, profile completion flow, and resilient fallbacks.
  * Uses mock Supabase client - no production data dependency.

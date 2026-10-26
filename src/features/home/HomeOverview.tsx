@@ -104,7 +104,7 @@ export function HomeOverview() {
             <Text style={styles.brandMarkText}>R</Text>
           </View>
           <View>
-            <Text style={styles.brandName}>RideLoop</Text>
+            <Text style={styles.brandName}>GreenCommute</Text>
           </View>
           <View style={styles.topBarActions}>
             <Pressable
@@ -227,7 +227,7 @@ export function HomeOverview() {
       ) : null}
 
       {achievements ? (
-        <Card title="Your RideLoop achievements" variant="elevated">
+        <Card title="Your GreenCommute achievements" variant="elevated">
           <Text style={styles.impactHeadline}>{achievements.points} points</Text>
           <Text style={styles.actionDescription}>
             {achievements.badges.length > 0

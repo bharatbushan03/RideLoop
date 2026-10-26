@@ -24,7 +24,7 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   } catch {
     const where = base || 'http://localhost:4000';
     throw new ApiError(
-      `Cannot reach the RideLoop API at ${where}. Start the API, then try again.`,
+      `Cannot reach the GreenCommute API at ${where}. Start the API, then try again.`,
       0,
     );
   }
@@ -34,7 +34,7 @@ export async function apiJson<T>(path: string, init: RequestInit = {}): Promise<
   const response = await api(path, init);
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    if (!devOpen) window.dispatchEvent(new Event('rideloop-session-expired'));
+    if (!devOpen) window.dispatchEvent(new Event('greencommute-session-expired'));
     throw new ApiError('Your session has expired. Sign in again.', 401);
   }
   if (!response.ok) {

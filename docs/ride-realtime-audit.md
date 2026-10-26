@@ -1,4 +1,4 @@
-# RideLoop real-time ride audit
+# GreenCommute real-time ride audit
 
 Audited on **October 26, 2026** before implementing the real-time ride flow.
 

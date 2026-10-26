@@ -17,7 +17,7 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const testEmail = `auth-test-${Date.now()}@rideloop.local`;
+const testEmail = `auth-test-${Date.now()}@greencommute.local`;
 
 function assert(condition, message) {
   if (!condition) {
@@ -26,7 +26,7 @@ function assert(condition, message) {
 }
 
 async function main() {
-  console.log('RideLoop auth verification\n');
+  console.log('GreenCommute auth verification\n');
 
   const { data: otpData, error: otpError } = await admin.auth.admin.generateLink({
     type: 'magiclink',

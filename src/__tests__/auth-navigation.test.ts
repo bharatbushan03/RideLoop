@@ -4,11 +4,11 @@ import { isProfileComplete } from '@/utils/profile';
 
 describe('getInitialAuthRoute', () => {
   it('opens signed-out users on sign-in', () => {
-    expect(getInitialAuthRoute(false, false)).toBe('SignIn');
+    expect(getInitialAuthRoute()).toBe('SignIn');
   });
 
-  it('keeps signed-in users without a profile in profile setup', () => {
-    expect(getInitialAuthRoute(true, false)).toBe('CreateProfile');
+  it('does not send an authenticated flow to profile setup', () => {
+    expect(getInitialAuthRoute()).toBe('SignIn');
   });
 
   it('treats an admin-provisioned invited profile as complete', () => {

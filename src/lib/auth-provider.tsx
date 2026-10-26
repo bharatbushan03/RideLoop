@@ -78,7 +78,7 @@ async function fetchMobileMe(): Promise<MobileMeResponse> {
     await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
   }
 
-  throw new Error('Unable to load your RideLoop profile.');
+  throw new Error('Unable to load your GreenCommute profile.');
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

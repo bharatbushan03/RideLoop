@@ -1351,7 +1351,7 @@ async function personalImpact(req, res, serviceSupabase) {
   const organizationId = req.user.profile.organization_id;
   if (!organizationId) {
     res.json({
-      methodologyVersion: 'rideloop-baseline-2026-01',
+      methodologyVersion: 'greencommute-baseline-2026-01',
       trips: 0,
       passengerKm: 0,
       vehicleTripsAvoided: 0,
@@ -1448,7 +1448,7 @@ async function leaderboard(req, res, serviceSupabase) {
   res.json({
     rows: ranked.map((row, index) => ({
       rank: row.rank,
-      displayName: `RideLoop member ${index + 1}`,
+      displayName: `GreenCommute member ${index + 1}`,
       points: row.points,
       isSelf: row.user_id === req.user.id,
     })),

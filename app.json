@@ -1,22 +1,22 @@
 {
-  "name": "RideLoop",
-  "displayName": "RIDELOOP",
+  "name": "GreenCommute",
+  "displayName": "GREENCOMMUTE",
   "expo": {
-    "name": "RIDELOOP",
-    "slug": "rideloop",
+    "name": "GREENCOMMUTE",
+    "slug": "greencommute",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "rideloop",
+    "scheme": "greencommute",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.rideloop.pilot",
+      "bundleIdentifier": "com.greencommute.pilot",
       "infoPlist": {
         "UIBackgroundModes": ["remote-notification"],
-        "NSLocationWhenInUseUsageDescription": "RideLoop uses your location during an active ride to share live progress and detect pickup arrival.",
-        "NSUserNotificationUsageDescription": "RideLoop sends pickup, arrival, and ride status notifications."
+        "NSLocationWhenInUseUsageDescription": "GreenCommute uses your location during an active ride to share live progress and detect pickup arrival.",
+        "NSUserNotificationUsageDescription": "GreenCommute sends pickup, arrival, and ride status notifications."
       },
       "buildConfiguration": [
         {
@@ -24,7 +24,7 @@
           "developmenToolchain": "Xcode",
           "options": {
             "codeSignStyle": "Manual",
-            "bundleIdentifier": "com.rideloop.pilot",
+            "bundleIdentifier": "com.greencommute.pilot",
             "developmentTeam": ""
           },
           "iosTeamProfile": "",
@@ -35,13 +35,13 @@
           "developmenToolchain": "Xcode",
           "options": {
             "codeSignStyle": "Automatic",
-            "bundleIdentifier": "com.rideloop.pilot",
+            "bundleIdentifier": "com.greencommute.pilot",
             "developmentTeam": "[YOUR_TEAM_ID]",
             "provisioningProfiles": {
-              "com.rideloop.pilot": "rideloop-release-provisioning"
+              "com.greencommute.pilot": "greencommute-release-provisioning"
             }
           },
-          "iosTeamProfile": "rideloop-release-profile",
+          "iosTeamProfile": "greencommute-release-profile",
           "xcconfig": "ios/Release.xcconfig"
         }
       ]
@@ -53,7 +53,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "com.rideloop.pilot",
+      "package": "com.greencommute.pilot",
       "predictiveBackGestureEnabled": false,
       "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE", "POST_NOTIFICATIONS"],
       "versionCode": 2,
@@ -90,7 +90,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "RIDELOOP uses your photo library for optional profile pictures."
+          "photosPermission": "GREENCOMMUTE uses your photo library for optional profile pictures."
         }
       ]
     ],
@@ -99,7 +99,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "rideloop-closed-pilot"
+        "projectId": "greencommute-closed-pilot"
       }
     },
     "eas": {

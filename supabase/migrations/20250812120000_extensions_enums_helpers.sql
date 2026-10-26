@@ -1,4 +1,4 @@
--- RideLoop closed-pilot schema: extensions, enums, shared helpers
+-- GreenCommute closed-pilot schema: extensions, enums, shared helpers
 -- Timestamp: 20250812120000
 
 create extension if not exists "pgcrypto";

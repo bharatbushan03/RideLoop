@@ -1,13 +1,13 @@
 import type { RideSearchFilters } from '@/types/rides';
 
-export const APP_NAME = 'RideLoop';
+export const APP_NAME = 'GreenCommute';
 export const APP_TAGLINE = 'Share the seats you already have.';
 
 export const PILOT_COPY = {
   badge: 'Closed pilot',
   welcomeTitle: 'Carpools for routes you already drive',
   welcomeBody:
-    'RideLoop matches drivers with spare seats to riders headed the same way — invite-only for this pilot.',
+    'GreenCommute matches drivers with spare seats to riders headed the same way — invite-only for this pilot.',
   matchingComingSoon: 'Route matching considers pickup, destination, timing, and direction.',
 } as const;
 
@@ -59,6 +59,6 @@ export const QUERY_KEYS = {
 } as const;
 
 export const SECURE_STORAGE_KEYS = {
-  authSession: 'rideloop.auth.session',
-  onboardingComplete: 'rideloop.onboarding.complete',
+  authSession: 'greencommute.auth.session',
+  onboardingComplete: 'greencommute.onboarding.complete',
 } as const;

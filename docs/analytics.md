@@ -1,4 +1,4 @@
-# RideLoop pilot analytics
+# GreenCommute pilot analytics
 
 Privacy-conscious product analytics for the closed pilot. The design goal: answer
 product questions (conversion, matching, retention) **without** building a profile of

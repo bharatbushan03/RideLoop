@@ -260,7 +260,7 @@ export default function ActiveRideScreen({ route }: Props) {
             Location permission is required for live pickup arrival.
           </Text>
           <Text style={styles.warningText}>
-            Open system settings, allow location while using RideLoop, then reopen this ride.
+            Open system settings, allow location while using GreenCommute, then reopen this ride.
           </Text>
           <Button
             label="Open settings"

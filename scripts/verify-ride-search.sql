@@ -1,4 +1,4 @@
--- RideLoop: backend ride-search verification script.
+-- GreenCommute: backend ride-search verification script.
 --
 -- Asserts search_rides() enforces every "Find Ride" business rule:
 --   * radius matching around the rider's start and destination

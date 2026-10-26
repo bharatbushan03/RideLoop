@@ -58,3 +58,36 @@ test('worker marks cancelled or rescheduled jobs complete without retrying', asy
     'complete_ride_notification_job',
   ]);
 });
+
+test('worker retries transient Supabase transport failures before logging an error', async () => {
+  let claimAttempts = 0;
+  const errors = [];
+  const client = {
+    async rpc(name) {
+      if (name === 'claim_ride_notification_jobs') {
+        claimAttempts += 1;
+        if (claimAttempts < 3) {
+          return {
+            data: null,
+            error: { message: 'TypeError: fetch failed', details: 'read ECONNRESET' },
+          };
+        }
+        return { data: [], error: null };
+      }
+      return { data: true, error: null };
+    },
+  };
+  const worker = createRideNotificationWorker({
+    client,
+    startImmediately: false,
+    intervalMs: 60_000,
+    rpcRetryBaseDelayMs: 0,
+    logger: { error: (...args) => errors.push(args) },
+  });
+
+  await worker.tick();
+  worker.stop();
+
+  assert.equal(claimAttempts, 3);
+  assert.equal(errors.length, 0);
+});

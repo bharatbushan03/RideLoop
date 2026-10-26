@@ -73,7 +73,7 @@ export function VerificationPanel({ onOpenAdmin, showAdminLink }: VerificationPa
 
       <Card
         title="Closed pilot notice"
-        subtitle="RIDELOOP does not perform government ID checks in this build. Submitting starts a manual pilot review — not automated KYC."
+        subtitle="GREENCOMMUTE does not perform government ID checks in this build. Submitting starts a manual pilot review — not automated KYC."
       />
 
       {canStart ? (

@@ -99,7 +99,7 @@ export default function EditProfileScreen() {
   return (
     <Screen scroll>
       <View style={styles.container}>
-        <Text style={styles.subtitle}>Keep your RideLoop profile details up to date.</Text>
+        <Text style={styles.subtitle}>Keep your GreenCommute profile details up to date.</Text>
 
         <Pressable
           accessibilityRole="button"

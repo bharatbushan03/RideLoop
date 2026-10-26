@@ -7,7 +7,6 @@ import SignInScreen from '@/app/(auth)/sign-in';
 import EnterOtpScreen from '@/app/(auth)/enter-otp';
 import CreateProfileScreen from '@/app/(auth)/create-profile';
 
-import { useAuth } from '@/lib/auth-provider';
 import { getInitialAuthRoute } from './auth-routes';
 
 export type AuthStackParamList = {
@@ -20,11 +19,7 @@ export type AuthStackParamList = {
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 export function AuthNavigator() {
-  const { session, isProfileComplete } = useAuth();
-
-  // New installs should open on sign-in. A signed-in member who still needs to
-  // finish onboarding must continue to the profile form instead.
-  const initialRoute = getInitialAuthRoute(Boolean(session), isProfileComplete);
+  const initialRoute = getInitialAuthRoute();
 
   return (
     <Stack.Navigator

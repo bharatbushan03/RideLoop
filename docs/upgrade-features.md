@@ -1,4 +1,4 @@
-# RideLoop upgrade implementation notes
+# GreenCommute upgrade implementation notes
 
 ## Database migration order
 
@@ -65,7 +65,7 @@ aggregation cannot double count it.
 - every result stores methodology version, distance source, uncertainty, and
   assumptions.
 
-The default factor set is a configurable RideLoop baseline. It is not direct
+The default factor set is a configurable GreenCommute baseline. It is not direct
 measurement and must be replaced or reviewed by the operating organization
 before external sustainability claims.
 

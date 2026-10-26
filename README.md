@@ -1,6 +1,6 @@
-# RIDELOOP
+# GREENCOMMUTE
 
-Closed-pilot MVP for **RIDELOOP**, a carpool app that connects drivers who already have spare seats with riders traveling the same route.
+Closed-pilot MVP for **GREENCOMMUTE**, a carpool app that connects drivers who already have spare seats with riders traveling the same route.
 
 The repo has three apps:
 
@@ -87,17 +87,17 @@ npm --prefix frontend ci
 
 Mobile values live in the root `.env`. They are inlined at build time. Restart Metro after changing them.
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `SUPABASE_URL` | Yes, for a live backend | Supabase project URL |
-| `SUPABASE_ANON_KEY` | Yes, for a live backend | Supabase anon/public key |
-| `API_URL` | Yes | API origin, for example `http://localhost:4000` |
-| `AWS_LOCATION_API_KEY` | Yes, for map tiles | Amazon Location API key |
-| `AWS_LOCATION_REGION` | Yes, for map tiles | AWS Region, such as `us-east-1` |
-| `AWS_MAP_STYLE_ID` | Optional | AWS map style; defaults to `Standard` |
-| `MAPS_USE_MOCK` | Optional | `true` uses the mock map provider outside production |
-| `APP_ENV` | Optional | `development`, `staging`, or `production` |
-| `PILOT_NAME` | Optional | Pilot badge label |
+| Variable               | Required                | Description                                          |
+| ---------------------- | ----------------------- | ---------------------------------------------------- |
+| `SUPABASE_URL`         | Yes, for a live backend | Supabase project URL                                 |
+| `SUPABASE_ANON_KEY`    | Yes, for a live backend | Supabase anon/public key                             |
+| `API_URL`              | Yes                     | API origin, for example `http://localhost:4000`      |
+| `AWS_LOCATION_API_KEY` | Yes, for map tiles      | Amazon Location API key                              |
+| `AWS_LOCATION_REGION`  | Yes, for map tiles      | AWS Region, such as `us-east-1`                      |
+| `AWS_MAP_STYLE_ID`     | Optional                | AWS map style; defaults to `Standard`                |
+| `MAPS_USE_MOCK`        | Optional                | `true` uses the mock map provider outside production |
+| `APP_ENV`              | Optional                | `development`, `staging`, or `production`            |
+| `PILOT_NAME`           | Optional                | Pilot badge label                                    |
 
 A phone cannot reach `localhost` on your computer. Use the computer’s LAN address in `API_URL` when installing on a physical device.
 
@@ -145,11 +145,11 @@ Copy the API URL and anon key into the root `.env` and `api/.env`. Do not run `s
 
 Local demo accounts from the seed:
 
-| Email | Password | Role hint |
-| --- | --- | --- |
-| `driver@rideloop.local` | `password123` | driver |
-| `rider@rideloop.local` | `password123` | rider |
-| `both@rideloop.local` | `password123` | both |
+| Email                       | Password      | Role hint |
+| --------------------------- | ------------- | --------- |
+| `driver@greencommute.local` | `password123` | driver    |
+| `rider@greencommute.local`  | `password123` | rider     |
+| `both@greencommute.local`   | `password123` | both      |
 
 Local OTP mail is captured by Mailpit at `http://127.0.0.1:54324` on the computer running Supabase, not on the phone.
 
@@ -228,6 +228,8 @@ npm run android
 
 On Windows, that command maps the repo to a short drive letter so native build paths stay under the Windows 260-character limit. Leave that mapping in place between runs.
 
+When `API_URL` uses `http://localhost:4000`, `npm run android` forwards that port to connected Android devices over USB. For a device that is not connected over USB, use the computer’s LAN address instead, such as `http://10.0.0.12:4000`, and restart Metro.
+
 Other Android commands:
 
 ```bash
@@ -251,12 +253,12 @@ React Navigation, not Expo Router, owns the screens. Screen modules live under `
 
 Signed-out flow:
 
-| Screen | Purpose |
-| --- | --- |
-| Sign in | Default first screen; join with an invite or use email and password |
-| Welcome | Optional pilot intro and sign-in entry |
-| Enter code | Verify the one-time code |
-| Create profile | Name, contact, role, optional photo |
+| Screen         | Purpose                                                             |
+| -------------- | ------------------------------------------------------------------- |
+| Sign in        | Default first screen; join with an invite or use email and password |
+| Welcome        | Optional pilot intro and sign-in entry                              |
+| Enter code     | Verify the one-time code                                            |
+| Create profile | Name, contact, role, optional photo                                 |
 
 Signed-in tabs: Home, Find Ride, Offer Ride, and My Rides. Profile, verification, admin review, and account are reachable from those screens and are hidden from the tab bar.
 

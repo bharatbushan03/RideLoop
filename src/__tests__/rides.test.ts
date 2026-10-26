@@ -1,5 +1,5 @@
 /**
- * Ride lifecycle tests for RideLoop
+ * Ride lifecycle tests for GreenCommute
  *
  * Tests ride creation, status transitions (active, in_progress, completed, cancelled),
  * ride requests, editing, and cancellation.

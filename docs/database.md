@@ -1,4 +1,4 @@
-# RideLoop database schema & security model
+# GreenCommute database schema & security model
 
 Closed-pilot PostgreSQL schema for Supabase. Payments and chat are intentionally out of scope; matching, impact, lifecycle review, and rewards are documented in `docs/upgrade-features.md` and layered on through additive migrations.
 
@@ -23,9 +23,9 @@ Local-only demo rows are in `supabase/seed.sql` (enabled via `[db.seed]` in `sup
 
 | Email                   | Password      | Role hint |
 | ----------------------- | ------------- | --------- |
-| `driver@rideloop.local` | `password123` | driver    |
-| `rider@rideloop.local`  | `password123` | rider     |
-| `both@rideloop.local`   | `password123` | both      |
+| `driver@greencommute.local` | `password123` | driver    |
+| `rider@greencommute.local`  | `password123` | rider     |
+| `both@greencommute.local`   | `password123` | both      |
 
 ## Entity overview
 

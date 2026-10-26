@@ -1,5 +1,5 @@
 /**
- * Rating tests for RideLoop
+ * Rating tests for GreenCommute
  *
  * Tests rating submission, rating rules, and rating states.
  * Uses mock Supabase client - no production data dependency.

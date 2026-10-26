@@ -1,5 +1,5 @@
 /**
- * RideLoop Design System - Natural & Professional
+ * GreenCommute Design System - Natural & Professional
  *
  * A clean, professional design system with natural, sophisticated colors.
  * Emphasizes trust, safety, and community coordination with a refined aesthetic.

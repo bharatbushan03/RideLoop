@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth-provider';
 import { sendOtp, verifyOtp } from '@/services/auth';
 import type { AuthStackParamList } from '@/navigation';
 import { useAuthStore } from '@/stores/auth-store';
-import { isProfileComplete as checkProfileComplete, maskContact } from '@/utils/profile';
+import { maskContact } from '@/utils/profile';
 
 type EnterOtpScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'EnterOtp'>;
 
@@ -67,16 +67,11 @@ export default function EnterOtpScreen() {
     }
 
     // Refresh profile right after verification
-    const profile = await refreshProfile();
+    await refreshProfile();
     setLoading(false);
 
-    if (checkProfileComplete(profile)) {
-      // RootNavigator observes the updated auth/profile state and swaps the
-      // auth stack for Main. Main is not a route owned by AuthNavigator.
-    } else {
-      // New user or incomplete profile, go to create profile
-      navigation.replace(routes.createProfile);
-    }
+    // RootNavigator observes the authenticated session and sends the user into
+    // the app flow. Auth verification must not force profile setup first.
   };
 
   const handleResend = async () => {

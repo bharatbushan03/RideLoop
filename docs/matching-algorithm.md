@@ -1,4 +1,4 @@
-# RideLoop matching algorithm
+# GreenCommute matching algorithm
 
 ## Goal
 

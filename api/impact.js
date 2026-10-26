@@ -1,4 +1,4 @@
-export const GREEN_METHODOLOGY_VERSION = 'rideloop-baseline-2026-01';
+export const GREEN_METHODOLOGY_VERSION = 'greencommute-baseline-2026-01';
 
 // These are intentionally configurable methodology defaults, not measured fuel
 // consumption or a claim of legal/regulatory compliance. Organizations should

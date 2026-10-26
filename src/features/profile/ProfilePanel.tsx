@@ -206,7 +206,7 @@ export function ProfilePanel() {
     <View style={styles.container}>
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.brand}>RideLoop</Text>
+          <Text style={styles.brand}>GreenCommute</Text>
           <Text style={styles.topBarMeta}>Profile</Text>
         </View>
         <View style={styles.topBarActions}>
@@ -238,7 +238,7 @@ export function ProfilePanel() {
           <View style={styles.headerText}>
             <View style={styles.nameLine}>
               <Text style={styles.name} numberOfLines={1}>
-                {profile?.full_name ?? 'RideLoop member'}
+                {profile?.full_name ?? 'GreenCommute member'}
               </Text>
               <Text style={styles.verifiedDot}>✓</Text>
             </View>
@@ -248,7 +248,7 @@ export function ProfilePanel() {
             </Text>
             <Text style={styles.meta} numberOfLines={1}>
               {profile?.rating_count ?? 0} completed rides ·{' '}
-              {profile?.pilot_cohort ?? 'RideLoop member'}
+              {profile?.pilot_cohort ?? 'GreenCommute member'}
             </Text>
           </View>
         </View>
@@ -289,7 +289,7 @@ export function ProfilePanel() {
       />
       <Card style={styles.moduleCard}>
         <Text style={styles.moduleDescription}>
-          Verified users help build high-trust peer carpooling on every RideLoop corridor.
+          Verified users help build high-trust peer carpooling on every GreenCommute corridor.
         </Text>
         <VerificationBanner
           contactVerified={contactVerified}
@@ -306,7 +306,7 @@ export function ProfilePanel() {
       </Card>
 
       <SectionHeading
-        title="How I use RideLoop"
+        title="How I use GreenCommute"
         badge={profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Rider'}
       />
       <Card style={styles.moduleCard}>
@@ -450,7 +450,7 @@ export function ProfilePanel() {
         loading={loggingOut}
         onPress={() => handleLogout()}
       />
-      <Text style={styles.version}>RideLoop v{APP_VERSION} · Closed pilot</Text>
+      <Text style={styles.version}>GreenCommute v{APP_VERSION} · Closed pilot</Text>
     </View>
   );
 }

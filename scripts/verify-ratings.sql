@@ -1,4 +1,4 @@
--- RideLoop: two-way ratings verification script.
+-- GreenCommute: two-way ratings verification script.
 --
 -- Asserts the rating system end to end (requires FRESH seed, `supabase db reset`):
 --   * driver rates rider / rider rates driver after completion (two-way)

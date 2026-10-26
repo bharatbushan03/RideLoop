@@ -1,4 +1,4 @@
--- RideLoop: Seed MIET as first organization and set organization_id on existing data
+-- GreenCommute: Seed MIET as first organization and set organization_id on existing data
 -- Timestamp: 20250812120800
 
 --

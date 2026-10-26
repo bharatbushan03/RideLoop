@@ -1,5 +1,5 @@
 /**
- * RideLoop Typography System
+ * GreenCommute Typography System
  *
  * Fonts:
  * - Plus Jakarta Sans: Headlines and structural landmarks (friendly, contemporary)

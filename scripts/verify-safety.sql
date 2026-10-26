@@ -1,4 +1,4 @@
--- RideLoop: Safety Center verification script.
+-- GreenCommute: Safety Center verification script.
 --
 -- Asserts the Safety Center backend end to end:
 --   * emergency contacts: owner-only RLS, 3-contact cap, every change

@@ -52,7 +52,7 @@ export function VerificationBanner({
 
       <Text style={styles.disclaimer}>
         Signing in with a code confirms you control this contact method. It does not verify your
-        identity. RIDELOOP never shows &quot;verified&quot; unless the backend confirms it.
+        identity. GREENCOMMUTE never shows &quot;verified&quot; unless the backend confirms it.
       </Text>
     </View>
   );

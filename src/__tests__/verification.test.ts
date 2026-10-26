@@ -1,5 +1,5 @@
 /**
- * Verification tests for RideLoop
+ * Verification tests for GreenCommute
  *
  * Tests identity verification states, full-fledged driver verification,
  * metadata structures, and user role enforcement.
@@ -70,7 +70,7 @@ describe('Identity & Driver Verification', () => {
     it('should have verified rider status', () => {
       const user = {
         id: 'rider-123',
-        email: 'rider@rideloop.test',
+        email: 'rider@greencommute.test',
         role: 'rider',
         verificationStatus: 'verified',
       };
@@ -81,7 +81,7 @@ describe('Identity & Driver Verification', () => {
     it('should have unverified user status', () => {
       const user = {
         id: 'unverified-123',
-        email: 'unverified@rideloop.test',
+        email: 'unverified@greencommute.test',
         role: 'rider',
         verificationStatus: 'unverified',
       };
@@ -92,7 +92,7 @@ describe('Identity & Driver Verification', () => {
     it('should have admin verification status', () => {
       const user = {
         id: 'admin-123',
-        email: 'admin@rideloop.test',
+        email: 'admin@greencommute.test',
         role: 'admin',
         verificationStatus: 'verified',
       };
@@ -103,7 +103,7 @@ describe('Identity & Driver Verification', () => {
     it('should have suspended user status', () => {
       const user = {
         id: 'suspended-123',
-        email: 'suspended@rideloop.test',
+        email: 'suspended@greencommute.test',
         role: 'rider',
         verificationStatus: 'suspended',
       };

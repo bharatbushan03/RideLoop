@@ -1,4 +1,4 @@
--- RideLoop: admin system verification script.
+-- GreenCommute: admin system verification script.
 --
 -- Asserts the role-based admin backend end to end:
 --   * RBAC: user_role() fail-closed; is_admin / is_moderator / is_pilot_admin

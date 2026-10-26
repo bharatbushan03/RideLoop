@@ -1,4 +1,4 @@
-package com.rideloop.pilot
+package com.greencommute.pilot
 
 import android.app.Application
 import com.facebook.react.PackageList

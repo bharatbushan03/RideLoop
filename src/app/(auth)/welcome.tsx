@@ -1,6 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
@@ -17,13 +16,7 @@ type WelcomeScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList,
 
 export default function WelcomeScreen() {
   const navigation = useNavigation<WelcomeScreenNavigationProp>();
-  const { authError, clearAuthError, session, isProfileComplete } = useAuth();
-
-  useEffect(() => {
-    if (session && !isProfileComplete) {
-      navigation.navigate(routes.createProfile);
-    }
-  }, [session, isProfileComplete, navigation]);
+  const { authError, clearAuthError } = useAuth();
 
   return (
     <Screen scroll>
@@ -33,7 +26,7 @@ export default function WelcomeScreen() {
             <View style={styles.pilotDot} />
             <Text style={styles.pilotLabel}>Closed pilot</Text>
           </View>
-          <Text style={styles.brand}>RideLoop</Text>
+          <Text style={styles.brand}>GreenCommute</Text>
           <Text style={styles.title}>{PILOT_COPY.welcomeTitle}</Text>
           <Text style={styles.subtitle}>{PILOT_COPY.welcomeBody}</Text>
         </View>

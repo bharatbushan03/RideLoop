@@ -1,5 +1,5 @@
 /**
- * Typed environment access for RideLoop.
+ * Typed environment access for GreenCommute.
  * Client environment variables are loaded from .env and inlined by Babel.
  */
 
@@ -24,7 +24,7 @@ function optionalEnv(value: string | undefined, fallback: string): string {
 const rawAppEnv = optionalEnv(process.env.APP_ENV, 'development');
 
 export const env = {
-  supabaseUrl: optionalEnv(process.env.SUPABASE_URL, 'https://rideloop-p8ot.onrender.com'),
+  supabaseUrl: optionalEnv(process.env.SUPABASE_URL, 'http://localhost:4000'),
   supabaseAnonKey: optionalEnv(process.env.SUPABASE_ANON_KEY, 'your-anon-key'),
   apiUrl: optionalEnv(process.env.API_URL, ''),
   mapsUseMock: optionalEnv(process.env.MAPS_USE_MOCK, 'false') === 'true',
@@ -32,7 +32,7 @@ export const env = {
   awsLocationRegion: optionalEnv(process.env.AWS_LOCATION_REGION, 'us-east-1'),
   awsMapStyleId: optionalEnv(process.env.AWS_MAP_STYLE_ID, ''),
   appEnv: rawAppEnv as AppEnv,
-  pilotName: optionalEnv(process.env.PILOT_NAME, 'RideLoop Closed Pilot'),
+  pilotName: optionalEnv(process.env.PILOT_NAME, 'GreenCommute Closed Pilot'),
   isDev: rawAppEnv === 'development',
   isConfigured: (() => {
     const url = process.env.SUPABASE_URL ?? '';
