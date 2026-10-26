@@ -7,7 +7,7 @@ export type RideDirection = 'to_miet' | 'from_miet';
 
 export function organizationDirectionName(organizationName?: string | null): string {
   const name = organizationName?.trim();
-  return name || 'your organization';
+  return name ? (name.split(/\s+/)[0] ?? 'your organization') : 'your organization';
 }
 
 export function directionLabel(direction: RideDirection, organizationName?: string | null): string {

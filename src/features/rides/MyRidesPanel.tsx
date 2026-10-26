@@ -5,7 +5,6 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { RequestCard } from '@/components/rides/RequestCard';
 import { TripCard } from '@/components/rides/TripCard';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -19,8 +18,6 @@ import {
   useCancelRideRequest,
   useDriverRequests,
   useDrivingRideItems,
-  useMarkNotificationsRead,
-  useNotifications,
   useRequestedRides,
   useRespondToRideRequest,
   useRevealRideContact,
@@ -54,29 +51,14 @@ const TABS: { key: MyRideTab; label: string }[] = [
 const CONTACT_POLICY_NOTE =
   'Pilot safety policy: contact details are shared only between accepted participants on a ride. Do not share them outside the ride.';
 
-function formatNotificationTime(iso: string): string {
-  const elapsedMs = Date.now() - new Date(iso).getTime();
-  const minutes = Math.max(1, Math.floor(elapsedMs / 60_000));
-  if (minutes < 60) {
-    return `${minutes} min ago`;
-  }
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return `${hours} h ago`;
-  }
-  return `${Math.floor(hours / 24)} d ago`;
-}
-
 export function MyRidesPanel() {
   const navigation = useNavigation<MyRidesPanelNavigationProp>();
   const driving = useDrivingRideItems();
   const requested = useRequestedRides();
   const incoming = useDriverRequests();
-  const notifications = useNotifications();
   const cancelRide = useCancelRide();
   const cancelRequest = useCancelRideRequest();
   const respond = useRespondToRideRequest();
-  const markRead = useMarkNotificationsRead();
   const reveal = useRevealRideContact();
   const startRide = useStartRide();
   const myRatings = useMyRatings();
@@ -342,7 +324,10 @@ export function MyRidesPanel() {
             startRide.mutate(ride.id, {
               onSuccess: () => navigation.navigate('ActiveRide', { rideId: ride.id }),
               onError: (error) =>
-                Alert.alert('Could not start ride', error instanceof Error ? error.message : 'Try again.'),
+                Alert.alert(
+                  'Could not start ride',
+                  error instanceof Error ? error.message : 'Try again.',
+                ),
             })
           }
         />
@@ -412,16 +397,12 @@ export function MyRidesPanel() {
     }
     return upcomingRides.map((item) => (
       <View key={item.id} style={styles.item}>
-          <TripCard
-            ride={'passengers' in item ? item : asRideListItem(item)}
-            passengers={'passengers' in item ? item.passengers : []}
-            pickupPoints={
-              'passengers' in item
-                ? item.pickupPoints
-                : item.pickupPoint
-                  ? [item.pickupPoint]
-                  : []
-            }
+        <TripCard
+          ride={'passengers' in item ? item : asRideListItem(item)}
+          passengers={'passengers' in item ? item.passengers : []}
+          pickupPoints={
+            'passengers' in item ? item.pickupPoints : item.pickupPoint ? [item.pickupPoint] : []
+          }
           onRevealPassengerContact={'passengers' in item ? revealPassenger(item) : undefined}
           revealLoading={revealingKey !== null}
           actions={
@@ -564,42 +545,12 @@ export function MyRidesPanel() {
     }
   };
 
-  const notificationRows = notifications.data ?? [];
-  const unreadCount = notificationRows.filter((item) => !item.read_at).length;
-
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
         My Rides
       </Text>
       <Text style={styles.subtitle}>Trips you are driving and rides you have requested.</Text>
-
-      {notificationRows.length > 0 ? (
-        <Card
-          title="Updates"
-          subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
-        >
-          {notificationRows.slice(0, 5).map((item) => (
-            <View key={item.id} style={styles.notificationRow}>
-              <View style={styles.notificationText}>
-                <Text style={styles.notificationTitle}>{item.title}</Text>
-                <Text style={styles.notificationBody}>{item.body}</Text>
-              </View>
-              <Text style={styles.notificationTime}>{formatNotificationTime(item.created_at)}</Text>
-            </View>
-          ))}
-          {unreadCount > 0 ? (
-            <Button
-              label="Mark all read"
-              variant="ghost"
-              size="sm"
-              loading={markRead.isPending}
-              onPress={() => void markRead.mutateAsync()}
-              style={styles.markRead}
-            />
-          ) : null}
-        </Card>
-      ) : null}
 
       <SegmentedTabs
         options={TABS.map((option) => ({
@@ -633,35 +584,5 @@ const styles = StyleSheet.create({
   item: {
     gap: spacing.sm,
     marginTop: spacing.md,
-  },
-  notificationRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  notificationText: {
-    flex: 1,
-    gap: 2,
-  },
-  notificationTitle: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.text.primary,
-  },
-  notificationBody: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.secondary,
-    lineHeight: typography.size.xs * typography.lineHeight.normal,
-  },
-  notificationTime: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-  },
-  markRead: {
-    marginTop: spacing.sm,
-    alignSelf: 'flex-start',
   },
 });
