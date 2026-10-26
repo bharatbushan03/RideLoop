@@ -1,5 +1,4 @@
 import { useNavigation } from '@react-navigation/native';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,24 +13,23 @@ import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useMarkNotificationsRead, useNotifications, useUpcomingRide } from '@/hooks/use-rides';
+import { useNotifications, useUpcomingRide } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
 import { supabase } from '@/lib/supabase';
 import { fetchPersonalImpact } from '@/services/impact';
 import type { GreenImpactSummary } from '@/types/impact';
 import { fetchAchievements } from '@/services/gamification';
 import type { AchievementSummary } from '@/types/gamification';
-import type { TabParamList } from '@/navigation';
+import type { RideFlowTabNavigationProp } from '@/navigation';
 import { formatRelativeDeparture } from '@/utils/rides';
 
-type HomeNavigationProp = BottomTabNavigationProp<TabParamList, 'Home'>;
+type HomeNavigationProp = RideFlowTabNavigationProp<'Home'>;
 
 export function HomeOverview() {
   const navigation = useNavigation<HomeNavigationProp>();
   const { profile, organization } = useAuth();
   const { data: upcoming, isLoading, isError, error, refetch } = useUpcomingRide();
   const notifications = useNotifications();
-  const markRead = useMarkNotificationsRead();
   const [notices, setNotices] = useState<{ id: string; title: string; body: string }[]>([]);
   const [impact, setImpact] = useState<GreenImpactSummary | null>(null);
   const [achievements, setAchievements] = useState<AchievementSummary | null>(null);
@@ -83,19 +81,6 @@ export function HomeOverview() {
   const notificationRows = notifications.data ?? [];
   const unreadCount = notificationRows.filter((item) => !item.read_at).length;
 
-  const formatNotificationTime = (iso: string): string => {
-    const elapsedMs = Date.now() - new Date(iso).getTime();
-    const minutes = Math.max(1, Math.floor(elapsedMs / 60_000));
-    if (minutes < 60) {
-      return `${minutes} min ago`;
-    }
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-      return `${hours} h ago`;
-    }
-    return `${Math.floor(hours / 24)} d ago`;
-  };
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -110,7 +95,7 @@ export function HomeOverview() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-              onPress={() => void notifications.refetch()}
+              onPress={() => navigation.navigate(routes.notifications)}
               style={styles.notificationButton}
             >
               <Text style={styles.notificationIcon}>🔔</Text>
@@ -148,33 +133,6 @@ export function HomeOverview() {
           </View>
         </View>
       </View>
-
-      {notificationRows.length > 0 ? (
-        <Card
-          title="Updates"
-          subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
-        >
-          {notificationRows.slice(0, 5).map((item) => (
-            <View key={item.id} style={styles.notificationRow}>
-              <View style={styles.notificationText}>
-                <Text style={styles.notificationTitle}>{item.title}</Text>
-                <Text style={styles.notificationBody}>{item.body}</Text>
-              </View>
-              <Text style={styles.notificationTime}>{formatNotificationTime(item.created_at)}</Text>
-            </View>
-          ))}
-          {unreadCount > 0 ? (
-            <Button
-              label="Mark all read"
-              variant="ghost"
-              size="sm"
-              loading={markRead.isPending}
-              onPress={() => void markRead.mutateAsync()}
-              style={styles.markRead}
-            />
-          ) : null}
-        </Card>
-      ) : null}
 
       <View style={styles.actionBar}>
         <View style={styles.actionCard}>
@@ -377,36 +335,6 @@ const styles = StyleSheet.create({
   notificationIcon: {
     color: colors.brand.primary,
     fontSize: typography.size.md,
-  },
-  notificationRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  notificationText: {
-    flex: 1,
-    gap: 2,
-  },
-  notificationTitle: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.text.primary,
-  },
-  notificationBody: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.secondary,
-    lineHeight: typography.size.xs * typography.lineHeight.normal,
-  },
-  notificationTime: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
-    color: colors.text.tertiary,
-  },
-  markRead: {
-    marginTop: spacing.sm,
-    alignSelf: 'flex-start',
   },
   pilotLabel: {
     fontFamily: typography.fontFamily.sansSemiBold,

@@ -37,6 +37,7 @@ import AdminDashboardScreen from '@/app/admin';
 import PilotAccessScreen from '@/app/pilot-access';
 import EditProfileScreen from '@/app/edit-profile';
 import ActiveRideScreen from '@/app/rides/active';
+import NotificationsScreen from '@/app/notifications';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -53,6 +54,7 @@ export type RootStackParamList = {
   AdminDashboard: undefined;
   EditProfile: undefined;
   ActiveRide: { rideId: string };
+  Notifications: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -123,6 +125,13 @@ export function RootNavigator() {
           options={{
             headerShown: false,
             gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
+          name="Notifications"
+          component={NotificationsScreen}
+          options={{
+            headerShown: false,
           }}
         />
         <Stack.Screen

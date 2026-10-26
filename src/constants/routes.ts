@@ -43,6 +43,9 @@ export const routes = {
 
   // Active ride deep link / live navigation
   activeRide: 'ActiveRide' as const,
+
+  // Notifications inbox (root stack screen)
+  notifications: 'Notifications' as const,
 } as const;
 
 export type RouteNames = (typeof routes)[keyof typeof routes];
