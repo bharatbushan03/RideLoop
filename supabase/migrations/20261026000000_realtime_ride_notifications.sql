@@ -9,6 +9,28 @@
 
 begin;
 
+-- The original ride_status enum was created before the in-progress lifecycle
+-- state was introduced. Add the value idempotently before defining the new
+-- lifecycle functions and policies. The immediate policy expressions below
+-- compare status as text so this migration also works inside the same
+-- transaction on PostgreSQL versions that defer use of a newly-added enum
+-- label until commit.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_enum e
+    join pg_type t on t.oid = e.enumtypid
+    join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public'
+      and t.typname = 'ride_status'
+      and e.enumlabel = 'in_progress'
+  ) then
+    alter type public.ride_status add value 'in_progress';
+  end if;
+end
+$$;
+
 alter table public.rides
   add column if not exists planned_departure_time timestamptz,
   add column if not exists started_at timestamptz,
@@ -112,7 +134,7 @@ create policy ride_pickup_points_select_participant
       select 1
       from public.rides r
       where r.id = ride_id
-        and r.status in ('active', 'in_progress', 'completed')
+        and r.status::text in ('active', 'in_progress', 'completed')
         and (
           r.driver_id = auth.uid()
           or exists (
@@ -131,7 +153,7 @@ create policy ride_live_locations_select_participant
     exists (
       select 1 from public.rides r
       where r.id = ride_id
-        and r.status in ('active', 'in_progress')
+        and r.status::text in ('active', 'in_progress')
         and (r.driver_id = auth.uid() or public.is_accepted_ride_rider(ride_id))
     )
   );
@@ -150,6 +172,16 @@ do $$
 begin
   begin
     alter publication supabase_realtime add table public.ride_live_locations;
+  exception
+    when duplicate_object or undefined_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.ride_pickup_points;
+  exception
+    when duplicate_object or undefined_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.rides;
   exception
     when duplicate_object or undefined_object then null;
   end;

@@ -14,6 +14,7 @@ import {
   fetchUpcomingRide,
   markNotificationsRead,
   requestRide,
+  setRideRequestPickup,
   respondToRideRequest,
   revealRideContact,
   searchAvailableRides,
@@ -143,6 +144,27 @@ export function useRequestRide() {
 
   return useMutation({
     mutationFn: (rideId: string) => requestRide(rideId),
+    onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
+  });
+}
+
+export function useSetRideRequestPickup() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      pickup,
+    }: {
+      requestId: string;
+      pickup: {
+        label: string;
+        latitude: number;
+        longitude: number;
+        scheduledPickupAt?: string | null;
+      };
+    }) => setRideRequestPickup(requestId, pickup),
     onSuccess: () => invalidateRideQueries(queryClient, session?.user.id),
   });
 }

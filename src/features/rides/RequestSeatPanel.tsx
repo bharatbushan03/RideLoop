@@ -4,17 +4,19 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DriverAvatar } from '@/components/rides/RideCard';
+import { LocationAutocomplete } from '@/components/location/LocationAutocomplete';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useRequestRide } from '@/hooks/use-rides';
+import { useRequestRide, useSetRideRequestPickup } from '@/hooks/use-rides';
 import { useAuth } from '@/lib/auth-provider';
 import { trackEvent } from '@/services/analytics';
 import type { RootStackParamList } from '@/navigation';
 import type { RequestSeatParams } from '@/types/rides';
+import type { SelectedLocation } from '@/types/location';
 import { buildRequestSummary } from '@/utils/ride-requests';
 
 type RequestSeatPanelProps = {
@@ -29,7 +31,9 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
   const { ride } = params;
   const [requestError, setRequestError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [pickup, setPickup] = useState<SelectedLocation | null>(null);
   const requestRide = useRequestRide();
+  const setRequestPickup = useSetRideRequestPickup();
 
   const summary = buildRequestSummary(ride, ride.driver, profile, organization?.name);
 
@@ -40,7 +44,23 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
   const handleConfirm = async () => {
     setRequestError(null);
     try {
-      await requestRide.mutateAsync(ride.id);
+      const request = await requestRide.mutateAsync(ride.id);
+      if (pickup) {
+        try {
+          await setRequestPickup.mutateAsync({
+            requestId: request.id,
+            pickup: {
+              label: pickup.label,
+              latitude: pickup.latitude,
+              longitude: pickup.longitude,
+            },
+          });
+        } catch {
+          setRequestError(
+            'Your seat request was sent, but the custom pickup could not be saved. The ride start will be used instead.',
+          );
+        }
+      }
       setSubmitted(true);
     } catch (err) {
       setRequestError(err instanceof Error ? err.message : 'Could not send ride request.');
@@ -57,6 +77,7 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
           Your seat request for {summary.routeLabel} is pending. The driver will accept or decline
           it — you will see the result in My Rides.
         </Text>
+        {requestError ? <Text style={styles.error}>{requestError}</Text> : null}
         <Button
           label="View my rides"
           fullWidth
@@ -94,6 +115,20 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
         <Text style={styles.row}>{summary.priceLabel}</Text>
       </Card>
 
+      <Card title="Pickup point">
+        <Text style={styles.row}>
+          Optional: choose a pickup point along the driver's route. If you leave this blank, the
+          ride's start point will be used.
+        </Text>
+        <LocationAutocomplete
+          label="Custom pickup point"
+          placeholder="Search for your pickup point"
+          variant="pickup"
+          value={pickup}
+          onChange={setPickup}
+        />
+      </Card>
+
       <Card title="Driver">
         <View style={styles.personRow}>
           <DriverAvatar name={summary.driverName} avatarUrl={ride.driver?.avatar_url ?? null} />
@@ -123,9 +158,13 @@ export function RequestSeatPanel({ params }: RequestSeatPanelProps) {
       {requestError ? <Text style={styles.error}>{requestError}</Text> : null}
 
       <Button
-        label={requestRide.isPending ? 'Sending request…' : 'Confirm request'}
+        label={
+          requestRide.isPending || setRequestPickup.isPending
+            ? 'Sending request…'
+            : 'Confirm request'
+        }
         fullWidth
-        loading={requestRide.isPending}
+        loading={requestRide.isPending || setRequestPickup.isPending}
         onPress={() => void handleConfirm()}
       />
       <Text style={styles.privacyNote}>

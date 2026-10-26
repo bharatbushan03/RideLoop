@@ -200,11 +200,6 @@ export function ProfilePanel() {
       setLogoutError(result.error.message);
       return;
     }
-
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Auth' as any }],
-    });
   };
 
   return (

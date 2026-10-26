@@ -180,7 +180,10 @@ export async function fetchDrivingRides(_userId: string): Promise<RideListItem[]
 export async function fetchDrivingRideItems(_userId: string): Promise<DrivingRideItem[]> {
   const response = await apiJson<RowsResponse<unknown>>('/api/mobile/rides/driving-items');
   return rowsFrom(response).map((value) => {
-    const row = value as RideListItem & { passengers?: unknown[]; pickupPoints?: RidePickupPoint[] };
+    const row = value as RideListItem & {
+      passengers?: unknown[];
+      pickupPoints?: RidePickupPoint[];
+    };
     const passengers: AcceptedPassenger[] = (row.passengers ?? []).flatMap((passenger) => {
       const summary = normalizeDriver(passenger);
       const requestId = asRecord(passenger).requestId;
@@ -266,6 +269,29 @@ export async function requestRide(rideId: string): Promise<RideRequest> {
   );
   trackEvent('ride_request_created');
   return request;
+}
+
+export async function setRideRequestPickup(
+  requestId: string,
+  pickup: {
+    label: string;
+    latitude: number;
+    longitude: number;
+    scheduledPickupAt?: string | null;
+  },
+): Promise<RideRequest> {
+  return await apiJson<RideRequest>(
+    `/api/mobile/requests/${encodeURIComponent(requestId)}/pickup`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        label: pickup.label,
+        latitude: pickup.latitude,
+        longitude: pickup.longitude,
+        scheduledPickupAt: pickup.scheduledPickupAt ?? null,
+      }),
+    },
+  );
 }
 
 export async function respondToRideRequest(

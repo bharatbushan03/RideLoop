@@ -10,7 +10,7 @@ import { formatCoordinates } from '@/utils/location';
 
 type SelectedLocationCardProps = {
   location: SelectedLocation;
-  variant?: 'start' | 'destination';
+  variant?: 'start' | 'destination' | 'pickup';
   onClear?: () => void;
 };
 
@@ -19,8 +19,9 @@ export function SelectedLocationCard({
   variant = 'start',
   onClear,
 }: SelectedLocationCardProps) {
-  const marker = variant === 'start' ? 'A' : 'B';
-  const title = variant === 'start' ? 'Start' : 'Destination';
+  const marker = variant === 'start' ? 'A' : variant === 'destination' ? 'B' : 'P';
+  const title =
+    variant === 'start' ? 'Start' : variant === 'destination' ? 'Destination' : 'Pickup';
 
   return (
     <View style={styles.card} accessibilityRole="summary">

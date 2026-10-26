@@ -12,7 +12,7 @@ import type { SelectedLocation } from '@/types/location';
 type LocationAutocompleteProps = {
   label: string;
   placeholder?: string;
-  variant?: 'start' | 'destination';
+  variant?: 'start' | 'destination' | 'pickup';
   value: SelectedLocation | null;
   onChange: (location: SelectedLocation | null) => void;
   errorText?: string;

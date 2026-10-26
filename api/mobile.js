@@ -1256,9 +1256,26 @@ async function setRequestPickup(req, res) {
   const longitude = typeof req.body?.longitude === 'number' ? req.body.longitude : null;
   const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
   const scheduledPickupAt = req.body?.scheduledPickupAt ?? null;
-  if (!label || latitude == null || longitude == null) {
+  if (
+    !label ||
+    latitude == null ||
+    longitude == null ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
     res.status(400).json({ error: 'Pickup label, latitude, and longitude are required.' });
     return;
+  }
+  if (scheduledPickupAt != null) {
+    const scheduledDate = new Date(scheduledPickupAt);
+    if (Number.isNaN(scheduledDate.getTime())) {
+      res.status(400).json({ error: 'scheduledPickupAt must be a valid UTC timestamp.' });
+      return;
+    }
   }
   const { data, error } = await req.user.client.rpc('set_ride_request_pickup', {
     p_request_id: req.params.id,

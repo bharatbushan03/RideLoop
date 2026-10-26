@@ -9,6 +9,7 @@ export {
   createRide,
   updateRide,
   requestRide,
+  setRideRequestPickup,
   respondToRideRequest,
   cancelRideRequest,
   cancelRide,
