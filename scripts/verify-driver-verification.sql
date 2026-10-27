@@ -3,9 +3,9 @@
 -- Asserts the driver verification backend end to end:
 --   * pilot_config: seed rows, pilot_config_bool defaults (fail-closed), admin toggle
 --   * driver_verifications: own-or-admin RLS, no client writes (RPC-only)
---   * driver_verification_complete: identity verified AND all four items verified/not expired
---   * ride publishing gate: INSERT gated when REQUIRE_DRIVER_VERIFICATION is on,
---     UPDATEs never blocked mid-pilot, gate toggles with config (no code change)
+--   * driver_verification_complete: vehicle/RC and insurance verified/not expired
+--   * ride publishing gate: INSERT gated by admin-approved documents and cannot
+--     be disabled by the legacy pilot config flag
 --   * dev_mark_driver_verification: DEVELOPMENT ONLY records, refuses when the
 --     DEV_MOCK_VERIFICATION_ENABLED config is off
 --   * admin_set_driver_verification: pilot-admin only, manual (non-mock) records
@@ -107,8 +107,8 @@ begin
   end if;
 
   v_count := _count_as_role('anon', 'select count(*) from public.driver_verifications where user_id = ' || quote_literal(v_driver));
-  if v_count <> 4 then
-    raise exception 'FAIL: seed expected 4 driver items for Dana, got %', v_count;
+  if v_count <> 2 then
+     raise exception 'FAIL: seed expected 2 offer-a-ride document items for Dana, got %', v_count;
   end if;
 
   -- 3. CONFIG: fail-closed default + explicit values
@@ -129,7 +129,7 @@ begin
     raise exception 'FAIL: missing config key must fall back to default false, got %', v_required;
   end if;
 
-  -- 4. COMPLETENESS: identity verified AND all four items verified/not expired
+  -- 4. COMPLETENESS: vehicle/RC and insurance verified/not expired
   select public.driver_verification_complete(v_driver) into v_complete;
   if v_complete is distinct from true then
     raise exception 'FAIL: Dana is fully verified — complete() must be true, got %', v_complete;
@@ -137,12 +137,12 @@ begin
 
   select public.driver_verification_complete(v_rider) into v_complete;
   if v_complete is distinct from false then
-    raise exception 'FAIL: Riley (identity pending, partial items) must NOT be complete';
+     raise exception 'FAIL: Riley (documents pending) must NOT be complete';
   end if;
 
   select public.driver_verification_complete(v_both) into v_complete;
   if v_complete is distinct from false then
-    raise exception 'FAIL: Alex (identity verified but no driver items) must NOT be complete';
+     raise exception 'FAIL: Alex (no approved documents) must NOT be complete';
   end if;
 
   -- Expiry counts as incomplete: expire Dana's insurance and complete() must flip false.
@@ -169,8 +169,8 @@ begin
 
   perform _set_auth(v_driver);
   v_count := _count_as_role('authenticated', 'select count(*) from public.get_driver_verification_items()');
-  if v_count <> 4 then
-    raise exception 'FAIL: Dana must see exactly 4 driver items, got %', v_count;
+  if v_count <> 2 then
+    raise exception 'FAIL: Dana must see exactly 2 offer-a-ride document items, got %', v_count;
   end if;
 
   -- Every seeded item is clearly a DEVELOPMENT ONLY mock.
@@ -188,8 +188,8 @@ begin
   -- RLS: subject + admins only. Dana (admin) may read Riley's rows; Alex may not.
   perform _set_auth(v_driver);
   v_count := _count_as_role('authenticated', 'select count(*) from public.driver_verifications where user_id = ' || quote_literal(v_rider));
-  if v_count <> 1 then
-    raise exception 'FAIL: pilot admin must see Riley''s 1 driver item, got %', v_count;
+  if v_count <> 2 then
+    raise exception 'FAIL: pilot admin must see Riley''s 2 document items, got %', v_count;
   end if;
 
   perform _set_auth(v_both);
@@ -213,9 +213,9 @@ begin
   );
 
   -- 7. PUBLISH GATE: new rides blocked for incomplete drivers
-  -- Riley: identity pending. Alex: identity verified but zero items. Both blocked.
-  perform _try_publish_ride('publish gate Riley (identity pending)', v_rider, 'cccccccc-cccc-cccc-cccc-cccccccccccc');
-  perform _try_publish_ride('publish gate Alex (identity verified, no items)', v_both, 'dddddddd-dddd-dddd-dddd-dddddddddddd');
+  -- Riley has pending documents. Alex has no approved documents. Both blocked.
+  perform _try_publish_ride('publish gate Riley (documents pending)', v_rider, 'cccccccc-cccc-cccc-cccc-cccccccccccc');
+  perform _try_publish_ride('publish gate Alex (no approved documents)', v_both, 'dddddddd-dddd-dddd-dddd-dddddddddddd');
   v_count := (select count(*) from _check_failures);
   if v_count <> 0 then
     raise exception 'FAIL: publish gate did not reject unverified drivers: %', (select string_agg(msg, '; ') from _check_failures);
@@ -229,19 +229,18 @@ begin
   end if;
   delete from public.rides where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 
-  -- 8. GATE IS CONFIG-DRIVEN: flipping the config flips the gate (no code change)
+  -- 8. LEGACY CONFIG CANNOT DISABLE THE DOCUMENT GATE
   perform _set_auth(v_driver);
   select * into v_row from public.admin_set_pilot_config('REQUIRE_DRIVER_VERIFICATION', 'false'::jsonb);
-  perform _try_publish_ride('publish gate Riley with config off', v_rider, 'cccccccc-cccc-cccc-cccc-cccccccccccc');
+  perform _try_publish_ride('publish gate Riley with legacy config off', v_rider, 'ffffffff-ffff-ffff-ffff-ffffffffffff');
   v_count := (select count(*) from _check_failures);
   if v_count <> 0 then
-    raise exception 'FAIL: disabling the requirement must open publishing: %', (select string_agg(msg, '; ') from _check_failures);
+    raise exception 'FAIL: legacy config must not disable document approval: %', (select string_agg(msg, '; ') from _check_failures);
   end if;
-  v_count := _count_as_role('anon', 'select count(*) from public.rides where driver_id = ' || quote_literal(v_rider));
-  if v_count <> 1 then
-    raise exception 'FAIL: Riley''s ride must exist once the requirement is off';
+  select public.driver_verification_required() into v_required;
+  if v_required is distinct from true then
+    raise exception 'FAIL: driver_verification_required() must remain true';
   end if;
-  delete from public.rides where driver_id = v_rider;
   select * into v_row from public.admin_set_pilot_config('REQUIRE_DRIVER_VERIFICATION', 'true'::jsonb);
 
   -- 9. UPDATES TO EXISTING RIDES ARE NEVER BLOCKED (INSERT-only gate)
@@ -261,7 +260,7 @@ begin
 
   -- 10. DEV MOCK: self-service, clearly marked, refuses when disabled
   perform _set_auth(v_rider);
-  select * into v_row from public.dev_mark_driver_verification('driving_license', 'verified');
+  select * into v_row from public.dev_mark_driver_verification('vehicle', 'verified');
   if v_row is null then
     raise exception 'FAIL: dev_mark must return the upserted row';
   end if;
@@ -273,13 +272,13 @@ begin
   end if;
 
   -- Reset to Not Started via 'unverified'.
-  select * into v_row from public.dev_mark_driver_verification('driving_license', 'unverified');
+  select * into v_row from public.dev_mark_driver_verification('vehicle', 'unverified');
   if v_row is not null then
     raise exception 'FAIL: dev_mark unverified must delete the row';
   end if;
   v_count := _count_as_role('authenticated', 'select count(*) from public.get_driver_verification_items()');
-  if v_count <> 0 then
-    raise exception 'FAIL: Riley should have 0 items after reset, got %', v_count;
+  if v_count <> 1 then
+    raise exception 'FAIL: Riley should have 1 remaining pending item after reset, got %', v_count;
   end if;
 
   -- Dev mock refuses when the pilot disables it.
@@ -335,13 +334,14 @@ begin
     raise exception 'FAIL: public_profiles leaks %', v_leaked;
   end if;
 
-  -- 13. ENUM: exactly the four driver items
+  -- 13. ENUM: legacy values remain in the database for compatibility, while
+  --     only vehicle and insurance are accepted by the offer-a-ride RPCs.
   select count(*) into v_enum_count
   from pg_enum e
   join pg_type t on t.oid = e.enumtypid
   where t.typname = 'driver_verification_type';
   if v_enum_count <> 4 then
-    raise exception 'FAIL: driver_verification_type must have exactly 4 values, got %', v_enum_count;
+    raise exception 'FAIL: driver_verification_type compatibility enum must have 4 values, got %', v_enum_count;
   end if;
 
   -- 14. FINAL: no unexpected successes recorded

@@ -1,52 +1,16 @@
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
 
-export type VerificationProvider = 'manual' | 'hyperverge' | 'onfido' | 'regional';
+export type VerificationProvider = 'manual';
 
-/** Safe client-facing verification state — never implies KYC unless backend says verified. */
-export type IdentityVerificationState = {
-  verificationId: string | null;
-  status: VerificationStatus;
-  provider: VerificationProvider | null;
-  submittedAt: string | null;
-  reviewedAt: string | null;
-  expiresAt: string | null;
-  /** True ONLY when status === verified and set by backend review/callback. */
-  isGovernmentIdVerified: boolean;
-};
-
-export type PendingVerificationReview = {
-  verificationId: string;
-  userId: string;
-  fullName: string | null;
-  email: string | null;
-  provider: VerificationProvider;
-  submittedAt: string;
-  expiresAt: string | null;
-};
-
-export type StartVerificationResult =
-  { ok: true; verificationId: string; status: VerificationStatus } | { ok: false; message: string };
-
-export type AdminReviewDecision = 'verified' | 'rejected' | 'expired';
-
-export type DriverVerificationItemType =
-  'driving_license' | 'vehicle' | 'insurance' | 'background_check';
+export type DriverVerificationItemType = 'vehicle' | 'insurance';
 
 export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = [
-  'driving_license',
   'vehicle',
   'insurance',
 ];
 
 /** Item status as shown to the user. Missing DB row = Not Started. */
 export type DriverVerificationItemStatus = 'not_started' | VerificationStatus;
-
-export type DrivingLicenseMetadata = {
-  licenseNumber: string;
-  issuingState?: string;
-  expiryDate?: string;
-  fullName?: string;
-};
 
 export type VehicleMetadata = {
   make: string;
@@ -63,19 +27,8 @@ export type InsuranceMetadata = {
   expiryDate: string;
 };
 
-export type BackgroundCheckMetadata = {
-  checkType?: string;
-  jurisdiction?: string;
-  completedDate?: string;
-  referenceNumber?: string;
-};
-
 export type DriverVerificationMetadata =
-  | DrivingLicenseMetadata
-  | VehicleMetadata
-  | InsuranceMetadata
-  | BackgroundCheckMetadata
-  | Record<string, unknown>;
+  VehicleMetadata | InsuranceMetadata | Record<string, unknown>;
 
 export type DriverVerificationItem = {
   type: DriverVerificationItemType;
@@ -92,9 +45,9 @@ export type DriverVerificationItem = {
 };
 
 export type DriverVerificationState = {
-  /** Pilot policy: is driver verification required to publish rides? */
+  /** Whether admin-approved offer-a-ride documents are required to publish rides. */
   required: boolean;
-  /** Identity verified AND all four items verified (backend-computed). */
+  /** Vehicle/RC and insurance documents are both verified and current. */
   complete: boolean;
   items: DriverVerificationItem[];
 };

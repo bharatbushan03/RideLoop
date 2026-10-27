@@ -1,4 +1,4 @@
--- ⚡ ONE-CLICK FIX: Mark ALL driver verification items as verified (DEV/TEST ONLY)
+-- ⚡ ONE-CLICK FIX: Mark offer-a-ride documents as verified (DEV/TEST ONLY)
 -- Run this in Supabase SQL Editor when logged in as your user
 -- This will allow you to publish rides immediately
 
@@ -15,11 +15,11 @@ BEGIN
   END IF;
   
   RAISE NOTICE '══════════════════════════════════════════════════════';
-  RAISE NOTICE '⚡ AUTO-VERIFYING ALL ITEMS FOR USER: %', v_user_id;
+  RAISE NOTICE '⚡ AUTO-VERIFYING OFFER-RIDE DOCUMENTS FOR USER: %', v_user_id;
   RAISE NOTICE '══════════════════════════════════════════════════════';
   
   -- Mark each verification item as verified
-  FOREACH v_item IN ARRAY ARRAY['driving_license', 'vehicle', 'insurance', 'background_check']
+  FOREACH v_item IN ARRAY ARRAY['vehicle', 'insurance']
   LOOP
     BEGIN
       PERFORM public.dev_mark_driver_verification(
@@ -31,20 +31,6 @@ BEGIN
       RAISE NOTICE '⚠️  Could not verify %: %', v_item, SQLERRM;
     END;
   END LOOP;
-  
-  -- Also verify identity if not already verified
-  IF EXISTS (
-    SELECT 1 FROM public.profiles 
-    WHERE id = v_user_id 
-      AND verification_status != 'verified'
-  ) THEN
-    UPDATE public.profiles
-    SET verification_status = 'verified'
-    WHERE id = v_user_id;
-    RAISE NOTICE '✓ Marked IDENTITY as VERIFIED';
-  ELSE
-    RAISE NOTICE '✓ Identity already verified';
-  END IF;
   
   RAISE NOTICE '══════════════════════════════════════════════════════';
   RAISE NOTICE '✅ VERIFICATION COMPLETE!';

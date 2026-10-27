@@ -4,10 +4,8 @@ import type {
 } from '@/types/verification';
 
 const ITEM_LABELS: Record<DriverVerificationItemType, string> = {
-  driving_license: 'Driving license',
-  vehicle: 'Vehicle',
-  insurance: 'Insurance',
-  background_check: 'Background check',
+  vehicle: 'Vehicle details & RC',
+  insurance: 'Insurance policy',
 };
 
 export function driverVerificationItemLabel(type: DriverVerificationItemType): string {

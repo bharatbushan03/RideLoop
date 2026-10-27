@@ -175,7 +175,7 @@ function AdminUserCard({
         <VerificationStatusBadge status={user.verificationStatus} />
         {rowBadge(
           user.driverVerificationComplete ? 'success' : 'neutral',
-          user.driverVerificationComplete ? 'Driver items complete' : 'Driver items incomplete',
+          user.driverVerificationComplete ? 'Ride documents complete' : 'Ride documents incomplete',
         )}
       </View>
       <Text style={styles.hint}>

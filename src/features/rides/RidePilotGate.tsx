@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useDriverVerification, useVerificationStatus } from '@/hooks/use-verification';
+import { useDriverVerification } from '@/hooks/use-verification';
 import {
   DRIVER_VERIFICATION_ITEM_TYPES,
   type DriverVerificationItemType,
@@ -20,16 +20,10 @@ type RidePilotGateProps = {
 };
 
 /**
- * Closed-pilot gate: publishing or editing rides requires complete driver verification
- * (verified identity + license + vehicle + insurance) whenever the
- * pilot's REQUIRE_DRIVER_VERIFICATION policy is on. Renders children otherwise.
+ * Publishing rides requires admin-approved vehicle/RC and insurance documents.
+ * Riders do not pass through this gate when they search for or request rides.
  */
 export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotGateProps) {
-  const {
-    data: identity,
-    isLoading: identityLoading,
-    isError: identityError,
-  } = useVerificationStatus();
   const {
     data: driver,
     isLoading: driverLoading,
@@ -37,14 +31,14 @@ export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotG
     refetch: refetchDriver,
   } = useDriverVerification();
 
-  if (identityLoading || driverLoading) {
-    return <LoadingState message="Checking pilot verification…" />;
+  if (driverLoading) {
+    return <LoadingState message="Checking offer-a-ride documents…" />;
   }
 
-  if (identityError || driverError || !identity || !driver) {
+  if (driverError || !driver) {
     return (
       <ErrorState
-        message="Could not check your driver verification. Check your connection and try again."
+        message="Could not check your offer-a-ride documents. Check your connection and try again."
         onRetry={() => void refetchDriver()}
       />
     );
@@ -54,26 +48,17 @@ export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotG
     return <>{children}</>;
   }
 
-  const incomplete: ('identity' | DriverVerificationItemType)[] = [
-    ...(identity.status !== 'verified' ? (['identity'] as const) : []),
-    ...DRIVER_VERIFICATION_ITEM_TYPES.filter(
-      (type) => driver.items.find((item) => item.type === type)?.status !== 'verified',
-    ),
-  ];
-  const pending = incomplete.filter((type) =>
-    type === 'identity'
-      ? identity.status === 'pending'
-      : driver.items.find((item) => item.type === type)?.status === 'pending',
+  const incomplete: DriverVerificationItemType[] = DRIVER_VERIFICATION_ITEM_TYPES.filter(
+    (type) => driver.items.find((item) => item.type === type)?.status !== 'verified',
   );
-  const missing = incomplete.filter((type) =>
-    type === 'identity'
-      ? identity.status !== 'pending'
-      : driver.items.find((item) => item.type === type)?.status !== 'pending',
+  const pending = incomplete.filter(
+    (type) => driver.items.find((item) => item.type === type)?.status === 'pending',
   );
-  const completeCount =
-    (identity.status === 'verified' ? 1 : 0) +
-    driver.items.filter((item) => item.status === 'verified').length;
-  const totalCount = DRIVER_VERIFICATION_ITEM_TYPES.length + 1;
+  const missing = incomplete.filter(
+    (type) => driver.items.find((item) => item.type === type)?.status !== 'pending',
+  );
+  const completeCount = driver.items.filter((item) => item.status === 'verified').length;
+  const totalCount = DRIVER_VERIFICATION_ITEM_TYPES.length;
 
   const pendingCopy =
     pending.length > 0
@@ -83,17 +68,17 @@ export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotG
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
-        Driver verification required
+        Admin approval required to offer rides
       </Text>
-      <Card title="Closed pilot requirement">
+      <Card title="Vehicle documents required">
         <Text style={styles.body}>
-          Publishing rides requires complete driver verification: a verified identity, driving
-          license, vehicle, and insurance. You have {completeCount} of {totalCount} complete
+          To offer a ride, submit your vehicle details and RC plus your insurance document. An admin
+          must review and approve both documents. You have {completeCount} of {totalCount} complete
           {missing.length > 0 ? ` (${missing.map(labelFor).join(', ')} not started)` : ''}.
           {pendingCopy}
         </Text>
         <Button
-          label="Go to driver verification"
+          label="Open offer ride documents"
           fullWidth
           onPress={onGoToDriverVerification}
           style={styles.action}
@@ -103,14 +88,10 @@ export function RidePilotGate({ children, onGoToDriverVerification }: RidePilotG
   );
 }
 
-function labelFor(type: 'identity' | DriverVerificationItemType): string {
+function labelFor(type: DriverVerificationItemType): string {
   switch (type) {
-    case 'identity':
-      return 'identity';
-    case 'driving_license':
-      return 'driving license';
     case 'vehicle':
-      return 'vehicle';
+      return 'vehicle details & RC';
     case 'insurance':
       return 'insurance';
     default:

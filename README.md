@@ -128,7 +128,7 @@ Admin variables belong in `frontend/.env`. Leave `VITE_API_URL` empty locally; V
 ## Supabase
 
 Schema and access control: [`docs/database.md`](docs/database.md).  
-Identity verification: [`docs/identity-verification.md`](docs/identity-verification.md).  
+Account and offer-ride document verification: [`docs/identity-verification.md`](docs/identity-verification.md).
 Maps: [`docs/maps.md`](docs/maps.md).
 Real-time ride audit: [`docs/ride-realtime-audit.md`](docs/ride-realtime-audit.md).
 Real-time deployment: [`docs/ride-realtime-deployment.md`](docs/ride-realtime-deployment.md).
@@ -262,7 +262,7 @@ Signed-out flow:
 
 Signed-in tabs: Home, Find Ride, Offer Ride, and My Rides. Profile, verification, admin review, and account are reachable from those screens and are hidden from the tab bar.
 
-OTP confirms contact ownership. Identity verification is separate and stored on the profile. Sessions are stored with React Native Keychain.
+OTP confirms contact ownership. Completing registration automatically verifies the account; offering a ride separately requires platform or organization-admin approval of the vehicle/RC and insurance documents. Sessions are stored with React Native Keychain.
 
 Ride offer, search, requests, notifications, and ride lifecycle calls go through the API. The mobile client still uses Supabase for session persistence, token exchange, and avatar storage.
 

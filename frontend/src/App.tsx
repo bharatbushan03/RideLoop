@@ -27,6 +27,9 @@ const BookingsPage = lazy(async () => ({
 const ReportsPage = lazy(async () => ({
   default: (await import('./pages/console')).ReportsPage,
 }));
+const VerificationsPage = lazy(async () => ({
+  default: (await import('./pages/verifications')).VerificationsPage,
+}));
 const AnnouncementsPage = lazy(async () => ({
   default: (await import('./pages/console')).AnnouncementsPage,
 }));
@@ -74,6 +77,7 @@ export default function App() {
                   <Route path="rides" element={<RidesPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="verifications" element={<VerificationsPage />} />
                   <Route path="announcements" element={<AnnouncementsPage />} />
                   <Route path="health" element={<SystemHealthPage />} />
                   <Route path="security" element={<SecurityPage />} />
@@ -86,6 +90,7 @@ export default function App() {
                   <Route path="rides" element={<RidesPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="verifications" element={<VerificationsPage />} />
                   <Route path="announcements" element={<AnnouncementsPage />} />
                   <Route path="health" element={<SystemHealthPage />} />
                   <Route path="security" element={<SecurityPage />} />

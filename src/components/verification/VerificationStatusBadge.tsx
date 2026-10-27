@@ -12,36 +12,25 @@ export function VerificationStatusBadge({ status }: VerificationStatusBadgeProps
   return <Badge label={label} tone={tone} />;
 }
 
-export function identityStatusMessage(status: VerificationStatus): string {
+export function verificationStatusMessage(status: VerificationStatus): string {
   switch (status) {
     case 'verified':
-      return 'Your identity has been verified through manual pilot review.';
+      return 'Your account is verified.';
     case 'pending':
-      return 'Identity verification is in progress.';
+      return 'Verification is in progress.';
     case 'rejected':
-      return 'Identity verification could not be completed.';
+      return 'Verification could not be completed.';
     case 'expired':
-      return 'Your identity verification has expired. You may submit again.';
+      return 'Your verification has expired.';
     default:
-      return 'Identity verification has not started.';
+      return 'Verification has not started.';
   }
-}
-
-/**
- * Honest review label. GREENCOMMUTE does not perform automated government-ID
- * checks in this build — verification is a manual pilot review, so we never
- * claim "government ID verified" even when the backend status is verified.
- */
-export function identityReviewLabel(isVerified: boolean): string {
-  return isVerified
-    ? 'Verified through manual pilot review — not a government ID check.'
-    : 'Not verified yet.';
 }
 
 function labelFor(status: VerificationStatus): string {
   switch (status) {
     case 'verified':
-      return 'Identity verified';
+      return 'Account verified';
     case 'pending':
       return 'Pending review';
     case 'rejected':

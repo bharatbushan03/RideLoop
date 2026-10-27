@@ -1,5 +1,5 @@
--- Temporarily disable driver verification requirement
--- Run this in Supabase SQL Editor to allow ride publishing without full verification
+-- Legacy compatibility setting only.
+-- This does not disable the required vehicle/RC and insurance admin review gate.
 
 UPDATE public.pilot_config
 SET value = 'false'::jsonb

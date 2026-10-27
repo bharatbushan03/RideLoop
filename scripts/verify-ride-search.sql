@@ -4,7 +4,8 @@
 --   * radius matching around the rider's start and destination
 --   * departure time window (from/to)
 --   * active status + seats available
---   * verified drivers only by default
+--   * only rides from drivers with approved vehicle/RC and insurance documents
+--   * unverified riders can search and connect to approved rides
 --   * sorting: departure | route | price | rating
 --   * result rows never expose phone / email
 --
@@ -40,11 +41,9 @@ declare
   v_end_km double precision;
   v_leaked text;
 begin
-  -- This script predates driver verification; it inserts rides for an incomplete
-  -- driver (Riley) to test verified-driver search filtering. Suspend the publish
-  -- requirement for the run (the whole script rolls back, so this never persists).
+  -- Search is tested with the real publish gate enabled. The rider's own
+  -- document status must not affect their ability to search.
   perform _set_auth(v_driver);
-  perform public.admin_set_pilot_config('REQUIRE_DRIVER_VERIFICATION', 'false'::jsonb);
 
   -- 2. Basic match: seed ride is within 10 km of both points on the right day
   select count(*) into v_count
@@ -100,14 +99,14 @@ begin
     departure_time, seats_available, is_free, status
   )
   values (
-    v_both, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
+    v_driver, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
     v_dest_lat, v_dest_lng, 'Palo Alto Transit Center',
     timezone('utc', now()) + interval '1 day', 2, true, 'active'
   );
 
   update public.rides
   set status = 'cancelled'
-  where start_label = 'Financial District, SF' and driver_id = v_both;
+  where start_label = 'Financial District, SF' and driver_id = v_driver;
 
   select count(*) into v_count
   from public.search_rides(
@@ -118,34 +117,18 @@ begin
     raise exception 'FAIL: expected only the seed ride, got %', v_count;
   end if;
 
-  -- 7. Unverified drivers are hidden by default, shown when opted out
-  insert into public.rides (
-    driver_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label,
-    departure_time, seats_available, is_free, status
-  )
-  values (
-    v_rider, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
-    v_dest_lat, v_dest_lng, 'Palo Alto Transit Center',
-    timezone('utc', now()) + interval '1 day', 2, true, 'active'
-  );
-
+  -- 7. An unverified rider can still search approved rides.
+  perform _set_auth(v_rider);
   select count(*) into v_count
   from public.search_rides(
     v_rider_start_lat, v_rider_start_lng, v_dest_lat, v_dest_lng,
     10, 10, timezone('utc', now()), timezone('utc', now()) + interval '2 days', true, 'departure'
   );
   if v_count <> 1 then
-    raise exception 'FAIL: unverified driver ride leaked into verified-only search: %', v_count;
+    raise exception 'FAIL: an unverified rider must be able to search approved rides, got %', v_count;
   end if;
 
-  select count(*) into v_count
-  from public.search_rides(
-    v_rider_start_lat, v_rider_start_lng, v_dest_lat, v_dest_lng,
-    10, 10, timezone('utc', now()), timezone('utc', now()) + interval '2 days', false, 'departure'
-  );
-  if v_count <> 2 then
-    raise exception 'FAIL: expected 2 rides with verified-only disabled, got %', v_count;
-  end if;
+  perform _set_auth(v_driver);
 
   -- 8. Sorting by departure: earliest departure first
   insert into public.rides (
@@ -153,7 +136,7 @@ begin
     departure_time, seats_available, is_free, status
   )
   values (
-    v_both, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
+    v_driver, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
     v_dest_lat, v_dest_lng, 'Palo Alto Transit Center',
     timezone('utc', now()) + interval '3 hours', 2, true, 'active'
   );
@@ -183,7 +166,7 @@ begin
     departure_time, seats_available, price_per_km, is_free, status
   )
   values (
-    v_both, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
+    v_driver, v_rider_start_lat, v_rider_start_lng, 'Financial District, SF',
     v_dest_lat, v_dest_lng, 'Palo Alto Transit Center',
     timezone('utc', now()) + interval '1 day', 2, 2.5, false, 'active'
   );

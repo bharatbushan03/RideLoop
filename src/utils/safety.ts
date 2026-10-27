@@ -56,7 +56,7 @@ export const SAFETY_DISCLAIMER =
   'GREENCOMMUTE is a carpool-matching app in a closed pilot — not an emergency, dispatch, or transportation service. The Safety Center helps you prepare and document, but you remain responsible for your own safety. In an emergency, contact your local emergency services directly.';
 
 export const SAFETY_INFORMATION_ITEMS: string[] = [
-  'Identity verification: verified drivers and riders carry a "Verified" badge on ride cards. Not verified yet? Complete verification from your profile.',
+  'Account verification: registered drivers and riders carry a "Verified" badge on ride cards. Complete the two offer-ride document reviews before publishing a ride.',
   'Contact privacy: phone and email are shared only between accepted participants on a ride — never on cards or search results.',
   'Payments: GREENCOMMUTE does not process payments. Paying outside the app (in cash or transfers) is at your own risk.',
   'Reporting: file a report for anything unsafe or uncomfortable. Pilot admins review every report.',

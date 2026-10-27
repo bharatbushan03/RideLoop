@@ -16,13 +16,6 @@ export type {
   Json,
 } from '@/types/database';
 
-export type {
-  IdentityVerificationState,
-  PendingVerificationReview,
-  StartVerificationResult,
-  AdminReviewDecision,
-} from '@/types/verification';
-
 export type { SelectedLocation, RouteEstimate } from '@/types/location';
 
 export type {

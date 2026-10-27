@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors } from '@/constants/colors';
+import { typography } from '@/constants/typography';
 
 // Import auth screens
 import WelcomeScreen from '@/app/(auth)/welcome';
@@ -29,7 +30,7 @@ export function AuthNavigator() {
         headerBackTitle: 'Back',
         headerTintColor: colors.brand.primary,
         headerTitleStyle: {
-          fontFamily: 'Outfit_600SemiBold',
+          fontFamily: typography.fontFamily.displayMedium,
         },
         contentStyle: {
           backgroundColor: colors.surface.background,

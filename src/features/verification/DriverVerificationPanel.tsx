@@ -9,84 +9,54 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import {
-  useDevMarkDriverVerification,
-  useDriverVerification,
-  useVerificationStatus,
-} from '@/hooks/use-verification';
+import { useDriverVerification } from '@/hooks/use-verification';
 import { DriverVerificationModal } from '@/features/verification/DriverVerificationModal';
 import type { DriverVerificationItem, DriverVerificationItemStatus } from '@/types/verification';
 import { driverVerificationItemLabel, driverVerificationStatusLabel } from '@/utils/verification';
 
-type DriverVerificationPanelProps = {
-  onOpenIdentityVerification?: () => void;
-};
-
-export function DriverVerificationPanel({
-  onOpenIdentityVerification,
-}: DriverVerificationPanelProps) {
-  const {
-    data: identity,
-    isLoading: identityLoading,
-    isError: identityError,
-    refetch: refetchIdentity,
-  } = useVerificationStatus();
+export function DriverVerificationPanel() {
   const {
     data: driver,
     isLoading: driverLoading,
     isError: driverError,
     refetch: refetchDriver,
   } = useDriverVerification();
-  const devMark = useDevMarkDriverVerification();
-
   const [activeModalItem, setActiveModalItem] = useState<DriverVerificationItem | null>(null);
 
-  if (identityLoading || driverLoading) {
-    return <LoadingState message="Loading driver verification…" />;
+  if (driverLoading) {
+    return <LoadingState message="Loading offer-a-ride documents…" />;
   }
 
-  if (identityError || driverError || !identity || !driver) {
+  if (driverError || !driver) {
     return (
       <ErrorState
         message={
-          identityError
-            ? 'Could not load verification status. Check your connection and try again.'
-            : driverError
-              ? 'Could not load driver verification. Check your connection and try again.'
-              : !identity
-                ? 'Verification data not available.'
-                : !driver
-                  ? 'Driver verification data not available.'
-                  : 'Unknown verification error.'
+          driverError
+            ? 'Could not load offer-a-ride documents. Check your connection and try again.'
+            : 'Offer-a-ride document data not available.'
         }
         onRetry={() => {
-          void refetchIdentity();
           void refetchDriver();
         }}
       />
     );
   }
 
-  const completeCount =
-    (identity.status === 'verified' ? 1 : 0) +
-    driver.items.filter((item) => item.status === 'verified').length;
-  const totalCount = driver.items.length + 1;
+  const completeCount = driver.items.filter((item) => item.status === 'verified').length;
+  const totalCount = driver.items.length;
   const progressPercent = Math.round((completeCount / totalCount) * 100);
-  const identityNeeded = identity.status !== 'verified';
-  const devMarkError = devMark.isError ? errorMessage(devMark.error) : null;
-
   return (
     <View style={styles.container}>
       <Text style={styles.title} accessibilityRole="header">
-        Driver Verification
+        Offer Ride Documents
       </Text>
 
       {/* Progress & Overview Card */}
       <Card title="Verification Progress">
         <Text style={styles.body} numberOfLines={3} ellipsizeMode="tail">
           {driver.required
-            ? 'To publish and offer rides in GreenCommute, complete all required verification steps below. Our safety team reviews all documents to ensure rider and driver safety.'
-            : 'Driver verification is optional but highly recommended to build trust and earn the Verified Driver badge.'}
+            ? 'To offer rides in GreenCommute, submit your vehicle details and RC plus your insurance document. An admin reviews each submission before you can publish a ride.'
+            : 'Offer-a-ride document approval is currently unavailable.'}
         </Text>
 
         <View style={styles.progressContainer}>
@@ -98,42 +68,18 @@ export function DriverVerificationPanel({
               {completeCount} of {totalCount} items completed ({progressPercent}%)
             </Text>
             {driver.complete ? (
-              <Badge label="Full Verified Driver" tone="success" />
+              <Badge label="Approved to offer rides" tone="success" />
             ) : (
-              <Badge label="Verification In Progress" tone="warning" />
+              <Badge label="Pending admin approval" tone="warning" />
             )}
           </View>
         </View>
       </Card>
 
       {/* Verification Items Card */}
-      <Card title="Verification Documents & Checks">
-        {/* Identity Item */}
-        <View style={styles.itemCard}>
-          <View style={styles.itemHeader}>
-            <View style={styles.itemInfo}>
-              <Text style={styles.itemTitle}>1. Government Identity</Text>
-              <Text style={styles.itemDescription}>
-                Basic account identity confirmation for all GREENCOMMUTE members.
-              </Text>
-            </View>
-            <DriverItemBadge status={identity.status} />
-          </View>
-          {identityNeeded && onOpenIdentityVerification ? (
-            <View style={styles.itemAction}>
-              <Button
-                label="Verify Identity"
-                variant="secondary"
-                size="sm"
-                onPress={onOpenIdentityVerification}
-              />
-            </View>
-          ) : null}
-        </View>
-
-        {/* Active driver-specific verification items */}
+      <Card title="Vehicle & Insurance Documents">
         {driver.items.map((item, index) => {
-          const itemIndex = index + 2;
+          const itemIndex = index + 1;
           const isVerified = item.status === 'verified';
           const isPending = item.status === 'pending';
           const isRejected = item.status === 'rejected';
@@ -216,13 +162,11 @@ export function DriverVerificationPanel({
             </View>
           );
         })}
-
-        {devMarkError ? <Text style={styles.error}>{devMarkError}</Text> : null}
       </Card>
 
       <Card
         title="Privacy & Security"
-        subtitle="Your documents and personal information are encrypted and never shared with other users. Only verified status badges are shown publicly."
+        subtitle="Your documents are reviewed only by administrators and are never shared with other riders."
       />
 
       {/* Verification Upload Modal */}
@@ -232,7 +176,6 @@ export function DriverVerificationPanel({
         onClose={() => setActiveModalItem(null)}
         onSuccess={() => {
           void refetchDriver();
-          void refetchIdentity();
         }}
       />
     </View>
@@ -250,14 +193,10 @@ function getItemSummary(item: DriverVerificationItem): string {
     return 'Action required: Document rejected. Please re-upload.';
   }
   switch (item.type) {
-    case 'driving_license':
-      return 'Official driving licence front & back.';
     case 'vehicle':
       return 'Vehicle make, model, registration number & RC document.';
     case 'insurance':
       return 'Valid comprehensive or third-party insurance certificate.';
-    case 'background_check':
-      return 'Background verification certificate from authorized provider.';
   }
 }
 
@@ -274,13 +213,6 @@ function DriverItemBadge({ status }: { status: DriverVerificationItemStatus }) {
     default:
       return <Badge label="Not Started" tone="neutral" />;
   }
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return 'Something went wrong. Try again.';
 }
 
 const styles = StyleSheet.create({

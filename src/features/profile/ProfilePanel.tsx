@@ -18,7 +18,6 @@ import {
   useSetNotificationPreferences,
 } from '@/hooks/use-notifications';
 import { usePublicRatings, useReportRating } from '@/hooks/use-ratings';
-import { useVerificationStatus } from '@/hooks/use-verification';
 import { useAuth } from '@/lib/auth-provider';
 import type { RideFlowTabNavigationProp } from '@/navigation';
 import { PREFERENCE_LABELS } from '@/types/notifications';
@@ -58,7 +57,7 @@ function InfoRow({
   icon: string;
   label: string;
   value: string;
-  badge: string;
+  badge?: string;
   last?: boolean;
 }) {
   return (
@@ -70,7 +69,7 @@ function InfoRow({
           {value}
         </Text>
       </View>
-      <Text style={styles.infoBadge}>{badge}</Text>
+      {badge ? <Text style={styles.infoBadge}>{badge}</Text> : null}
     </View>
   );
 }
@@ -78,7 +77,6 @@ function InfoRow({
 export function ProfilePanel() {
   const navigation = useNavigation<ProfilePanelNavigationProp>();
   const { profile, session, organization, logout } = useAuth();
-  const { data: verification } = useVerificationStatus();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -94,8 +92,7 @@ export function ProfilePanel() {
   const [reportError, setReportError] = useState<string | null>(null);
 
   const contactVerified = Boolean(session);
-  const identityStatus = verification?.status ?? profile?.verification_status ?? 'unverified';
-  const isGovVerified = verification?.isGovernmentIdVerified ?? false;
+  const accountVerified = profile?.verification_status === 'verified';
   const handleTogglePreference = (key: keyof typeof PREFERENCE_LABELS, value: boolean) => {
     if (!prefs) {
       return;
@@ -256,51 +253,26 @@ export function ProfilePanel() {
 
       <SectionHeading title="Personal Information" />
       <Card style={styles.moduleCard}>
-        <InfoRow
-          icon="♙"
-          label="Full Name"
-          value={profile?.full_name ?? 'Not added'}
-          badge="Set by admin"
-        />
-        <InfoRow
-          icon="⌕"
-          label="Mobile Phone"
-          value={profile?.phone ?? 'Not added'}
-          badge="Set by admin"
-        />
-        <InfoRow
-          icon="✉"
-          label="Primary Email"
-          value={profile?.email ?? 'Not added'}
-          badge="Verified"
-        />
-        <InfoRow
-          icon="⌂"
-          label="Organization"
-          value={organization?.name ?? 'Not assigned'}
-          badge="Member"
-          last
-        />
+        <InfoRow icon="♙" label="Full Name" value={profile?.full_name ?? 'Not added'} />
+        <InfoRow icon="⌕" label="Mobile Phone" value={profile?.phone ?? 'Not added'} />
+        <InfoRow icon="✉" label="Primary Email" value={profile?.email ?? 'Not added'} />
+        <InfoRow icon="⌂" label="Organization" value={organization?.name ?? 'Not assigned'} last />
       </Card>
 
       <SectionHeading
-        title="Verification & Trust"
-        badge={identityStatus === 'verified' ? 'Active' : 'In progress'}
+        title="Account & Trust"
+        badge={accountVerified ? 'Verified' : 'Complete registration'}
       />
       <Card style={styles.moduleCard}>
         <Text style={styles.moduleDescription}>
-          Verified users help build high-trust peer carpooling on every GreenCommute corridor.
+          Verified accounts help build high-trust peer carpooling on every GreenCommute corridor.
         </Text>
-        <VerificationBanner
-          contactVerified={contactVerified}
-          identityStatus={identityStatus}
-          isGovernmentIdVerified={isGovVerified}
-        />
+        <VerificationBanner contactVerified={contactVerified} accountVerified={accountVerified} />
         <Button
-          label="View verification details"
+          label="Manage offer ride documents"
           variant="secondary"
           fullWidth
-          onPress={() => navigation.navigate(routes.verification)}
+          onPress={() => navigation.navigate(routes.driverVerification)}
           style={styles.cardAction}
         />
       </Card>
@@ -353,7 +325,7 @@ export function ProfilePanel() {
               last
             />
             <Button
-              label="Manage driver verification"
+              label="Submit offer ride documents"
               variant="secondary"
               fullWidth
               onPress={() => navigation.navigate(routes.driverVerification)}

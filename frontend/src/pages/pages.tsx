@@ -16,7 +16,6 @@ import { useAnalytics, type SeriesData, type OrgBar } from '../services/analytic
 import { useAdmins, type Admin } from '../services/admins';
 import { Modal } from '../components/ui';
 import { staffRows } from '../lib/staff';
-import { supabase } from '../lib/supabase';
 
 const PageContainer = styled.div`
   padding: 20px;
@@ -597,29 +596,20 @@ const AdminSettings: React.FC = () => {
   const [settings, setSettings] = useState({
     maintenanceMode: false,
     maxRideAge: 10,
-    requireLicense: true,
-    requireInsurance: true,
+    requireVehicleDocuments: true,
   });
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      supabase.rpc('get_pilot_config_bools'),
-      staffRows<Record<string, unknown>>('admin_list_audit_logs'),
-    ])
-      .then(([flags, logs]) => {
+    staffRows<Record<string, unknown>>('admin_list_audit_logs')
+      .then((logs) => {
         if (cancelled) return;
-        const value = (key: string, fallback: boolean) => {
-          const row = (flags.data ?? []).find((item: { key: string }) => item.key === key);
-          return row ? Boolean(row.value) : fallback;
-        };
         setSettings({
           maintenanceMode: false,
           maxRideAge: 10,
-          requireLicense: value('REQUIRE_DRIVER_VERIFICATION', true),
-          requireInsurance: value('REQUIRE_INSURANCE_VERIFICATION', false),
+          requireVehicleDocuments: true,
         });
         setAuditLogs(
           logs.map((log) => ({
@@ -663,13 +653,8 @@ const AdminSettings: React.FC = () => {
         </Card>
 
         <Card>
-          <StatLabel>Require Driver License</StatLabel>
-          <StatValue>{settings.requireLicense ? 'Yes' : 'No'}</StatValue>
-        </Card>
-
-        <Card>
-          <StatLabel>Require Insurance</StatLabel>
-          <StatValue>{settings.requireInsurance ? 'Yes' : 'No'}</StatValue>
+          <StatLabel>Require approved vehicle documents</StatLabel>
+          <StatValue>{settings.requireVehicleDocuments ? 'Yes' : 'No'}</StatValue>
         </Card>
       </Grid>
 

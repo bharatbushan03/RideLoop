@@ -25,13 +25,8 @@ type AdminDashboardPanelProps = {
   role: AdminRole;
 };
 
-/** Sections only admins may see/act on (backend enforces regardless). */
-const ADMIN_ONLY_SECTIONS: AdminSection[] = [
-  'verifications',
-  'invitations',
-  'metrics',
-  'analytics',
-];
+/** Sections restricted from regular organization staff. Backend enforces the same scope. */
+const ADMIN_ONLY_SECTIONS: AdminSection[] = ['invitations', 'metrics', 'analytics'];
 
 export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
   const isAdmin = role === 'admin';
@@ -77,7 +72,7 @@ export function AdminDashboardPanel({ role }: AdminDashboardPanelProps) {
       {section === 'invitations' && isAdmin ? <AdminInvitationsSection /> : null}
       {section === 'metrics' && isAdmin ? <AdminMetricsSection /> : null}
       {section === 'analytics' && isAdmin ? <AdminAnalyticsSection /> : null}
-      {section === 'verifications' && isAdmin ? <AdminVerificationsSection /> : null}
+      {section === 'verifications' ? <AdminVerificationsSection /> : null}
       {section === 'rides' ? <AdminRidesSection isAdmin={isAdmin} /> : null}
       {section === 'rideRequests' ? <AdminRideRequestsSection /> : null}
       {section === 'reports' ? <AdminReportsSection /> : null}

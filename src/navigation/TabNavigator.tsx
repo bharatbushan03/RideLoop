@@ -12,8 +12,6 @@ import FindScreen from '@/app/(tabs)/find';
 import OfferScreen from '@/app/(tabs)/offer';
 import MyRidesScreen from '@/app/(tabs)/my-rides';
 import ProfileScreen from '@/app/(tabs)/profile';
-import VerificationScreen from '@/app/(tabs)/verification';
-import AdminReviewScreen from '@/app/(tabs)/admin-review';
 import AccountScreen from '@/app/(tabs)/account';
 
 export type TabParamList = {
@@ -22,8 +20,6 @@ export type TabParamList = {
   Offer: { reset?: boolean } | undefined;
   MyRides: undefined;
   Profile: undefined;
-  Verification: undefined;
-  AdminReview: undefined;
   Account: undefined;
 };
 
@@ -112,22 +108,6 @@ export function TabNavigator() {
           title: 'Profile',
           tabBarAccessibilityLabel: 'Profile tab',
           tabBarIcon: ({ color }) => <TabIcon glyph="☺" color={color} />,
-        }}
-      />
-      <Tab.Screen
-        name="Verification"
-        component={VerificationScreen}
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
-        }}
-      />
-      <Tab.Screen
-        name="AdminReview"
-        component={AdminReviewScreen}
-        options={{
-          tabBarButton: () => null,
-          tabBarItemStyle: { display: 'none' },
         }}
       />
       <Tab.Screen

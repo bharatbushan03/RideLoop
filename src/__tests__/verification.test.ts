@@ -1,12 +1,12 @@
 /**
  * Verification tests for GreenCommute
  *
- * Tests identity verification states, full-fledged driver verification,
+ * Tests offer-a-ride document submissions,
  * metadata structures, and user role enforcement.
  * Uses mock Supabase client - no production data dependency.
  */
 
-describe('Identity & Driver Verification', () => {
+describe('Account & Offer Ride Documents', () => {
   let supabase: any;
 
   beforeEach(() => {
@@ -112,29 +112,8 @@ describe('Identity & Driver Verification', () => {
     });
   });
 
-  describe('full-fledged driver verification submissions', () => {
-    it('should structure driving licence submission with document URL and metadata', () => {
-      const licencePayload = {
-        verificationType: 'driving_license',
-        documentUrl:
-          'https://storage.supabase.co/driver-documents/user-1/driving_license_front.jpg',
-        documentUrlBack:
-          'https://storage.supabase.co/driver-documents/user-1/driving_license_back.jpg',
-        metadata: {
-          licenseNumber: 'DL1420110012345',
-          issuingState: 'Delhi',
-          expiryDate: '2030-12-31',
-          fullName: 'Dana Driver',
-        },
-        notes: 'Submitted by user on 2026-08-28',
-      };
-
-      expect(licencePayload.verificationType).toBe('driving_license');
-      expect(licencePayload.documentUrl).toContain('driving_license_front.jpg');
-      expect(licencePayload.metadata.licenseNumber).toBe('DL1420110012345');
-    });
-
-    it('should structure vehicle submission with registration certificate', () => {
+  describe('offer-a-ride document submissions', () => {
+    it('should structure vehicle details with a registration certificate', () => {
       const vehiclePayload = {
         verificationType: 'vehicle',
         documentUrl: 'https://storage.supabase.co/driver-documents/user-1/vehicle_rc.jpg',
@@ -167,39 +146,29 @@ describe('Identity & Driver Verification', () => {
     });
 
     it('should compute driver completeness correctly', () => {
-      const identityStatus = 'verified';
       const items = [
-        { type: 'driving_license', status: 'verified', expiresAt: '2030-01-01' },
         { type: 'vehicle', status: 'verified', expiresAt: '2030-01-01' },
         { type: 'insurance', status: 'verified', expiresAt: '2030-01-01' },
       ];
 
-      const isComplete =
-        identityStatus === 'verified' &&
-        items.length === 3 &&
-        items.every((i) => i.status === 'verified');
+      const isComplete = items.length === 2 && items.every((i) => i.status === 'verified');
 
       expect(isComplete).toBe(true);
     });
 
     it('should mark driver as incomplete if any item is pending or rejected', () => {
-      const identityStatus = 'verified';
       const items = [
-        { type: 'driving_license', status: 'verified' },
         { type: 'vehicle', status: 'pending' }, // pending review
         { type: 'insurance', status: 'verified' },
       ];
 
-      const isComplete =
-        identityStatus === 'verified' &&
-        items.length === 3 &&
-        items.every((i) => i.status === 'verified');
+      const isComplete = items.length === 2 && items.every((i) => i.status === 'verified');
 
       expect(isComplete).toBe(false);
     });
   });
 
-  describe('driver verification enforcement', () => {
+  describe('offer ride enforcement', () => {
     it('should prevent unverified user from creating rides', () => {
       const unverifiedCanCreate = false;
       expect(unverifiedCanCreate).toBe(false);
@@ -213,6 +182,11 @@ describe('Identity & Driver Verification', () => {
     it('should prevent suspended user from creating rides', () => {
       const suspendedCanCreate = false;
       expect(suspendedCanCreate).toBe(false);
+    });
+
+    it('should allow an unverified member to find and connect to rides', () => {
+      const unverifiedCanFindAndRequest = true;
+      expect(unverifiedCanFindAndRequest).toBe(true);
     });
   });
 

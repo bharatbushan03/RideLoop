@@ -88,12 +88,20 @@ export function AdminPilotSection({ isAdmin }: AdminPilotSectionProps) {
       <Card>
         <Text style={styles.sectionTitle}>Feature flags</Text>
         <Text style={styles.sectionDescription}>
-          These flags gate pilot functionality. Toggle them from here or via the database; reads are
-          fail-closed (verification requirements default to on, optional features to off).
+          These flags gate pilot functionality. Offer-a-ride document approval is always required and
+          cannot be disabled; other verification requirements default to on and optional features to off.
         </Text>
 
         {configData.map((item) => (
-          <PilotConfigItem key={item.key} feature={item.key} value={item.value} />
+          <PilotConfigItem
+            key={item.key}
+            feature={
+              item.key === 'REQUIRE_DRIVER_VERIFICATION'
+                ? 'OFFER_RIDE_DOCUMENT_APPROVAL (always required)'
+                : item.key
+            }
+            value={item.key === 'REQUIRE_DRIVER_VERIFICATION' ? true : item.value}
+          />
         ))}
       </Card>
 

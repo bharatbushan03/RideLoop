@@ -15,8 +15,6 @@ export const routes = {
   /** @deprecated Use routes.profile */
   account: 'Account' as const,
   editProfile: 'EditProfile' as const,
-  verification: 'Verification' as const,
-  adminReview: 'AdminReview' as const,
 
   // Offer-a-ride flow (root stack screens)
   ridePreview: 'RidePreview' as const,

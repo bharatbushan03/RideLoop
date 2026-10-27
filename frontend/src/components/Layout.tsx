@@ -10,6 +10,7 @@ import {
   Megaphone,
   ScrollText,
   Shield,
+  ShieldCheck,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ const PLATFORM_NAV = [
   ['/admin/rides', 'Rides', Car],
   ['/admin/bookings', 'Bookings', Ticket],
   ['/admin/reports', 'Reports', ClipboardList],
+  ['/admin/verifications', 'Ride verifications', ShieldCheck],
   ['/admin/announcements', 'Announcements', Megaphone],
   ['/admin/health', 'System Health', Activity],
   ['/admin/security', 'Security', Shield],
@@ -53,6 +55,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
         [`${base}/rides`, 'Rides', Car],
         [`${base}/bookings`, 'Bookings', Ticket],
         [`${base}/reports`, 'Reports', ClipboardList],
+        [`${base}/verifications`, 'Ride verifications', ShieldCheck],
         [`${base}/announcements`, 'Announcements', Megaphone],
         [`${base}/health`, 'System Health', Activity],
         [`${base}/security`, 'Security', Shield],

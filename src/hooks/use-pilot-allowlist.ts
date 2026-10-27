@@ -46,6 +46,9 @@ export function usePilotAllowlist(userId?: string) {
   const flagMap = new Map(flags.map((f) => [f.key, f.value]));
 
   const isFeatureEnabled = (feature: PilotFeature): boolean => {
+    if (feature === 'driver_verification') {
+      return true;
+    }
     const key = FEATURE_TO_FLAG[feature];
     if (!key) {
       return false;

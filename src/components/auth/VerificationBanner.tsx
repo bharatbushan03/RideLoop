@@ -1,29 +1,18 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/ui/Badge';
-import {
-  identityReviewLabel,
-  identityStatusMessage,
-} from '@/components/verification/VerificationStatusBadge';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import type { VerificationStatus } from '@/types/verification';
 
 type VerificationBannerProps = {
   /** Contact (phone/email) was verified via OTP */
   contactVerified: boolean;
-  /** Identity verification status from backend (never self-reported) */
-  identityStatus: VerificationStatus;
-  /** Set only when backend status is verified */
-  isGovernmentIdVerified?: boolean;
+  /** Profile registration was completed successfully */
+  accountVerified: boolean;
 };
 
-export function VerificationBanner({
-  contactVerified,
-  identityStatus,
-  isGovernmentIdVerified = false,
-}: VerificationBannerProps) {
+export function VerificationBanner({ contactVerified, accountVerified }: VerificationBannerProps) {
   return (
     <View style={styles.container}>
       <View style={styles.row}>
@@ -36,23 +25,16 @@ export function VerificationBanner({
       </View>
 
       <View style={styles.row}>
-        <Badge
-          label="Identity verification"
-          tone={
-            identityStatus === 'verified'
-              ? 'success'
-              : identityStatus === 'pending'
-                ? 'warning'
-                : 'neutral'
-          }
-        />
-        <Text style={styles.text}>{identityStatusMessage(identityStatus)}</Text>
-        <Text style={styles.govId}>{identityReviewLabel(isGovernmentIdVerified)}</Text>
+        <Badge label="Account" tone={accountVerified ? 'success' : 'neutral'} />
+        <Text style={styles.text}>
+          {accountVerified
+            ? 'Your account is verified because registration is complete.'
+            : 'Complete registration to verify your account.'}
+        </Text>
       </View>
 
       <Text style={styles.disclaimer}>
-        Signing in with a code confirms you control this contact method. It does not verify your
-        identity. GREENCOMMUTE never shows &quot;verified&quot; unless the backend confirms it.
+        Vehicle/RC and insurance documents are reviewed separately before you can offer a ride.
       </Text>
     </View>
   );
@@ -75,11 +57,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.secondary,
     lineHeight: typography.size.sm * typography.lineHeight.normal,
-  },
-  govId: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.text.primary,
   },
   disclaimer: {
     fontFamily: typography.fontFamily.sans,

@@ -929,6 +929,22 @@ async function createRide(req, res) {
     res.status(400).json({ error: parsed.error });
     return;
   }
+
+  // Keep a user-friendly API response in addition to the database trigger.
+  // The trigger remains authoritative so direct database writes cannot bypass
+  // the admin-approved vehicle/RC and insurance requirement.
+  const { data: documentsApproved, error: verificationError } = await req.user.client.rpc(
+    'driver_verification_complete',
+  );
+  if (verificationError) throw verificationError;
+  if (documentsApproved !== true) {
+    res.status(403).json({
+      error:
+        'Admin approval is required before you can offer a ride. Submit your vehicle details/RC and insurance documents first.',
+    });
+    return;
+  }
+
   const { data, error } = await req.user.client
     .from('rides')
     .insert(rideInsert(parsed.value, organizationId, req.user.id))

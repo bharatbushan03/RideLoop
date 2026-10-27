@@ -241,7 +241,7 @@ export function RootNavigator() {
           component={DriverVerificationScreen}
           options={{
             headerShown: true,
-            title: 'Driver verification',
+            title: 'Offer ride documents',
             headerBackTitle: 'Back',
             headerTintColor: theme.colors.primary.DEFAULT,
             headerStyle: {
@@ -257,7 +257,7 @@ export function RootNavigator() {
           component={DriverDocumentsScreen}
           options={{
             headerShown: true,
-            title: 'Driver documents',
+            title: 'Offer ride documents',
             headerBackTitle: 'Back',
             headerTintColor: theme.colors.primary.DEFAULT,
             headerStyle: {

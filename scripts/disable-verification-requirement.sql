@@ -1,6 +1,5 @@
--- 🔓 DISABLE driver verification requirement completely
--- Run this in Supabase SQL Editor to allow ride publishing without verification
--- This is useful for development and testing
+-- The offer-a-ride document requirement cannot be disabled.
+-- Vehicle/RC and insurance approval is always enforced by the database.
 
 -- Check current setting
 SELECT 
@@ -10,7 +9,8 @@ SELECT
 FROM public.pilot_config
 WHERE key = 'REQUIRE_DRIVER_VERIFICATION';
 
--- Disable the requirement
+-- This legacy setting is retained for compatibility, but changing it does
+-- not bypass the publish trigger.
 UPDATE public.pilot_config
 SET value = 'false'::jsonb
 WHERE key = 'REQUIRE_DRIVER_VERIFICATION';
@@ -20,8 +20,8 @@ SELECT
   key,
   value,
   CASE 
-    WHEN value::text = 'false' THEN '✅ Verification DISABLED - you can publish rides'
-    WHEN value::text = 'true' THEN '🔒 Verification REQUIRED - complete all items first'
+    WHEN value::text = 'false' THEN '🔒 Legacy flag is false, but document approval remains required'
+    WHEN value::text = 'true' THEN '🔒 Document approval REQUIRED - vehicle/RC and insurance'
     ELSE '⚠️ Unknown value'
   END as status
 FROM public.pilot_config
@@ -31,15 +31,15 @@ WHERE key = 'REQUIRE_DRIVER_VERIFICATION';
 SELECT 
   'Can publish rides?' as check,
   CASE 
-    WHEN public.driver_verification_required() THEN 
-      'NO - requirement still enabled ❌'
-    ELSE 
+    WHEN public.driver_verification_required() THEN
+      'NO - admin-approved documents are still required ❌'
+    ELSE
       'YES - requirement disabled ✅'
   END as result;
 
 /* 
 ═══════════════════════════════════════════════════════════
-TO RE-ENABLE VERIFICATION LATER:
+TO RESTORE THE LEGACY CONFIG VALUE:
 ═══════════════════════════════════════════════════════════
 
 UPDATE public.pilot_config

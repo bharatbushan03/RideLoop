@@ -7,7 +7,6 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { AdminReviewPanel } from '@/features/verification/AdminReviewPanel';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -73,13 +72,11 @@ export function AdminVerificationsSection() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Identity Verification Queue</Text>
-      <AdminReviewPanel />
-
-      <Text style={styles.sectionTitle}>Driver Documents & Verification Queue</Text>
+      <Text style={styles.sectionTitle}>Offer Ride Document Review</Text>
       <Text style={styles.subtitle}>
-        Review submitted driver licences, vehicle registration certificates, and insurance policies.
-        Approved items receive a 12-month validity window.
+        Review vehicle details, registration certificates (RC), and insurance policies submitted
+        from the mobile app. Approve each document only after checking the uploaded file and
+        details. Both approved documents are required before the member can offer a ride.
       </Text>
 
       {/* Filter Tabs */}
@@ -97,12 +94,12 @@ export function AdminVerificationsSection() {
         ))}
       </View>
 
-      {isLoading ? <LoadingState message="Loading driver verification queue…" /> : null}
+      {isLoading ? <LoadingState message="Loading offer ride document queue…" /> : null}
 
       {!isLoading && isError ? (
         <ErrorState
           message={
-            error instanceof Error ? error.message : 'Could not load the driver verification queue.'
+            error instanceof Error ? error.message : 'Could not load the offer ride document queue.'
           }
           onRetry={() => void refetch()}
         />
@@ -110,10 +107,10 @@ export function AdminVerificationsSection() {
 
       {!isLoading && !isError && !filteredItems.length ? (
         <EmptyState
-          title="No driver verification items"
+          title="No offer ride document submissions"
           description={
             filter === 'pending'
-              ? 'No pending driver verification requests right now.'
+              ? 'No pending offer ride document requests right now.'
               : 'No verification records match the selected filter.'
           }
         />

@@ -157,9 +157,8 @@ async function organizationForToken(token) {
 }
 
 app.use((req, res, next) => {
-  const suppliedRequestId = typeof req.headers['x-request-id'] === 'string'
-    ? req.headers['x-request-id'].trim()
-    : '';
+  const suppliedRequestId =
+    typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
   const requestId = /^[A-Za-z0-9._:-]{1,100}$/.test(suppliedRequestId)
     ? suppliedRequestId
     : randomUUID();
@@ -230,7 +229,8 @@ function unwrap(result) {
 function isMissingRpcFunctionError(error) {
   return Boolean(
     error &&
-    (error.code === 'PGRST202' || /function .*admin_organization_stats.*not found/i.test(error.message ?? '')),
+    (error.code === 'PGRST202' ||
+      /function .*admin_organization_stats.*not found/i.test(error.message ?? '')),
   );
 }
 
@@ -321,10 +321,7 @@ async function databaseState() {
 
   const query = supabase.from('organizations').select('id').limit(1);
   const timeout = new Promise((resolve) => setTimeout(() => resolve('down'), 2000));
-  databaseStatePending = Promise.race([
-    query.then(({ error }) => (error ? 'down' : 'up')),
-    timeout,
-  ])
+  databaseStatePending = Promise.race([query.then(({ error }) => (error ? 'down' : 'up')), timeout])
     .catch(() => 'down')
     .then((value) => {
       databaseStateCache = { value, expiresAt: Date.now() + 5000 };
@@ -524,6 +521,12 @@ function adminOnly(req, res) {
   return false;
 }
 
+function verificationAdminOnly(req, res) {
+  if (req.admin?.role === 'admin' || req.admin?.role === 'moderator') return true;
+  res.status(403).json({ error: 'Admin or organization-admin access required.' });
+  return false;
+}
+
 const RIDE_SELECT = `
   id, start_label, end_label, departure_time, seats_available, status, organization_id, created_at,
   driver:profiles!driver_id(full_name),
@@ -649,14 +652,15 @@ app.get(
       bookings = bookings.eq('ride.organization_id', orgId);
       orgs = orgs.eq('id', orgId);
     }
-    const [invitations, organizations, members, rideCount, activeRideCount, bookingCount] = await Promise.all([
-      listInvitations(supabase, orgId),
-      countRows(orgs),
-      countRows(profiles),
-      countRows(rides),
-      countRows(activeRides),
-      countRows(bookings),
-    ]);
+    const [invitations, organizations, members, rideCount, activeRideCount, bookingCount] =
+      await Promise.all([
+        listInvitations(supabase, orgId),
+        countRows(orgs),
+        countRows(profiles),
+        countRows(rides),
+        countRows(activeRides),
+        countRows(bookings),
+      ]);
     res.json({
       organizations,
       members,
@@ -793,7 +797,8 @@ app.patch(
     }
     const patch = {};
     for (const key of ['timezone', 'locale', 'distance_unit', 'currency']) {
-      if (typeof req.body?.[key] === 'string' && req.body[key].trim()) patch[key] = req.body[key].trim();
+      if (typeof req.body?.[key] === 'string' && req.body[key].trim())
+        patch[key] = req.body[key].trim();
     }
     for (const key of [
       'matching_weights',
@@ -814,7 +819,9 @@ app.patch(
       );
     }
     if (Array.isArray(req.body?.languages)) {
-      patch.languages = req.body.languages.filter((value) => typeof value === 'string').slice(0, 10);
+      patch.languages = req.body.languages
+        .filter((value) => typeof value === 'string')
+        .slice(0, 10);
     }
     if (patch.distance_unit && !['km', 'mi'].includes(patch.distance_unit)) {
       res.status(400).json({ error: 'distance_unit must be km or mi.' });
@@ -827,7 +834,10 @@ app.patch(
     const data = unwrap(
       await supabase
         .from('organization_mobility_config')
-        .upsert({ organization_id: scope.organizationId, ...patch }, { onConflict: 'organization_id' })
+        .upsert(
+          { organization_id: scope.organizationId, ...patch },
+          { onConflict: 'organization_id' },
+        )
         .select('*')
         .single(),
     );
@@ -872,26 +882,41 @@ app.put(
       res.status(scope.status).json({ error: scope.error });
       return;
     }
-    const code = String(req.params.code || '').trim().toLowerCase();
-    const displayName = typeof req.body?.display_name === 'string' ? req.body.display_name.trim() : '';
+    const code = String(req.params.code || '')
+      .trim()
+      .toLowerCase();
+    const displayName =
+      typeof req.body?.display_name === 'string' ? req.body.display_name.trim() : '';
     const capacity = Number(req.body?.passenger_capacity);
-    if (!/^[a-z][a-z0-9_-]{1,40}$/.test(code) || !displayName || !Number.isInteger(capacity) || capacity < 1 || capacity > 8) {
-      res.status(400).json({ error: 'Vehicle code, display name, and passenger capacity are required.' });
+    if (
+      !/^[a-z][a-z0-9_-]{1,40}$/.test(code) ||
+      !displayName ||
+      !Number.isInteger(capacity) ||
+      capacity < 1 ||
+      capacity > 8
+    ) {
+      res
+        .status(400)
+        .json({ error: 'Vehicle code, display name, and passenger capacity are required.' });
       return;
     }
     const data = unwrap(
       await supabase
         .from('vehicle_categories')
-        .upsert({
-          organization_id: scope.organizationId,
-          code,
-          display_name: displayName,
-          passenger_capacity: capacity,
-          permitted: req.body?.permitted === true,
-          verification_requirements: req.body?.verification_requirements ?? {},
-          safety_rules: req.body?.safety_rules ?? {},
-          jurisdiction: typeof req.body?.jurisdiction === 'string' ? req.body.jurisdiction.trim() : null,
-        }, { onConflict: 'organization_id,code' })
+        .upsert(
+          {
+            organization_id: scope.organizationId,
+            code,
+            display_name: displayName,
+            passenger_capacity: capacity,
+            permitted: req.body?.permitted === true,
+            verification_requirements: req.body?.verification_requirements ?? {},
+            safety_rules: req.body?.safety_rules ?? {},
+            jurisdiction:
+              typeof req.body?.jurisdiction === 'string' ? req.body.jurisdiction.trim() : null,
+          },
+          { onConflict: 'organization_id,code' },
+        )
         .select('*')
         .single(),
     );
@@ -996,6 +1021,134 @@ app.get(
       .order('departure_time', { ascending: false });
     if (orgId) query = query.eq('organization_id', orgId);
     await sendPage(res, query, mapRide, req);
+  }),
+);
+
+const OFFER_RIDE_DOCUMENT_TYPES = ['vehicle', 'insurance'];
+
+function mapDriverVerification(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    fullName: row.profile?.full_name ?? null,
+    email: row.profile?.email ?? null,
+    organizationId: row.profile?.organization_id ?? null,
+    organizationName: row.profile?.organization?.name ?? null,
+    verificationType: row.verification_type,
+    status: row.status,
+    isDevMock: Boolean(row.is_dev_mock),
+    documentUrl: row.document_url ?? null,
+    documentUrlBack: row.document_url_back ?? null,
+    metadata: row.metadata ?? {},
+    notes: row.notes ?? null,
+    verifiedAt: row.verified_at ?? null,
+    expiresAt: row.expires_at ?? null,
+    updatedAt: row.updated_at,
+  };
+}
+
+app.get(
+  '/api/driver-verifications',
+  route(async (req, res) => {
+    if (!verificationAdminOnly(req, res)) return;
+    const orgId = scopedOrg(req.admin, queryOrg(req));
+    let query = supabase
+      .from('driver_verifications')
+      .select(
+        'id, user_id, verification_type, status, is_dev_mock, document_url, document_url_back, metadata, notes, verified_at, expires_at, updated_at, profile:profiles!driver_verifications_user_id_fkey(full_name, email, organization_id, organization:organizations(name))',
+        { count: 'exact' },
+      )
+      .in('verification_type', OFFER_RIDE_DOCUMENT_TYPES)
+      .order('updated_at', { ascending: false });
+    if (orgId) query = query.eq('profile.organization_id', orgId);
+    await sendPage(res, query, mapDriverVerification, req);
+  }),
+);
+
+app.patch(
+  '/api/driver-verifications/:id',
+  route(async (req, res) => {
+    if (!verificationAdminOnly(req, res)) return;
+    if (!isUuid(req.params.id)) {
+      res.status(400).json({ error: 'Verification id is invalid.' });
+      return;
+    }
+
+    const decision = req.body?.status;
+    if (!['verified', 'rejected', 'expired'].includes(decision)) {
+      res.status(400).json({ error: 'Status must be verified, rejected, or expired.' });
+      return;
+    }
+
+    const existing = unwrap(
+      await supabase
+        .from('driver_verifications')
+        .select(
+          'id, user_id, verification_type, status, document_url, document_url_back, metadata, profile:profiles!driver_verifications_user_id_fkey(organization_id)',
+        )
+        .eq('id', req.params.id)
+        .in('verification_type', OFFER_RIDE_DOCUMENT_TYPES)
+        .maybeSingle(),
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Offer-a-ride document submission not found.' });
+      return;
+    }
+    if (
+      req.admin.role !== 'admin' &&
+      (!req.admin.organizationId || existing.profile?.organization_id !== req.admin.organizationId)
+    ) {
+      res.status(403).json({ error: 'This submission is outside your organization scope.' });
+      return;
+    }
+    if (decision === 'verified' && !existing.document_url) {
+      res.status(400).json({ error: 'An uploaded document is required before approval.' });
+      return;
+    }
+
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 2000) : null;
+    const now = new Date().toISOString();
+    const expiresAt =
+      decision === 'verified'
+        ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+        : decision === 'expired'
+          ? now
+          : null;
+    const updated = unwrap(
+      await supabase
+        .from('driver_verifications')
+        .update({
+          status: decision,
+          is_dev_mock: false,
+          notes,
+          verified_at: decision === 'verified' ? now : null,
+          expires_at: expiresAt,
+          reviewed_by: req.admin.id,
+          updated_at: now,
+        })
+        .eq('id', req.params.id)
+        .select(
+          'id, user_id, verification_type, status, is_dev_mock, document_url, document_url_back, metadata, notes, verified_at, expires_at, updated_at, profile:profiles!driver_verifications_user_id_fkey(full_name, email, organization_id, organization:organizations(name))',
+        )
+        .single(),
+    );
+
+    if (req.admin.id) {
+      const { error: auditError } = await supabase.from('admin_audit_logs').insert({
+        actor_id: req.admin.id,
+        action: 'driver_verification.reviewed',
+        target_type: 'driver_verification',
+        target_id: req.params.id,
+        changes: {
+          user_id: existing.user_id,
+          verification_type: existing.verification_type,
+          decision,
+        },
+        reason: notes,
+      });
+      if (auditError) throw auditError;
+    }
+    res.json(mapDriverVerification(updated));
   }),
 );
 
@@ -1142,7 +1295,10 @@ app.patch(
       res.status(scope.status).json({ error: scope.error });
       return;
     }
-    const notes = typeof req.body?.review_notes === 'string' ? req.body.review_notes.trim().slice(0, 1000) : null;
+    const notes =
+      typeof req.body?.review_notes === 'string'
+        ? req.body.review_notes.trim().slice(0, 1000)
+        : null;
     const updated = unwrap(
       await supabase
         .from('no_show_disputes')
@@ -1150,22 +1306,27 @@ app.patch(
           status,
           reviewer_id: req.admin.id,
           review_notes: notes,
-          resolved_at: ['confirmed', 'dismissed'].includes(status) ? new Date().toISOString() : null,
+          resolved_at: ['confirmed', 'dismissed'].includes(status)
+            ? new Date().toISOString()
+            : null,
         })
         .eq('id', req.params.id)
         .select('*')
         .single(),
     );
     if (status === 'confirmed') {
-      const { error: reliabilityError } = await supabase.from('reliability_events').upsert({
-        user_id: existing.subject_user_id,
-        organization_id: existing.organization_id,
-        ride_id: existing.ride_id,
-        event_type: 'confirmed_no_show',
-        verified: true,
-        confidence: 0.8,
-        source: 'admin_review',
-      }, { onConflict: 'user_id,ride_id,event_type' });
+      const { error: reliabilityError } = await supabase.from('reliability_events').upsert(
+        {
+          user_id: existing.subject_user_id,
+          organization_id: existing.organization_id,
+          ride_id: existing.ride_id,
+          event_type: 'confirmed_no_show',
+          verified: true,
+          confidence: 0.8,
+          source: 'admin_review',
+        },
+        { onConflict: 'user_id,ride_id,event_type' },
+      );
       if (reliabilityError) throw reliabilityError;
     }
     if (req.admin.id) {
@@ -1246,7 +1407,9 @@ app.get(
     const organizationId = scopedOrg(req.admin, queryOrg(req));
     let query = supabase
       .from('rides')
-      .select('id, organization_id, status, start_lat, start_lng, end_lat, end_lng, estimated_distance_km, estimated_detour_km, vehicle_category')
+      .select(
+        'id, organization_id, status, start_lat, start_lng, end_lat, end_lng, estimated_distance_km, estimated_detour_km, vehicle_category',
+      )
       .eq('status', 'completed')
       .order('departure_time', { ascending: false })
       .limit(1000);

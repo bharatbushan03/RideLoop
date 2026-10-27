@@ -60,8 +60,8 @@ export function FindRidePanel() {
   const [windowMinutes, setWindowMinutes] = useState<number | null>(
     RIDE_SEARCH.defaultTimeWindowMinutes,
   );
-  const [radiusKm, setRadiusKm] = useState<number>(RIDE_SEARCH.defaultRadiusKm);
-  const [sortBy, setSortBy] = useState<RideSortOption>(RIDE_SEARCH.defaultSort);
+  const radiusKm = RIDE_SEARCH.defaultRadiusKm;
+  const sortBy: RideSortOption = RIDE_SEARCH.defaultSort;
   const [errors, setErrors] = useState<SearchDraftErrors>({});
   const [searchEnabled, setSearchEnabled] = useState(false);
   const [showMap, setShowMap] = useState(false);
@@ -305,35 +305,6 @@ export function FindRidePanel() {
                 label={option.label}
                 selected={windowMinutes === option.minutes}
                 onPress={() => setWindowMinutes(option.minutes)}
-              />
-            ))}
-          </View>
-        </View>
-      </Card>
-
-      <Card title="Search options" variant="elevated">
-        <View style={styles.chipSection}>
-          <Text style={styles.chipLabel}>Radius around start and destination</Text>
-          <View style={styles.chipRow}>
-            {RIDE_SEARCH.radiusOptions.map((option) => (
-              <Chip
-                key={option.km}
-                label={option.label}
-                selected={radiusKm === option.km}
-                onPress={() => setRadiusKm(option.km)}
-              />
-            ))}
-          </View>
-        </View>
-        <View style={styles.chipSection}>
-          <Text style={styles.chipLabel}>Sort by</Text>
-          <View style={styles.chipRow}>
-            {RIDE_SEARCH.sortOptions.map((option) => (
-              <Chip
-                key={option.value}
-                label={option.label}
-                selected={sortBy === option.value}
-                onPress={() => setSortBy(option.value)}
               />
             ))}
           </View>

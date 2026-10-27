@@ -36,10 +36,10 @@ export default function DriverDocumentsScreen() {
   return (
     <Screen scroll>
       <View style={styles.container}>
-        <Text style={styles.title}>Driver Documents Vault</Text>
+        <Text style={styles.title}>Offer Ride Documents</Text>
         <Text style={styles.subtitle}>
-          Securely manage your uploaded driving licence, vehicle registration, and insurance
-          policies.
+          Securely manage your vehicle details, registration certificate (RC), and insurance policy
+          for admin review.
         </Text>
 
         <View style={styles.itemsList}>
@@ -126,7 +126,7 @@ export default function DriverDocumentsScreen() {
         </View>
 
         <Button
-          label="Go to Full Verification Panel"
+          label="View offer ride status"
           variant="secondary"
           fullWidth
           onPress={() => navigation.navigate('DriverVerification')}

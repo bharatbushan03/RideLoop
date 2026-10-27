@@ -20,7 +20,7 @@ SELECT
 FROM public.profiles p
 WHERE p.id = auth.uid();
 
--- 4. Check YOUR driver verification items (license, vehicle, insurance)
+-- 4. Check YOUR offer-a-ride document items (vehicle/RC, insurance)
 SELECT 
   dv.verification_type as item,
   dv.status,
@@ -32,15 +32,14 @@ FROM public.driver_verifications dv
 WHERE dv.user_id = auth.uid()
 ORDER BY 
   CASE dv.verification_type
-    WHEN 'driving_license' THEN 1
-    WHEN 'vehicle' THEN 2
-    WHEN 'insurance' THEN 3
-    WHEN 'background_check' THEN 4 -- legacy records remain visible
+    WHEN 'vehicle' THEN 1
+    WHEN 'insurance' THEN 2
+    ELSE 3 -- legacy records remain visible for data compatibility
   END;
 
 -- 5. Check which items are MISSING or NOT VERIFIED
 WITH required_items AS (
-  SELECT unnest(ARRAY['driving_license', 'vehicle', 'insurance']::text[]) as item_type
+  SELECT unnest(ARRAY['vehicle', 'insurance']::text[]) as item_type
 ),
 user_items AS (
   SELECT 
@@ -69,16 +68,12 @@ DO $$
 DECLARE
   v_required boolean;
   v_complete boolean;
-  v_identity_status text;
   v_missing_count int;
 BEGIN
   SELECT public.driver_verification_required() INTO v_required;
   SELECT public.driver_verification_complete() INTO v_complete;
-  SELECT p.verification_status INTO v_identity_status 
-  FROM public.profiles p WHERE p.id = auth.uid();
-  
   SELECT COUNT(*) INTO v_missing_count
-  FROM unnest(ARRAY['driving_license', 'vehicle', 'insurance']::text[]) as item
+  FROM unnest(ARRAY['vehicle', 'insurance']::text[]) as item
   WHERE NOT EXISTS (
     SELECT 1 FROM public.driver_verifications dv
     WHERE dv.user_id = auth.uid()
@@ -91,23 +86,17 @@ BEGIN
   RAISE NOTICE '═══════════════════════════════════════════════════';
   RAISE NOTICE 'Driver verification REQUIRED: %', v_required;
   RAISE NOTICE 'Driver verification COMPLETE: %', v_complete;
-  RAISE NOTICE 'Identity status: %', v_identity_status;
-  RAISE NOTICE 'Missing/unverified items: %', v_missing_count;
+   RAISE NOTICE 'Missing/unverified items: %', v_missing_count;
   RAISE NOTICE '═══════════════════════════════════════════════════';
   
   IF v_required AND NOT v_complete THEN
     RAISE NOTICE '❌ YOU CANNOT PUBLISH RIDES YET';
-    IF v_identity_status != 'verified' THEN
-      RAISE NOTICE '   → Identity not verified (status: %)', v_identity_status;
-    END IF;
-    IF v_missing_count > 0 THEN
-      RAISE NOTICE '   → % driver verification items need to be verified', v_missing_count;
+     IF v_missing_count > 0 THEN
+       RAISE NOTICE '   → % vehicle/insurance document items need admin approval', v_missing_count;
     END IF;
   ELSIF v_required AND v_complete THEN
     RAISE NOTICE '✅ YOU CAN PUBLISH RIDES!';
-  ELSIF NOT v_required THEN
-    RAISE NOTICE '✅ Driver verification not required - you can publish rides';
-  END IF;
+   END IF;
   
   RAISE NOTICE '═══════════════════════════════════════════════════';
 END $$;

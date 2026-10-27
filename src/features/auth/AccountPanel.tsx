@@ -1,5 +1,4 @@
 import { useNavigation } from '@react-navigation/native';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -12,23 +11,19 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
-import { useIsPilotAdmin, useVerificationStatus } from '@/hooks/use-verification';
-import type { TabParamList } from '@/navigation';
+import type { RideFlowTabNavigationProp } from '@/navigation';
 import { roleHintLabel } from '@/utils/profile';
 
-type AccountPanelNavigationProp = BottomTabNavigationProp<TabParamList, 'Profile'>;
+type AccountPanelNavigationProp = RideFlowTabNavigationProp<'Profile'>;
 
 export function AccountPanel() {
   const navigation = useNavigation<AccountPanelNavigationProp>();
   const { profile, session, logout } = useAuth();
-  const { data: verification } = useVerificationStatus();
-  const { data: isAdmin } = useIsPilotAdmin();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const contactVerified = Boolean(session);
-  const identityStatus = verification?.status ?? profile?.verification_status ?? 'unverified';
-  const isGovVerified = verification?.isGovernmentIdVerified ?? false;
+  const accountVerified = profile?.verification_status === 'verified';
 
   const handleLogout = async () => {
     setLogoutError(null);
@@ -61,15 +56,11 @@ export function AccountPanel() {
           <Text style={styles.meta}>
             {profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Pilot member'}
           </Text>
-          <VerificationStatusBadge status={identityStatus} />
+          <VerificationStatusBadge status={profile?.verification_status ?? 'unverified'} />
         </View>
       </View>
 
-      <VerificationBanner
-        contactVerified={contactVerified}
-        identityStatus={identityStatus}
-        isGovernmentIdVerified={isGovVerified}
-      />
+      <VerificationBanner contactVerified={contactVerified} accountVerified={accountVerified} />
 
       <Card title="Contact">
         {profile?.email ? <Text style={styles.row}>Email: {profile.email}</Text> : null}
@@ -77,20 +68,11 @@ export function AccountPanel() {
       </Card>
 
       <Button
-        label="Identity verification"
+        label="Offer ride documents"
         variant="secondary"
         fullWidth
-        onPress={() => navigation.navigate(routes.verification)}
+        onPress={() => navigation.navigate(routes.driverVerification)}
       />
-
-      {isAdmin ? (
-        <Button
-          label="Pilot admin review queue"
-          variant="ghost"
-          fullWidth
-          onPress={() => navigation.navigate(routes.adminReview)}
-        />
-      ) : null}
 
       {logoutError ? <Text style={styles.error}>{logoutError}</Text> : null}
 

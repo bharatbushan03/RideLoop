@@ -68,12 +68,6 @@ begin
     raise exception 'FAIL: app_notifications leaks %', v_leaked;
   end if;
 
-  -- 2b. This script predates driver verification; publish-gate inserts rides for
-  -- incomplete drivers (Riley) on purpose. Suspend the requirement for the run
-  -- (the whole script rolls back, so this never persists).
-  perform _set_auth(v_driver);
-  perform public.admin_set_pilot_config('REQUIRE_DRIVER_VERIFICATION', 'false'::jsonb);
-
   -- 3. Riley requests a seat on the seed ride -> pending + driver notification
   perform _set_auth(v_rider);
   select (public.request_ride(v_seed_ride)).id into v_req;
@@ -99,12 +93,14 @@ begin
     departure_time, seats_available, is_free, status
   )
   values (
-    v_rider, 32.7266, 74.857, 'Jammu', 34.0837, 74.7973, 'Srinagar',
+    v_driver, 32.7266, 74.857, 'Jammu', 34.0837, 74.7973, 'Srinagar',
     timezone('utc', now()) + interval '1 day', 2, true, 'active'
   )
   returning id into v_new_ride;
 
+  perform _set_auth(v_driver);
   perform _expect_violation('own ride', format('select public.request_ride(%L)', v_new_ride));
+  perform _set_auth(v_rider);
 
   -- 6. Requests only for active rides
   insert into public.rides (

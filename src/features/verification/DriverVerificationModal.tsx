@@ -12,10 +12,8 @@ import { useSubmitDriverVerification } from '@/hooks/use-verification';
 import { uploadDriverDocument } from '@/services/verification/storage';
 import type {
   DriverVerificationItem,
-  DrivingLicenseMetadata,
   InsuranceMetadata,
   VehicleMetadata,
-  BackgroundCheckMetadata,
 } from '@/types/verification';
 import { driverVerificationItemLabel } from '@/utils/verification';
 
@@ -32,7 +30,7 @@ export function DriverVerificationModal({
   onClose,
   onSuccess,
 }: DriverVerificationModalProps) {
-  const { session, profile } = useAuth();
+  const { session } = useAuth();
   const userId = session?.user?.id ?? '';
   const submitVerification = useSubmitDriverVerification();
 
@@ -44,11 +42,6 @@ export function DriverVerificationModal({
   // Document photo URLs
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [docUrlBack, setDocUrlBack] = useState<string | null>(null);
-
-  // Driving License fields
-  const [licenseNumber, setLicenseNumber] = useState('');
-  const [licenseState, setLicenseState] = useState('');
-  const [licenseExpiry, setLicenseExpiry] = useState('');
 
   // Vehicle fields
   const [vehicleMake, setVehicleMake] = useState('');
@@ -62,12 +55,6 @@ export function DriverVerificationModal({
   const [policyNumber, setPolicyNumber] = useState('');
   const [insuranceExpiry, setInsuranceExpiry] = useState('');
 
-  // Background Check fields
-  const [checkType, setCheckType] = useState('');
-  const [jurisdiction, setJurisdiction] = useState('');
-  const [completedDate, setCompletedDate] = useState('');
-  const [referenceNumber, setReferenceNumber] = useState('');
-
   // Populate existing data when modal opens
   useEffect(() => {
     if (!item) return;
@@ -78,12 +65,7 @@ export function DriverVerificationModal({
 
     const meta = item.metadata ?? {};
 
-    if (item.type === 'driving_license') {
-      const d = meta as DrivingLicenseMetadata;
-      setLicenseNumber(d.licenseNumber ?? '');
-      setLicenseState(d.issuingState ?? '');
-      setLicenseExpiry(d.expiryDate ?? '');
-    } else if (item.type === 'vehicle') {
+    if (item.type === 'vehicle') {
       const v = meta as VehicleMetadata;
       setVehicleMake(v.make ?? '');
       setVehicleModel(v.model ?? '');
@@ -95,14 +77,8 @@ export function DriverVerificationModal({
       setInsurerName(ins.provider ?? '');
       setPolicyNumber(ins.policyNumber ?? '');
       setInsuranceExpiry(ins.expiryDate ?? '');
-    } else if (item.type === 'background_check') {
-      const bg = meta as BackgroundCheckMetadata;
-      setCheckType(bg.checkType ?? '');
-      setJurisdiction(bg.jurisdiction ?? '');
-      setCompletedDate(bg.completedDate ?? '');
-      setReferenceNumber(bg.referenceNumber ?? '');
     }
-  }, [item, profile]);
+  }, [item]);
 
   if (!item) return null;
 
@@ -181,17 +157,8 @@ export function DriverVerificationModal({
   const handleSubmit = async () => {
     setErrorMessage(null);
 
-    // Validation per type
-    if (item.type === 'driving_license') {
-      if (!licenseNumber.trim()) {
-        setErrorMessage('Please enter your Driving Licence Number.');
-        return;
-      }
-      if (!docUrl) {
-        setErrorMessage('Please upload a clear photo of your Driving Licence.');
-        return;
-      }
-    } else if (item.type === 'vehicle') {
+    // Validation per document type
+    if (item.type === 'vehicle') {
       if (!vehicleMake.trim() || !vehicleModel.trim()) {
         setErrorMessage('Please enter vehicle make and model.');
         return;
@@ -217,27 +184,11 @@ export function DriverVerificationModal({
         setErrorMessage('Please upload a copy of your Insurance document.');
         return;
       }
-    } else if (item.type === 'background_check') {
-      if (!referenceNumber.trim()) {
-        setErrorMessage('Please enter the background check reference number.');
-        return;
-      }
-      if (!docUrl) {
-        setErrorMessage('Please upload your background check document or certificate.');
-        return;
-      }
     }
 
     // Prepare metadata
     let metadata: Record<string, unknown> = {};
-    if (item.type === 'driving_license') {
-      metadata = {
-        licenseNumber: licenseNumber.trim().toUpperCase(),
-        issuingState: licenseState.trim(),
-        expiryDate: licenseExpiry.trim(),
-        fullName: profile?.full_name ?? '',
-      };
-    } else if (item.type === 'vehicle') {
+    if (item.type === 'vehicle') {
       metadata = {
         make: vehicleMake.trim(),
         model: vehicleModel.trim(),
@@ -250,13 +201,6 @@ export function DriverVerificationModal({
         provider: insurerName.trim(),
         policyNumber: policyNumber.trim().toUpperCase(),
         expiryDate: insuranceExpiry.trim(),
-      };
-    } else if (item.type === 'background_check') {
-      metadata = {
-        checkType: checkType.trim(),
-        jurisdiction: jurisdiction.trim(),
-        completedDate: completedDate.trim(),
-        referenceNumber: referenceNumber.trim().toUpperCase(),
       };
     }
 
@@ -302,112 +246,15 @@ export function DriverVerificationModal({
           <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
             {/* Context Note */}
             <Text style={styles.guideline}>
-              {item.type === 'driving_license' &&
-                'Submit your official driving licence. Ensure all text and your photo are clearly legible.'}
               {item.type === 'vehicle' &&
                 'Enter your vehicle details and upload the Registration Certificate (RC) for safety validation.'}
               {item.type === 'insurance' &&
                 'Provide valid active motor vehicle third-party or comprehensive insurance.'}
-              {item.type === 'background_check' &&
-                'Submit your background check document or certificate from an authorized verification provider.'}
             </Text>
 
             {/* FORM PER ITEM TYPE */}
 
-            {/* 1. DRIVING LICENSE */}
-            {item.type === 'driving_license' && (
-              <View style={styles.formGroup}>
-                <Input
-                  label="Licence Number"
-                  placeholder="e.g. DL-1420110012345"
-                  value={licenseNumber}
-                  onChangeText={setLicenseNumber}
-                  autoCapitalize="characters"
-                />
-                <Input
-                  label="Issuing State / Authority"
-                  placeholder="e.g. Delhi, Maharashtra, Karnataka"
-                  value={licenseState}
-                  onChangeText={setLicenseState}
-                />
-                <Input
-                  label="Expiry Date"
-                  placeholder="YYYY-MM-DD"
-                  value={licenseExpiry}
-                  onChangeText={setLicenseExpiry}
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                />
-
-                {/* Document Upload Area */}
-                <Text style={styles.fieldLabel}>Licence Front Photo *</Text>
-                {docUrl ? (
-                  <View style={styles.imagePreviewBox}>
-                    <Image source={{ uri: docUrl }} style={styles.imagePreview} />
-                    <View style={styles.imageActions}>
-                      <Button
-                        label="Change"
-                        variant="secondary"
-                        size="sm"
-                        loading={uploadingImage}
-                        onPress={() => handlePickImage('front')}
-                      />
-                      <Button
-                        label="Remove"
-                        variant="ghost"
-                        size="sm"
-                        onPress={() => setDocUrl(null)}
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <Pressable
-                    style={styles.uploadBox}
-                    onPress={() => handlePickImage('front')}
-                    disabled={uploadingImage}
-                  >
-                    <Text style={styles.uploadIcon}>📷</Text>
-                    <Text style={styles.uploadTitle}>
-                      {uploadingImage ? 'Uploading image…' : 'Take Photo or Choose from Library'}
-                    </Text>
-                    <Text style={styles.uploadSub}>JPEG, PNG up to 10MB</Text>
-                  </Pressable>
-                )}
-
-                {/* Back Photo (Optional) */}
-                <Text style={styles.fieldLabel}>Licence Back Photo (Optional)</Text>
-                {docUrlBack ? (
-                  <View style={styles.imagePreviewBox}>
-                    <Image source={{ uri: docUrlBack }} style={styles.imagePreview} />
-                    <View style={styles.imageActions}>
-                      <Button
-                        label="Change"
-                        variant="secondary"
-                        size="sm"
-                        loading={uploadingImage}
-                        onPress={() => handlePickImage('back')}
-                      />
-                      <Button
-                        label="Remove"
-                        variant="ghost"
-                        size="sm"
-                        onPress={() => setDocUrlBack(null)}
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <Pressable
-                    style={styles.uploadBoxSmall}
-                    onPress={() => handlePickImage('back')}
-                    disabled={uploadingImage}
-                  >
-                    <Text style={styles.uploadSub}>Tap to upload back of licence</Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-
-            {/* 2. VEHICLE DETAILS */}
+            {/* VEHICLE DETAILS */}
             {item.type === 'vehicle' && (
               <View style={styles.formGroup}>
                 <Input
@@ -490,7 +337,7 @@ export function DriverVerificationModal({
               </View>
             )}
 
-            {/* 3. INSURANCE */}
+            {/* INSURANCE */}
             {item.type === 'insurance' && (
               <View style={styles.formGroup}>
                 <Input
@@ -551,77 +398,6 @@ export function DriverVerificationModal({
               </View>
             )}
 
-            {/* 4. BACKGROUND CHECK */}
-            {item.type === 'background_check' && (
-              <View style={styles.formGroup}>
-                <Input
-                  label="Check Type"
-                  placeholder="e.g. Criminal Record Check, Police Verification"
-                  value={checkType}
-                  onChangeText={setCheckType}
-                />
-                <Input
-                  label="Jurisdiction / Issuing Authority"
-                  placeholder="e.g. Local Police Station, State Authority"
-                  value={jurisdiction}
-                  onChangeText={setJurisdiction}
-                />
-                <Input
-                  label="Reference Number"
-                  placeholder="e.g. BGC-2024-123456"
-                  value={referenceNumber}
-                  onChangeText={setReferenceNumber}
-                  autoCapitalize="characters"
-                />
-                <Input
-                  label="Completed Date"
-                  placeholder="YYYY-MM-DD"
-                  value={completedDate}
-                  onChangeText={setCompletedDate}
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                />
-
-                <Text style={styles.fieldLabel}>Background Check Document / Certificate *</Text>
-                {docUrl ? (
-                  <View style={styles.imagePreviewBox}>
-                    <Image source={{ uri: docUrl }} style={styles.imagePreview} />
-                    <View style={styles.imageActions}>
-                      <Button
-                        label="Change"
-                        variant="secondary"
-                        size="sm"
-                        loading={uploadingImage}
-                        onPress={() => handlePickImage('front')}
-                      />
-                      <Button
-                        label="Remove"
-                        variant="ghost"
-                        size="sm"
-                        onPress={() => setDocUrl(null)}
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <Pressable
-                    style={styles.uploadBox}
-                    onPress={() => handlePickImage('front')}
-                    disabled={uploadingImage}
-                  >
-                    <Text style={styles.uploadIcon}>🔍</Text>
-                    <Text style={styles.uploadTitle}>
-                      {uploadingImage
-                        ? 'Uploading document…'
-                        : 'Upload Background Check Certificate'}
-                    </Text>
-                    <Text style={styles.uploadSub}>
-                      Clear photo of background verification document
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-
             {/* Error Message */}
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
@@ -635,7 +411,7 @@ export function DriverVerificationModal({
                 style={styles.cancelBtn}
               />
               <Button
-                label={submitting ? 'Submitting…' : 'Submit for Verification'}
+                label={submitting ? 'Submitting…' : 'Submit for Admin Review'}
                 variant="primary"
                 loading={submitting || uploadingImage}
                 disabled={submitting || uploadingImage}
@@ -723,15 +499,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-  },
-  uploadBoxSmall: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.surface.border,
-    backgroundColor: colors.surface.background,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    alignItems: 'center',
   },
   uploadIcon: {
     fontSize: 32,

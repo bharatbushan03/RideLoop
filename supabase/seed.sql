@@ -147,7 +147,7 @@ begin
     full_name = 'Riley Rider',
     email = 'rider@greencommute.local',
     role_hint = 'rider',
-    verification_status = 'pending',
+    verification_status = 'verified',
     account_status = 'active',
     pilot_cohort = 'local-demo'
   where id = rider_id;
@@ -162,34 +162,39 @@ begin
     pilot_cohort = 'local-demo'
   where id = both_id;
 
-  -- Pilot config: driver verification required to publish (fail-closed default)
+  -- Offer-a-ride document review is always required before publishing.
   insert into public.pilot_config (key, value)
   values
     ('REQUIRE_DRIVER_VERIFICATION', 'true'::jsonb),
     ('DEV_MOCK_VERIFICATION_ENABLED', 'true'::jsonb)
   on conflict (key) do nothing;
 
-  -- Driver verification seed: Dana fully verified (dev mock), Riley license pending (dev mock).
+  -- Offer-a-ride document seed: Dana fully approved (dev mock), Riley has
+  -- pending vehicle/RC and insurance submissions.
   -- Seeded BEFORE the ride inserts below so the publish gate accepts Dana's rides.
   -- Note: is_dev_mock=true marks these as DEVELOPMENT ONLY records.
   insert into public.driver_verifications (
-    user_id, verification_type, status, provider, is_dev_mock, notes,
-    verified_at, expires_at, reviewed_by
+    user_id, verification_type, status, provider, is_dev_mock, document_url,
+    metadata, notes, verified_at, expires_at, reviewed_by
   )
   values
-    (driver_id, 'driving_license', 'verified', 'manual', true,
-     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
-     timezone('utc', now()) + interval '30 days', driver_id),
     (driver_id, 'vehicle', 'verified', 'manual', true,
+     'https://example.invalid/seed/vehicle-rc.jpg',
+     '{"make":"Demo Motors","model":"GreenCar","year":"2024","color":"White","plateNumber":"DEMO-1234"}'::jsonb,
      'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
      timezone('utc', now()) + interval '30 days', driver_id),
     (driver_id, 'insurance', 'verified', 'manual', true,
+     'https://example.invalid/seed/insurance.jpg',
+     '{"provider":"Demo Insurance","policyNumber":"DEMO-POLICY-123","expiryDate":"2030-12-31"}'::jsonb,
      'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
      timezone('utc', now()) + interval '30 days', driver_id),
-    (driver_id, 'background_check', 'verified', 'manual', true,
-     'DEVELOPMENT ONLY — seed mock record.', timezone('utc', now()),
-     timezone('utc', now()) + interval '30 days', driver_id),
-    (rider_id, 'driving_license', 'pending', 'manual', true,
+    (rider_id, 'vehicle', 'pending', 'manual', true,
+     'https://example.invalid/seed/riley-vehicle-rc.jpg',
+     '{"make":"Pending Motors","model":"PendingCar","plateNumber":"PENDING-1"}'::jsonb,
+     'DEVELOPMENT ONLY — seed mock record.', null, null, null),
+    (rider_id, 'insurance', 'pending', 'manual', true,
+     'https://example.invalid/seed/riley-insurance.jpg',
+     '{"provider":"Pending Insurance","policyNumber":"PENDING-POLICY"}'::jsonb,
      'DEVELOPMENT ONLY — seed mock record.', null, null, null)
   on conflict (user_id, verification_type) do nothing;
 
@@ -291,21 +296,5 @@ begin
   )
   on conflict (id) do nothing;
 
-  -- Sample pending verification for admin queue testing
-  insert into public.identity_verifications (
-    user_id, provider, status, provider_session_id, expires_at
-  )
-  values (
-    rider_id,
-    'manual',
-    'pending',
-    'seed-pending-rider-001',
-    timezone('utc', now()) + interval '30 days'
-  )
-  on conflict (provider, provider_session_id) do nothing;
-
-  update public.profiles
-  set verification_status = 'pending'
-  where id = rider_id;
 end
 $$;

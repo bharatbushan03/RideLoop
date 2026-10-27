@@ -1,7 +1,6 @@
 import type {
   AccountStatus,
   AppRole,
-  DriverVerificationType,
   Json,
   RideRequestStatus,
   RideStatus,
@@ -9,6 +8,7 @@ import type {
   SafetyEventType,
   VerificationStatus,
 } from '@/types/database';
+import type { DriverVerificationItemType } from '@/types/verification';
 
 export type AdminRole = AppRole;
 
@@ -44,7 +44,7 @@ export const ADMIN_SECTIONS: { key: AdminSection; label: string }[] = [
 
 /**
  * Staff view of a user. Deliberately excludes every KYC internal:
- * provider session ids, provider result refs, review notes, government docs.
+ * provider session ids, provider result refs, and internal review notes.
  * Contact fields (email/phone) are omitted by default — use
  * adminGetUserDetails() when explicitly needed for moderation.
  */
@@ -138,7 +138,7 @@ export type AdminDriverVerificationItem = {
   userId: string;
   fullName: string | null;
   email: string | null;
-  verificationType: DriverVerificationType; // 'driving_license' | 'vehicle' | 'insurance'
+  verificationType: DriverVerificationItemType;
   status: VerificationStatus; // 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired'
   isDevMock: boolean;
   notes: string | null;
