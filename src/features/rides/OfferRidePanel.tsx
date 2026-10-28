@@ -12,6 +12,8 @@ import { routes } from '@/constants/routes';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
+import { useDriverVerification } from '@/hooks/use-verification';
+import type { VehicleMetadata } from '@/types/verification';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
@@ -22,7 +24,6 @@ import {
   type RideDraftErrors,
   validateRideDraft,
 } from '@/utils/ride-validation';
-import { RidePilotGate } from '@/features/rides/RidePilotGate';
 
 type OfferRidePanelNavigationProp = RideFlowTabNavigationProp<'Offer'>;
 type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
@@ -30,7 +31,7 @@ type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
 export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const route = useRoute<OfferRideRouteProp>();
-  const { session, profile, organization: org } = useAuth();
+const { profile, organization: org } = useAuth();
 
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -42,6 +43,16 @@ export function OfferRidePanel() {
   const [priceInput, setPriceInput] = useState('');
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
+
+  const { data: verificationData } = useDriverVerification();
+
+  const items = verificationData?.items ?? [];
+
+  // Find the vehicle item from verification items
+  const vehicleItem = items.find((item) => item.type === 'vehicle') as { type: string; metadata: VehicleMetadata };
+  const vehicleMake = vehicleItem?.metadata?.make ?? '';
+  const vehicleModel = vehicleItem?.metadata?.model ?? '';
+  const vehiclePlate = vehicleItem?.metadata?.plateNumber ?? '';
 
   const organizationHub = useMemo<SelectedLocation | null>(() => {
     if (org?.transport_hub_lat == null || org.transport_hub_lng == null) {
@@ -110,6 +121,7 @@ export function OfferRidePanel() {
       {
         start,
         end: destination,
+        startLabel: start?.label ?? '',
         departureDate,
         departureTime,
         seatsInput,
@@ -125,16 +137,22 @@ export function OfferRidePanel() {
       return;
     }
 
-    const input = await buildCreateRideInput({
-      start,
-      end: destination,
-      departureDate,
-      departureTime,
-      seatsInput,
-      isFree,
-      priceInput,
-      direction: direction!,
-    });
+    const input = await buildCreateRideInput(
+      {
+        start,
+        end: destination,
+        startLabel: start?.label ?? '',
+        departureDate,
+        departureTime,
+        seatsInput,
+        isFree,
+        priceInput,
+        direction,
+      },
+      vehicleMake,
+      vehicleModel,
+      vehiclePlate,
+    );
 
     navigation.navigate(routes.ridePreview, {
       startPlaceId: start?.placeId ?? '',
@@ -172,241 +190,251 @@ export function OfferRidePanel() {
         Select your direction to publish a ride.
       </Text>
 
-      <RidePilotGate
-        onGoToDriverVerification={() => navigation.navigate(routes.driverVerification)}
-      >
-        {!session ? (
-          <Text style={styles.error}>Sign in to offer a ride.</Text>
-        ) : !org || !organizationHub ? (
-          <Text style={styles.error}>
-            Ask your organization administrator to configure a transportation hub.
-          </Text>
-        ) : (
-          <>
-            <Card title="Which direction are you traveling?">
-              <View style={styles.directionRow}>
-                <Button
-                  label={directionLabel('to_miet', organizationName)}
-                  variant={direction === 'to_miet' ? 'primary' : 'secondary'}
-                  wrapLabel
-                  onPress={() => {
-                    setDirection('to_miet');
-                    clearError('start');
-                    clearError('end');
-                  }}
-                  style={styles.directionButton}
-                />
-                <Button
-                  label={directionLabel('from_miet', organizationName)}
-                  variant={direction === 'from_miet' ? 'primary' : 'secondary'}
-                  wrapLabel
-                  onPress={() => {
-                    setDirection('from_miet');
-                    clearError('start');
-                    clearError('end');
-                  }}
-                  style={styles.directionButton}
-                />
-              </View>
-              {direction ? (
-                <Text style={styles.directionNote} numberOfLines={3}>
-                  {direction === 'to_miet'
-                    ? directionDescription('to_miet', organizationName)
-                    : directionDescription('from_miet', organizationName)}
-                </Text>
-              ) : null}
-            </Card>
-
-            {direction && (
-              <Card title="Route details">
-                <Button
-                  label="Choose location on map"
-                  variant="secondary"
-                  fullWidth
-                  onPress={() => setShowMap(true)}
-                />
-                {showMap ? (
-                  <MapLocationPicker
-                    start={start}
-                    destination={destination}
-                    onStartChange={(location) => {
-                      setStart(location);
-                      clearError('start');
-                    }}
-                    onDestinationChange={(location) => {
-                      setDestination(location);
-                      clearError('end');
-                    }}
-                    onClose={() => setShowMap(false)}
-                    fixedEndpoint={
-                      direction === 'to_miet'
-                        ? 'destination'
-                        : direction === 'from_miet'
-                          ? 'start'
-                          : null
-                    }
-                  />
-                ) : null}
-
-                {direction === 'to_miet' ? (
-                  <>
-                    <LocationAutocomplete
-                      label="Starting Point"
-                      placeholder="Where you leave from"
-                      variant="start"
-                      value={start}
-                      onChange={(location) => {
-                        setStart(location);
-                        clearError('start');
-                      }}
-                      errorText={errors.start}
-                    />
-                    <View style={styles.fieldGap}>
-                      <Input
-                        label="Destination"
-                        value={hubLabel}
-                        editable={false}
-                        helperText={`Fixed destination for rides ${directionLabel('to_miet', organizationName)}.`}
-                      />
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Input
-                      label="Starting Point"
-                      value={hubLabel}
-                      editable={false}
-                      helperText={`Fixed starting point for rides ${directionLabel('from_miet', organizationName)}.`}
-                    />
-                    <View style={styles.fieldGap}>
-                      <LocationAutocomplete
-                        label="Destination"
-                        placeholder="Where you are headed"
-                        variant="destination"
-                        value={destination}
-                        onChange={(location) => {
-                          setDestination(location);
-                          clearError('end');
-                        }}
-                        errorText={errors.end}
-                      />
-                    </View>
-                  </>
-                )}
-
-                {start && destination ? <MapPreview start={start} end={destination} /> : null}
-              </Card>
-            )}
-
-            <Card title="Departure">
-              <Input
-                label="Date"
-                placeholder="YYYY-MM-DD"
-                value={departureDate}
-                onChangeText={(value) => {
-                  setDepartureDate(value);
-                  clearError('departureDate');
-                }}
-                helperText="Local departure date, e.g. 2026-08-20."
-                errorText={errors.departureDate}
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-              />
-              <Input
-                label="Time"
-                placeholder="HH:MM"
-                value={departureTime}
-                onChangeText={(value) => {
-                  setDepartureTime(value);
-                  clearError('departureTime');
-                }}
-                helperText="24-hour local time, e.g. 08:30."
-                errorText={errors.departureTime}
-                autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                containerStyle={styles.fieldGap}
-              />
-            </Card>
-
-            <Card title="Seats & price">
-              <Text style={styles.fieldLabel}>Seats available</Text>
-              <View style={styles.seatsRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Decrease seats"
-                  onPress={() => adjustSeats(-1)}
-                  style={styles.seatButton}
-                >
-                  <Text style={styles.seatButtonLabel}>−</Text>
-                </Pressable>
-                <Input
-                  label=""
-                  value={seatsInput}
-                  onChangeText={(value) => {
-                    setSeatsInput(value.replace(/[^0-9]/g, ''));
-                    clearError('seats');
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  errorText={errors.seats}
-                  containerStyle={styles.seatsInput}
-                  textAlign="center"
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Increase seats"
-                  onPress={() => adjustSeats(1)}
-                  style={styles.seatButton}
-                >
-                  <Text style={styles.seatButtonLabel}>+</Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.toggleRow}>
-                <Pressable
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: isFree }}
-                  onPress={() => {
-                    setIsFree((value) => !value);
-                    clearError('price');
-                  }}
-                  style={[styles.toggle, isFree && styles.toggleActive]}
-                >
-                  <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>
-                    Free ride
-                  </Text>
-                </Pressable>
-              </View>
-
-              {!isFree ? (
-                <Input
-                  label="Price per km (₹)"
-                  placeholder="12.00"
-                  value={priceInput}
-                  onChangeText={(value) => {
-                    setPriceInput(value.replace(',', '.'));
-                    clearError('price');
-                  }}
-                  keyboardType="decimal-pad"
-                  helperText="Total fare is paid by the rider to the driver — no in-app payments."
-                  errorText={errors.price}
-                  containerStyle={styles.fieldGap}
-                />
-              ) : null}
-            </Card>
-
-            <Button label="Preview ride" fullWidth onPress={handlePreview} />
-            <Button
-              label="View my driving rides"
-              variant="ghost"
-              fullWidth
-              onPress={() => navigation.navigate(routes.myRides)}
+      {/* Vehicle Selection Card */}
+      {items.length > 0 && (
+        <Card title="Vehicle">
+          <View style={styles.vehicleRow}>
+            <Input
+              label="Make"
+              placeholder="e.g. Maruti Suzuki, Hyundai, Honda"
+              value={vehicleMake}
             />
-          </>
-        )}
-      </RidePilotGate>
+            <Input
+              label="Model"
+              placeholder="e.g. Swift Dzire, i20, City"
+              value={vehicleModel}
+            />
+            <Input
+              label="Registration Number (Plate)"
+              placeholder="e.g. MH 02 AB 1234"
+              value={vehiclePlate}
+              autoCapitalize="characters"
+            />
+          </View>
+        </Card>
+      )}
+
+      <Card title="Which direction are you traveling?">
+        <View style={styles.directionRow}>
+          <Button
+            label={directionLabel('to_miet', organizationName)}
+            variant={direction === 'to_miet' ? 'primary' : 'secondary'}
+            wrapLabel
+            onPress={() => {
+              setDirection('to_miet');
+              clearError('start');
+              clearError('end');
+            }}
+            style={styles.directionButton}
+          />
+          <Button
+            label={directionLabel('from_miet', organizationName)}
+            variant={direction === 'from_miet' ? 'primary' : 'secondary'}
+            wrapLabel
+            onPress={() => {
+              setDirection('from_miet');
+              clearError('start');
+              clearError('end');
+            }}
+            style={styles.directionButton}
+          />
+        </View>
+        {direction ? (
+          <Text style={styles.directionNote} numberOfLines={3}>
+            {direction === 'to_miet'
+              ? directionDescription('to_miet', organizationName)
+              : directionDescription('from_miet', organizationName)}
+          </Text>
+        ) : null}
+      </Card>
+
+      {direction && (
+        <Card title="Route details">
+          <Button
+            label="Choose location on map"
+            variant="secondary"
+            fullWidth
+            onPress={() => setShowMap(true)}
+          />
+          {showMap ? (
+            <MapLocationPicker
+              start={start}
+              destination={destination}
+              onStartChange={(location) => {
+                setStart(location);
+                clearError('start');
+              }}
+              onDestinationChange={(location) => {
+                setDestination(location);
+                clearError('end');
+              }}
+              onClose={() => setShowMap(false)}
+              fixedEndpoint={
+                direction === 'to_miet'
+                  ? 'destination'
+                  : direction === 'from_miet'
+                    ? 'start'
+                    : null
+              }
+            />
+          ) : null}
+
+          {direction === 'to_miet' ? (
+            <>
+              <LocationAutocomplete
+                label="Starting Point"
+                placeholder="Where you leave from"
+                variant="start"
+                value={start}
+                onChange={(location) => {
+                  setStart(location);
+                  clearError('start');
+                }}
+                errorText={errors.start}
+              />
+              <View style={styles.fieldGap}>
+                <Input
+                  label="Destination"
+                  value={hubLabel}
+                  editable={false}
+                  helperText={`Fixed destination for rides ${directionLabel('to_miet', organizationName)}.`}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <Input
+                label="Starting Point"
+                value={hubLabel}
+                editable={false}
+                helperText={`Fixed starting point for rides ${directionLabel('from_miet', organizationName)}.`}
+              />
+              <View style={styles.fieldGap}>
+                <LocationAutocomplete
+                  label="Destination"
+                  placeholder="Where you are headed"
+                  variant="destination"
+                  value={destination}
+                  onChange={(location) => {
+                    setDestination(location);
+                    clearError('end');
+                  }}
+                  errorText={errors.end}
+                />
+              </View>
+            </>
+          )}
+
+          {start && destination ? <MapPreview start={start} end={destination} /> : null}
+        </Card>
+      )}
+
+      <Card title="Departure">
+        <Input
+          label="Date"
+          placeholder="YYYY-MM-DD"
+          value={departureDate}
+          onChangeText={(value) => {
+            setDepartureDate(value);
+            clearError('departureDate');
+          }}
+          helperText="Local departure date, e.g. 2026-08-20."
+          errorText={errors.departureDate}
+          autoCapitalize="none"
+          keyboardType="numbers-and-punctuation"
+          maxLength={10}
+        />
+        <Input
+          label="Time"
+          placeholder="HH:MM"
+          value={departureTime}
+          onChangeText={(value) => {
+            setDepartureTime(value);
+            clearError('departureTime');
+          }}
+          helperText="24-hour local time, e.g. 08:30."
+          errorText={errors.departureTime}
+          autoCapitalize="none"
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+          containerStyle={styles.fieldGap}
+        />
+      </Card>
+
+      <Card title="Seats & price">
+        <Text style={styles.fieldLabel}>Seats available</Text>
+        <View style={styles.seatsRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Decrease seats"
+            onPress={() => adjustSeats(-1)}
+            style={styles.seatButton}
+          >
+            <Text style={styles.seatButtonLabel}>−</Text>
+          </Pressable>
+          <Input
+            label=""
+            value={seatsInput}
+            onChangeText={(value) => {
+              setSeatsInput(value.replace(/[^0-9]/g, ''));
+              clearError('seats');
+            }}
+            keyboardType="number-pad"
+            maxLength={2}
+            errorText={errors.seats}
+            containerStyle={styles.seatsInput}
+            textAlign="center"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Increase seats"
+            onPress={() => adjustSeats(1)}
+            style={styles.seatButton}
+          >
+            <Text style={styles.seatButtonLabel}>+</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.toggleRow}>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isFree }}
+            onPress={() => {
+              setIsFree((value) => !value);
+              clearError('price');
+            }}
+            style={[styles.toggle, isFree && styles.toggleActive]}
+          >
+            <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>
+              Free ride
+            </Text>
+          </Pressable>
+        </View>
+
+        {!isFree ? (
+          <Input
+            label="Price per km (₹)"
+            placeholder="12.00"
+            value={priceInput}
+            onChangeText={(value) => {
+              setPriceInput(value.replace(',', '.'));
+              clearError('price');
+            }}
+            keyboardType="decimal-pad"
+            helperText="Total fare is paid by the rider to the driver — no in-app payments."
+            errorText={errors.price}
+            containerStyle={styles.fieldGap}
+          />
+        ) : null}
+      </Card>
+
+      <Button label="Preview ride" fullWidth onPress={handlePreview} />
+      <Button
+        label="View my driving rides"
+        variant="ghost"
+        fullWidth
+        onPress={() => navigation.navigate(routes.myRides)}
+      />
     </View>
   );
 }
@@ -502,5 +530,10 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sansMedium,
     fontSize: typography.size.sm,
     color: colors.state.error,
+  },
+  vehicleRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.sm,
   },
 });

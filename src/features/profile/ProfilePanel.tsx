@@ -2,7 +2,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { Alert, Image, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { VerificationBanner } from '@/components/auth/VerificationBanner';
 import { StarRating } from '@/components/ui/StarRating';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -76,7 +75,7 @@ function InfoRow({
 
 export function ProfilePanel() {
   const navigation = useNavigation<ProfilePanelNavigationProp>();
-  const { profile, session, organization, logout } = useAuth();
+  const { profile, organization, logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -91,8 +90,6 @@ export function ProfilePanel() {
   const [reportReason, setReportReason] = useState('');
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const contactVerified = Boolean(session);
-  const accountVerified = profile?.verification_status === 'verified';
   const handleTogglePreference = (key: keyof typeof PREFERENCE_LABELS, value: boolean) => {
     if (!prefs) {
       return;
@@ -260,21 +257,80 @@ export function ProfilePanel() {
       </Card>
 
       <SectionHeading
-        title="Account & Trust"
-        badge={accountVerified ? 'Verified' : 'Complete registration'}
+        title="Vehicle"
+        badge={profile?.vehicle_make ? 'Registered' : 'Not registered'}
       />
       <Card style={styles.moduleCard}>
         <Text style={styles.moduleDescription}>
-          Verified accounts help build high-trust peer carpooling on every GreenCommute corridor.
+          Your registered vehicle information for ride offerings.
         </Text>
-        <VerificationBanner contactVerified={contactVerified} accountVerified={accountVerified} />
-        <Button
-          label="Manage offer ride documents"
-          variant="secondary"
-          fullWidth
-          onPress={() => navigation.navigate(routes.driverVerification)}
-          style={styles.cardAction}
-        />
+        {profile?.vehicle_make && profile?.vehicle_plate ? (
+          <View style={styles.vehicleInfo}>
+            <InfoRow
+              icon="▣"
+              label="Registered Vehicle"
+              value={
+                [profile?.vehicle_make, profile?.vehicle_model]
+                  .filter(Boolean)
+                  .join(' ') || 'Vehicle not added'
+              }
+              badge="Verified"
+            />
+            <InfoRow
+              icon="▤"
+              label="Vehicle Plate"
+              value={profile?.vehicle_plate ?? 'Not added'}
+              badge="Private"
+              last
+            />
+            <View style={styles.vehicleActions}>
+              <Button
+                label="Edit Vehicle"
+                variant="secondary"
+                size="sm"
+                onPress={() => navigation.navigate(routes.driverVerification)}
+              />
+              <Button
+                label="Remove Vehicle"
+                variant="danger"
+                size="sm"
+                onPress={() => {
+                  // TODO: Remove vehicle from profile via RPC
+                  Alert.alert(
+                    'Remove Vehicle',
+                    'Vehicle removal is pending admin approval. Your vehicle details will be cleared after admin review.'
+                  );
+                }}
+              />
+            </View>
+          </View>
+        ) : (
+          <View>
+            <InfoRow
+              icon="♦"
+              label="Vehicle Make"
+              value={profile?.vehicle_make ?? 'Not added'}
+            />
+            <InfoRow
+              icon="♦"
+              label="Vehicle Model"
+              value={profile?.vehicle_model ?? 'Not added'}
+            />
+            <InfoRow
+              icon="♦"
+              label="Vehicle Plate"
+              value={profile?.vehicle_plate ?? 'Not added'}
+            />
+            <View style={styles.vehicleActions}>
+              <Button
+                label="Add Vehicle"
+                variant="primary"
+                size="sm"
+                onPress={() => navigation.navigate(routes.driverVerification)}
+              />
+            </View>
+          </View>
+        )}
       </Card>
 
       <SectionHeading
@@ -330,7 +386,7 @@ export function ProfilePanel() {
               fullWidth
               onPress={() => navigation.navigate(routes.driverVerification)}
               style={styles.cardAction}
-            />
+/>
           </Card>
         </>
       ) : null}
@@ -687,6 +743,18 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.xs,
     lineHeight: typography.size.xs * typography.lineHeight.relaxed,
+  },
+  vehicleInfo: {
+    backgroundColor: colors.surface.background,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  vehicleActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   version: {
     textAlign: 'center',

@@ -25,6 +25,7 @@ import type { RootStackParamList } from '@/navigation';
 import { confirmRidePickup, publishDriverLocation } from '@/services/ride-live';
 import type { RidePickupPoint } from '@/types/live-ride';
 import { formatDistance, haversineDistanceMeters } from '@/utils/route';
+import { TranslatorCard } from '@/features/translator/TranslatorCard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveRide'>;
@@ -376,7 +377,10 @@ export default function ActiveRideScreen({ route }: Props) {
               <Text style={styles.pickupLabel}>{point.pickup_label}</Text>
               <Text style={styles.pickupStatus}>{point.pickup_status.replace('_', ' ')}</Text>
             </View>
-            {!['picked_up', 'cancelled', 'skipped'].includes(point.pickup_status) ? (
+            {['active', 'in_progress'].includes(snapshot.ride.status) && (
+              !['picked_up', 'cancelled', 'skipped'].includes(point.pickup_status) ||
+              (snapshot.role === 'driver' && point.pickup_status === 'picked_up' && point.confirmed_by !== snapshot.ride.driver_id)
+            ) ? (
               <Button
                 label="Confirm pickup"
                 variant="success"
@@ -387,6 +391,8 @@ export default function ActiveRideScreen({ route }: Props) {
           </View>
         ))}
       </Card>
+
+      <TranslatorCard snapshot={snapshot} connected={connected} />
 
       {snapshot.role === 'driver' && snapshot.ride.status === 'in_progress' ? (
         <Button

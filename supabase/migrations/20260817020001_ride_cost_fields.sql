@@ -40,7 +40,7 @@ $$;
 
 comment on column public.rides.cost_per_km is 'Calculated cost per kilometer specifically for the driver, based on their vehicle type and historical performance';
 comment on column public.rides.estimated_revenue is 'Estimated revenue the driver will earn for this trip';
-comment on column public.rides.vehicle_make is 'Vehicle make collected from the driver''s profile for cost calculation';
+comment on column public.rides.vehicle_make is 'Vehicle name collected from the driver''s profile for cost calculation';
 comment on column public.rides.vehicle_model is 'Vehicle model collected from the driver''s profile for cost calculation';
 comment on column public.rides.vehicle_plate is 'Vehicle plate collected from the driver''s profile for cost calculation';
 comment on column public.rides.avg_distance_km is 'Average distance for this type of route based on similar rides';

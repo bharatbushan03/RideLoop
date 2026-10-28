@@ -12,13 +12,13 @@ import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
 import { performanceEvent } from '@/lib/performance';
+import { AssistantClearanceContext } from '@/features/assistant/assistant-layout';
 
 export type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
-  edges?: ('top' | 'right' | 'bottom' | 'left')[];
   performanceName?: string;
 };
 
@@ -27,10 +27,13 @@ export function Screen({
   scroll = false,
   style,
   contentStyle,
-  edges = ['top', 'left', 'right'],
   performanceName,
 }: ScreenProps) {
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
+  const assistantClearance = useContext(AssistantClearanceContext);
+  const floatingControlsInset = tabBarHeight > 0 && assistantClearance > 0
+    ? { paddingBottom: tabBarHeight + assistantClearance }
+    : undefined;
   const lastOffsetY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -88,7 +91,7 @@ export function Screen({
   let content: ReactNode;
   if (scroll) {
     content = (
-      <SafeAreaView style={[styles.safe, style]} edges={edges}>
+      <SafeAreaView style={[styles.safe, style, floatingControlsInset]}>
         <Animated.ScrollView
           contentContainerStyle={[
             styles.scrollContent,
@@ -106,7 +109,7 @@ export function Screen({
     );
   } else {
     content = (
-      <SafeAreaView style={[styles.safe, style]} edges={edges}>
+      <SafeAreaView style={[styles.safe, style, floatingControlsInset]}>
         <View
           style={[
             styles.content,

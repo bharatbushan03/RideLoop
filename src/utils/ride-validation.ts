@@ -18,6 +18,7 @@ export type RideDraft = {
   isFree: boolean;
   priceInput: string;
   direction: 'to_miet' | 'from_miet' | null;
+  startLabel: string;
 };
 
 export type RideDraftField =
@@ -294,7 +295,12 @@ export function hasRideDraftErrors(errors: RideDraftErrors): boolean {
  * Builds a normalized CreateRideInput from a draft.
  * Throws when the draft is invalid — callers should validate first.
  */
-export async function buildCreateRideInput(draft: RideDraft): Promise<CreateRideInput> {
+export async function buildCreateRideInput(
+  draft: RideDraft,
+  vehicleMake?: string,
+  vehicleModel?: string,
+  vehiclePlate?: string,
+): Promise<CreateRideInput> {
   if (!draft.direction) {
     throw new Error(`Please select a direction (${directionChoice()}).`);
   }
@@ -323,7 +329,7 @@ export async function buildCreateRideInput(draft: RideDraft): Promise<CreateRide
   // Note: hub validation is handled by assertValidRideInput
 
   return {
-    startLabel: draft.start.label,
+    startLabel: draft.startLabel,
     startLat: draft.start.latitude,
     startLng: draft.start.longitude,
     endLabel: draft.end.label,
@@ -334,6 +340,9 @@ export async function buildCreateRideInput(draft: RideDraft): Promise<CreateRide
     isFree: draft.isFree,
     pricePerKm: draft.isFree ? null : pricePerKm,
     direction: draft.direction,
+    vehicleMake: vehicleMake ?? undefined,
+    vehicleModel: vehicleModel ?? undefined,
+    vehiclePlate: vehiclePlate ?? undefined,
   };
 }
 

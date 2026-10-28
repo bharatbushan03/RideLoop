@@ -1,10 +1,16 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useIsFocused } from '@react-navigation/native';
+import { useState } from 'react';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 import { tabBarItemStyle, tabBarStyle } from '@/constants/tab-bar';
 import { typography } from '@/constants/typography';
 import { ScrollAwareTabBar } from '@/navigation/ScrollAwareTabBar';
 import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
+import { RideLoopAssistant } from '@/features/assistant/RideLoopAssistant';
+import { ASSISTANT_CLEARANCE, AssistantClearanceContext, assistantAvailableOnTab } from '@/features/assistant/assistant-layout';
+import { useAuth } from '@/lib/auth-provider';
 
 // Import tab screens
 import HomeScreen from '@/app/(tabs)/index';
@@ -38,9 +44,23 @@ function TabIcon({ glyph, color }: { glyph: string; color: ColorValue }) {
 }
 
 export function TabNavigator() {
+  const focused = useIsFocused();
+  const { session, profile } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [tabHeight, setTabHeight] = useState(56 + insets.bottom);
   return (
+    <AssistantClearanceContext.Provider value={ASSISTANT_CLEARANCE}>
     <Tab.Navigator
-      tabBar={(props) => <ScrollAwareTabBar {...props} />}
+      tabBar={(props) => (
+        <>
+          <ScrollAwareTabBar {...props} onHeightChange={setTabHeight} />
+          <RideLoopAssistant
+            key={`${session?.user.id}:${profile?.organization_id}`}
+            visible={focused && assistantAvailableOnTab(props.state.routes[props.state.index]?.name ?? '')}
+            tabBarHeight={tabHeight}
+          />
+        </>
+      )}
       screenListeners={{
         focus: () => {
           tabBarHidden.value = 0;
@@ -119,6 +139,7 @@ export function TabNavigator() {
         }}
       />
     </Tab.Navigator>
+    </AssistantClearanceContext.Provider>
   );
 }
 

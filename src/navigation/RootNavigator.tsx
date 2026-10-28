@@ -35,7 +35,6 @@ const RequestSeatScreen = lazy(() => import('@/app/rides/request'));
 const RateRideScreen = lazy(() => import('@/app/rides/rate'));
 const SafetyCenterScreen = lazy(() => import('@/app/safety'));
 const DriverVerificationScreen = lazy(() => import('@/app/driver-verification'));
-const DriverDocumentsScreen = lazy(() => import('@/app/driver-documents'));
 const AdminDashboardScreen = lazy(() => import('@/app/admin'));
 const PilotAccessScreen = lazy(() => import('@/app/pilot-access'));
 const EditProfileScreen = lazy(() => import('@/app/edit-profile'));
@@ -53,7 +52,6 @@ export type RootStackParamList = {
   RateRide: RateRideParams;
   SafetyCenter: SafetyCenterParams;
   DriverVerification: undefined;
-  DriverDocuments: undefined;
   AdminDashboard: undefined;
   EditProfile: undefined;
   ActiveRide: { rideId: string };
@@ -251,39 +249,7 @@ export function RootNavigator() {
               ...theme.typography.headline.sm,
             },
           }}
-        />
-        <Stack.Screen
-          name="DriverDocuments"
-          component={DriverDocumentsScreen}
-          options={{
-            headerShown: true,
-            title: 'Offer ride documents',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="AdminDashboard"
-          component={AdminDashboardScreen}
-          options={{
-            headerShown: true,
-            title: 'Admin dashboard',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
+/>
         </Stack.Navigator>
       </NavigationContainer>
     </Suspense>

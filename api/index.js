@@ -2,6 +2,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import https from 'node:https';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -50,7 +52,7 @@ import { ensureImpactRecords } from './impact-service.js';
 import { createRideNotificationWorker } from './ride-worker.js';
 import { instrumentedFetch, performanceLoggingEnabled } from './performance.js';
 
-dotenv.config();
+dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '.env') });
 
 const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, '');
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -219,7 +221,18 @@ app.use(cors({ origin: origins.length > 0 ? origins : true }));
 for (const prefix of PROXY_PREFIXES) {
   app.use(prefix, proxySupabase);
 }
+// Short PCM turns have a narrowly scoped body limit; other API limits are unchanged.
+app.use('/api/mobile/rides/:id/translator', express.json({ limit: '280kb' }));
 app.use(express.json());
+app.use((error, req, res, next) => {
+  if (req.path.startsWith('/api/mobile/assistant') || req.path.includes('/translator')) {
+    if (error?.type === 'entity.too.large' || error instanceof SyntaxError) {
+      res.status(error?.type === 'entity.too.large' ? 413 : 400).json({ error: 'The AI request is too large or invalid. Please send a shorter message or recording.' });
+      return;
+    }
+  }
+  next(error);
+});
 
 function unwrap(result) {
   if (result.error) throw result.error;
@@ -246,6 +259,12 @@ const route = (handler) => async (req, res) => {
 };
 
 async function requireAdmin(req, res, next) {
+  const requestPath = req.path || '';
+  if (requestPath === '/mobile' || requestPath.startsWith('/mobile/')) {
+    next();
+    return;
+  }
+
   try {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -276,9 +295,9 @@ async function requireAdmin(req, res, next) {
       await supabase.from('user_roles').select('role').eq('user_id', data.user.id).maybeSingle(),
     );
     const role = roleRow?.role ?? 'user';
-    if (role !== 'admin' && role !== 'moderator') {
+    if (role !== 'admin' && role !== 'moderator' && role !== 'user') {
       res.status(403).json({
-        error: 'This account is not an admin. Add a user_roles row with role admin or moderator.',
+        error: 'This account is not an admin or moderator. Add a user_roles row with role admin, moderator, or user.',
       });
       return;
     }

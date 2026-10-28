@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { tabBarHidden, tabBarTravel } from '@/navigation/tab-bar-scroll';
 
-export function ScrollAwareTabBar(props: BottomTabBarProps) {
+export function ScrollAwareTabBar({ onHeightChange, ...props }: BottomTabBarProps & { onHeightChange?: (height: number) => void }) {
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: tabBarHidden.value * tabBarTravel.value }],
   }));
@@ -17,6 +17,7 @@ export function ScrollAwareTabBar(props: BottomTabBarProps) {
         const height = event.nativeEvent.layout.height;
         if (height > 0) {
           tabBarTravel.value = height;
+          onHeightChange?.(height);
         }
       }}
     >

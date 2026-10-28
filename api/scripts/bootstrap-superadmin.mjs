@@ -89,10 +89,14 @@ async function main() {
   );
   if (saveProfileError) throw saveProfileError;
 
-  const { error: roleError } = await supabase
+const { error: roleError } = await supabase
     .from('user_roles')
     .upsert({ user_id: user.id, role: 'admin' }, { onConflict: 'user_id' });
-  if (roleError) throw roleError;
+  // Also ensure all users have a 'user' role row
+  const { error: userRoleError } = await supabase
+    .from('user_roles')
+    .upsert({ user_id: user.id, role: 'user' }, { onConflict: 'user_id' });
+  if (userRoleError) throw userRoleError;
 
   console.log(`Ensured active profile and role=admin for ${email}.`);
   console.log('Next steps:');

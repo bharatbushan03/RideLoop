@@ -35,6 +35,7 @@ export function subscribeToRideLiveUpdates(
   onPickup: (pickup: RidePickupPoint) => void,
   onRideStatus: (ride: Partial<LiveRideSnapshot['ride']>) => void,
   onConnection: (connected: boolean) => void,
+  onMembershipChange?: () => void,
 ): () => void {
   const subscribedAt = Date.now();
   const channel = supabase
@@ -75,6 +76,8 @@ export function subscribeToRideLiveUpdates(
         });
         if (payload.eventType !== 'DELETE') {
           onPickup(payload.new as unknown as RidePickupPoint);
+        } else {
+          onMembershipChange?.();
         }
       },
     )
@@ -82,6 +85,11 @@ export function subscribeToRideLiveUpdates(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'rides', filter: `id=eq.${rideId}` },
       (payload) => onRideStatus(payload.new as unknown as Partial<LiveRideSnapshot['ride']>),
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'ride_requests', filter: `ride_id=eq.${rideId}` },
+      () => onMembershipChange?.(),
     )
     .subscribe((status) => {
       const connected = status === 'SUBSCRIBED';

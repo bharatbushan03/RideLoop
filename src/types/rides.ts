@@ -105,7 +105,9 @@ export type CreateRideInput = {
   isFree: boolean;
   pricePerKm?: number | null;
   direction: 'to_miet' | 'from_miet';
-  vehicleCategory?: string;
+  vehicleMake?: string;
+  vehicleModel?: string;
+  vehiclePlate?: string;
 };
 
 /** Editable fields of an active ride. Same shape as creation. */

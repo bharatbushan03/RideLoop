@@ -315,6 +315,10 @@ export function MyRidesPanel() {
   const renderDrivingActions = (ride: DrivingRideItem) => (
     <>
       {ride.status === 'active' ? (
+        <Button label="Ride details" variant="secondary" size="sm"
+          onPress={() => navigation.navigate('ActiveRide', { rideId: ride.id })} />
+      ) : null}
+      {ride.status === 'active' ? (
         <Button
           label="Start ride"
           variant="success"
@@ -363,6 +367,8 @@ export function MyRidesPanel() {
 
   const renderRiderActions = (item: RequestedRideItem) => (
     <>
+      <Button label="Ride details" variant="secondary" size="sm"
+        onPress={() => navigation.navigate('ActiveRide', { rideId: item.ride.id })} />
       <Button
         label="Safety"
         variant="ghost"

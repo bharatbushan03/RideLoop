@@ -194,7 +194,7 @@ function getItemSummary(item: DriverVerificationItem): string {
   }
   switch (item.type) {
     case 'vehicle':
-      return 'Vehicle make, model, registration number & RC document.';
+      return 'Vehicle name, model, registration number & RC document.';
     case 'insurance':
       return 'Valid comprehensive or third-party insurance certificate.';
   }

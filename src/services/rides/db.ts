@@ -141,6 +141,9 @@ function ridePayload(input: CreateRideInput | UpdateRideInput): CreateRideInput 
     isFree: input.isFree,
     pricePerKm: input.isFree ? null : (input.pricePerKm ?? null),
     direction: input.direction,
+    vehicleMake: input.vehicleMake,
+    vehicleModel: input.vehicleModel,
+    vehiclePlate: input.vehiclePlate,
   };
 }
 

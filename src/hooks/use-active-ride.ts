@@ -6,6 +6,7 @@ import { QUERY_KEYS } from '@/constants/app';
 import { useAuth } from '@/lib/auth-provider';
 import { fetchLiveRide, subscribeToRideLiveUpdates } from '@/services/ride-live';
 import type { LiveRideSnapshot } from '@/types/live-ride';
+import { mergeLivePickup, mergeLiveRideStatus } from '@/utils/live-ride-updates';
 
 function liveRideKey(rideId: string) {
   return [...QUERY_KEYS.rides.upcoming(rideId), 'live'] as const;
@@ -40,7 +41,7 @@ export function useActiveRide(rideId: string) {
             ? {
                 ...current,
                 pickupPoints: current.pickupPoints.map((item) =>
-                  item.id === pickup.id ? { ...item, ...pickup } : item,
+                  item.id === pickup.id ? mergeLivePickup(item, pickup) : item,
                 ),
               }
             : current,
@@ -48,7 +49,7 @@ export function useActiveRide(rideId: string) {
       },
       (ride) => {
         queryClient.setQueryData<LiveRideSnapshot>(liveRideKey(rideId), (current) =>
-          current ? { ...current, ride: { ...current.ride, ...ride } } : current,
+          current ? { ...current, ride: mergeLiveRideStatus(current.ride, ride) } : current,
         );
       },
       (connectedState) => {
@@ -63,6 +64,10 @@ export function useActiveRide(rideId: string) {
             void queryClient.invalidateQueries({ queryKey: liveRideKey(rideId) });
           }
         }
+      },
+      () => {
+        queryClient.invalidateQueries({ queryKey: liveRideKey(rideId) }).catch(() => undefined);
+        queryClient.invalidateQueries({ queryKey: ['ride-translator'] }).catch(() => undefined);
       },
     );
 

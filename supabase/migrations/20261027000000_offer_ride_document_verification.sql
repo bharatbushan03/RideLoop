@@ -110,7 +110,7 @@ begin
        or nullif(trim(coalesce(p_metadata ->> 'model', '')), '') is null
        or nullif(trim(coalesce(p_metadata ->> 'plateNumber', '')), '') is null
      ) then
-    raise exception 'Vehicle make, model, and registration number are required'
+    raise exception 'Vehicle name, model, and registration number are required'
       using errcode = 'check_violation';
   end if;
 

@@ -101,7 +101,8 @@ Mobile values live in the root `.env`. They are inlined at build time. Restart M
 
 A phone cannot reach `localhost` on your computer. Use the computer’s LAN address in `API_URL` when installing on a physical device.
 
-API variables belong only in `api/.env`:
+API variables belong only in `api/.env`. The API loads this file explicitly, so it works
+whether you start it from the repository root or from the `api` directory:
 
 ```text
 SUPABASE_URL=https://your-project-ref.supabase.co

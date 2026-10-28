@@ -10,7 +10,7 @@ alter table public.driver_verifications
 
 comment on column public.driver_verifications.document_url is 'URL of primary document image (front of license, RC, insurance policy).';
 comment on column public.driver_verifications.document_url_back is 'URL of secondary document image (back of license, optional).';
-comment on column public.driver_verifications.metadata is 'Structured metadata for verification (license number, vehicle make/model/year/plate, insurer, etc.).';
+comment on column public.driver_verifications.metadata is 'Structured metadata for verification (license number, vehicle name/model/year/plate, insurer, etc.).';
 
 -- 2. Create driver-documents storage bucket
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

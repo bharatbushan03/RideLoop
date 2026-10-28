@@ -14,6 +14,8 @@ import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
 import { leaderboardRows } from './gamification.js';
 import { assertRideId, validateLocationInput } from './realtime.js';
 import { instrumentedFetch } from './performance.js';
+import { registerChatbotRoutes } from './chatbot.js';
+import { registerTranslatorRoutes } from './translator.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const DIRECTIONS = new Set(['to_miet', 'from_miet']);
@@ -39,7 +41,7 @@ const MOBILITY_CONFIG_SELECT =
 const MOBILE_RIDE_SELECT =
   'id, driver_id, organization_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label, departure_time, seats_available, price_per_km, is_free, status, direction, created_at, updated_at, cost_per_km, estimated_revenue, vehicle_make, vehicle_model, vehicle_plate, avg_distance_km, efficiency_score, distance_routing_method, duration_seconds, rating_multiplier, vehicle_category, estimated_distance_km, estimated_detour_km, departure_timezone, planned_departure_time, started_at, completed_at';
 const LIVE_RIDE_SELECT =
-  'id, driver_id, organization_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label, departure_time, seats_available, is_free, status, direction, planned_departure_time, started_at, completed_at';
+  'id, driver_id, organization_id, start_lat, start_lng, start_label, end_lat, end_lng, end_label, departure_time, seats_available, is_free, status, direction, planned_departure_time, started_at, completed_at, updated_at';
 const IMPACT_RIDE_SELECT =
   'id, organization_id, status, start_lat, start_lng, end_lat, end_lng, vehicle_category, estimated_distance_km, estimated_detour_km';
 export const MOBILE_MEMBER_ACCESS_ERROR =
@@ -1668,6 +1670,9 @@ export function registerMobileRoutes(app, options) {
     ],
     requirePilot,
   );
+
+  registerChatbotRoutes(app);
+  registerTranslatorRoutes(app, { serviceSupabase });
 
   app.get(
     '/api/mobile/me',

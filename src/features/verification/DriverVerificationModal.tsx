@@ -160,7 +160,7 @@ export function DriverVerificationModal({
     // Validation per document type
     if (item.type === 'vehicle') {
       if (!vehicleMake.trim() || !vehicleModel.trim()) {
-        setErrorMessage('Please enter vehicle make and model.');
+        setErrorMessage('Please enter vehicle Name and model.');
         return;
       }
       if (!vehiclePlate.trim()) {
@@ -258,7 +258,7 @@ export function DriverVerificationModal({
             {item.type === 'vehicle' && (
               <View style={styles.formGroup}>
                 <Input
-                  label="Vehicle Make"
+                  label="Vehicle Name"
                   placeholder="e.g. Maruti Suzuki, Hyundai, Honda"
                   value={vehicleMake}
                   onChangeText={setVehicleMake}

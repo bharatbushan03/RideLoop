@@ -26,7 +26,6 @@ import {
   type RideDraftErrors,
   validateRideDraft,
 } from '@/utils/ride-validation';
-import { RidePilotGate } from '@/features/rides/RidePilotGate';
 
 type EditRidePanelProps = {
   rideId: string;
@@ -133,6 +132,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
       {
         start,
         end: destination,
+        startLabel: start?.label ?? '',
         departureDate,
         departureTime,
         seatsInput,
@@ -151,6 +151,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
     const input = await buildCreateRideInput({
       start,
       end: destination,
+      startLabel: start?.label ?? '',
       departureDate,
       departureTime,
       seatsInput,
@@ -168,14 +169,13 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
   };
 
   return (
-    <RidePilotGate onGoToDriverVerification={() => navigation.goBack()}>
-      <View style={styles.container}>
-        <Text style={styles.title} accessibilityRole="header">
-          Edit ride
-        </Text>
-        <Text style={styles.subtitle}>
-          Update your published ride. Riders with pending requests will see the new details.
-        </Text>
+    <View style={styles.container}>
+      <Text style={styles.title} accessibilityRole="header">
+        Edit ride
+      </Text>
+      <Text style={styles.subtitle}>
+        Update your published ride. Riders with pending requests will see the new details.
+      </Text>
 
         <Card title="Route (A → B)">
           <LocationAutocomplete
@@ -321,7 +321,6 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
           onPress={() => navigation.goBack()}
         />
       </View>
-    </RidePilotGate>
   );
 }
 
