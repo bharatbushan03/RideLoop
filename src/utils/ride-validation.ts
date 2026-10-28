@@ -5,7 +5,7 @@ import { getOrganizationTransportHub } from '@/services/tenant';
 import { isValidCoordinates } from '@/utils/rides';
 
 export const MIN_SEATS = 1;
-export const MAX_SEATS = 8;
+export const MAX_SEATS = 6;
 
 export type RideDraft = {
   start: SelectedLocation | null;

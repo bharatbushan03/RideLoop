@@ -1,6 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete, MapLocationPicker, MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
@@ -9,18 +9,16 @@ import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
 import { directionDescription, directionLabel } from '@/constants/miet';
 import { routes } from '@/constants/routes';
-import { spacing } from '@/constants/spacing';
+import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
-import { useDriverVerification } from '@/hooks/use-verification';
-import type { VehicleMetadata } from '@/types/verification';
+import { useVehicles } from '@/hooks/use-vehicles';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
   buildCreateRideInput,
   hasRideDraftErrors,
   locationFromRide,
-  MAX_SEATS,
   type RideDraftErrors,
   validateRideDraft,
 } from '@/utils/ride-validation';
@@ -31,7 +29,7 @@ type OfferRideRouteProp = RouteProp<TabParamList, 'Offer'>;
 export function OfferRidePanel() {
   const navigation = useNavigation<OfferRidePanelNavigationProp>();
   const route = useRoute<OfferRideRouteProp>();
-const { profile, organization: org } = useAuth();
+  const { profile, organization: org } = useAuth();
 
   const [direction, setDirection] = useState<'to_miet' | 'from_miet' | null>(null);
   const [start, setStart] = useState<SelectedLocation | null>(null);
@@ -44,15 +42,23 @@ const { profile, organization: org } = useAuth();
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
 
-  const { data: verificationData } = useDriverVerification();
+  const { data: vehicles = [] } = useVehicles();
+  const verifiedVehicles = vehicles.filter((vehicle) => vehicle.verification_status === 'verified');
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const selectedVehicle =
+    verifiedVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ??
+    verifiedVehicles[0] ??
+    null;
 
-  const items = verificationData?.items ?? [];
+  useEffect(() => {
+    if (!selectedVehicleId && verifiedVehicles[0]) {
+      setSelectedVehicleId(verifiedVehicles[0].id);
+    }
+  }, [selectedVehicleId, verifiedVehicles]);
 
-  // Find the vehicle item from verification items
-  const vehicleItem = items.find((item) => item.type === 'vehicle') as { type: string; metadata: VehicleMetadata };
-  const vehicleMake = vehicleItem?.metadata?.make ?? '';
-  const vehicleModel = vehicleItem?.metadata?.model ?? '';
-  const vehiclePlate = vehicleItem?.metadata?.plateNumber ?? '';
+  useEffect(() => {
+    setSeatsInput(selectedVehicle?.category === '2_wheeler' ? '1' : '3');
+  }, [selectedVehicle?.category]);
 
   const organizationHub = useMemo<SelectedLocation | null>(() => {
     if (org?.transport_hub_lat == null || org.transport_hub_lng == null) {
@@ -115,6 +121,9 @@ const { profile, organization: org } = useAuth();
   };
 
   const handlePreview = async () => {
+    if (!selectedVehicle) {
+      return;
+    }
     const organizationId = profile?.organization_id ?? undefined;
 
     const nextErrors = await validateRideDraft(
@@ -149,9 +158,9 @@ const { profile, organization: org } = useAuth();
         priceInput,
         direction,
       },
-      vehicleMake,
-      vehicleModel,
-      vehiclePlate,
+      selectedVehicle?.make,
+      selectedVehicle?.model,
+      selectedVehicle?.plate_number,
     );
 
     navigation.navigate(routes.ridePreview, {
@@ -168,6 +177,9 @@ const { profile, organization: org } = useAuth();
       isFree: input.isFree,
       pricePerKm: input.pricePerKm ?? null,
       direction: input.direction,
+      vehicleMake: input.vehicleMake ?? null,
+      vehicleModel: input.vehicleModel ?? null,
+      vehiclePlate: input.vehiclePlate ?? null,
     });
   };
 
@@ -175,7 +187,8 @@ const { profile, organization: org } = useAuth();
     clearError('seats');
     const current = Number.parseInt(seatsInput, 10);
     const next = Number.isFinite(current) ? current + delta : delta > 0 ? 1 : 0;
-    setSeatsInput(String(Math.min(MAX_SEATS, Math.max(1, next))));
+    const maxSeats = selectedVehicle?.category === '2_wheeler' ? 1 : 6;
+    setSeatsInput(String(Math.min(maxSeats, Math.max(1, next))));
   };
 
   return (
@@ -189,30 +202,6 @@ const { profile, organization: org } = useAuth();
           : 'Your organization has no transportation hub configured yet.'}{' '}
         Select your direction to publish a ride.
       </Text>
-
-      {/* Vehicle Selection Card */}
-      {items.length > 0 && (
-        <Card title="Vehicle">
-          <View style={styles.vehicleRow}>
-            <Input
-              label="Make"
-              placeholder="e.g. Maruti Suzuki, Hyundai, Honda"
-              value={vehicleMake}
-            />
-            <Input
-              label="Model"
-              placeholder="e.g. Swift Dzire, i20, City"
-              value={vehicleModel}
-            />
-            <Input
-              label="Registration Number (Plate)"
-              placeholder="e.g. MH 02 AB 1234"
-              value={vehiclePlate}
-              autoCapitalize="characters"
-            />
-          </View>
-        </Card>
-      )}
 
       <Card title="Which direction are you traveling?">
         <View style={styles.directionRow}>
@@ -362,7 +351,13 @@ const { profile, organization: org } = useAuth();
       </Card>
 
       <Card title="Seats & price">
+        {selectedVehicle?.category === '2_wheeler' ? (
+          <Text style={styles.noVehicle}>2-wheelers have 1 seat available by default.</Text>
+        ) : null}
+        {selectedVehicle?.category !== '2_wheeler' ? (
         <Text style={styles.fieldLabel}>Seats available</Text>
+        ) : null}
+        {selectedVehicle?.category !== '2_wheeler' ? (
         <View style={styles.seatsRow}>
           <Pressable
             accessibilityRole="button"
@@ -376,7 +371,11 @@ const { profile, organization: org } = useAuth();
             label=""
             value={seatsInput}
             onChangeText={(value) => {
-              setSeatsInput(value.replace(/[^0-9]/g, ''));
+              const maxSeats = selectedVehicle?.category === '2_wheeler' ? 1 : 6;
+              const parsed = Number.parseInt(value.replace(/[^0-9]/g, ''), 10);
+              setSeatsInput(
+                Number.isFinite(parsed) ? String(Math.min(maxSeats, parsed)) : '',
+              );
               clearError('seats');
             }}
             keyboardType="number-pad"
@@ -394,6 +393,7 @@ const { profile, organization: org } = useAuth();
             <Text style={styles.seatButtonLabel}>+</Text>
           </Pressable>
         </View>
+        ) : null}
 
         <View style={styles.toggleRow}>
           <Pressable
@@ -428,7 +428,47 @@ const { profile, organization: org } = useAuth();
         ) : null}
       </Card>
 
-      <Button label="Preview ride" fullWidth onPress={handlePreview} />
+      <Card title="Choose vehicle">
+        {verifiedVehicles.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.vehicleScroll}
+          >
+            {verifiedVehicles.map((vehicle) => (
+              <Pressable
+                key={vehicle.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedVehicle?.id === vehicle.id }}
+                onPress={() => setSelectedVehicleId(vehicle.id)}
+                style={[
+                  styles.vehicleChip,
+                  selectedVehicle?.id === vehicle.id && styles.vehicleChipSelected,
+                ]}
+              >
+                <Text style={styles.vehicleChipName} numberOfLines={1}>
+                  {vehicle.make} {vehicle.model}
+                </Text>
+                <Text style={styles.vehicleChipPlate}>{vehicle.plate_number}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.verifyVehicle}>
+            <Text style={styles.noVehicle}>
+              Verify at least 1 vehicle before offering a ride.
+            </Text>
+            <Button
+              label="Verify a vehicle"
+              variant="primary"
+              size="sm"
+              onPress={() => navigation.navigate(routes.driverVerification)}
+            />
+          </View>
+        )}
+      </Card>
+
+      <Button label="Preview ride" fullWidth disabled={!selectedVehicle} onPress={handlePreview} />
       <Button
         label="View my driving rides"
         variant="ghost"
@@ -531,9 +571,36 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.state.error,
   },
-  vehicleRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
+  vehicleScroll: {
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
+  vehicleChip: {
+    width: 180,
+    borderWidth: 1,
+    borderColor: colors.surface.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface.backgroundElevated,
+    padding: spacing.md,
+  },
+  vehicleChipSelected: {
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primarySoft,
+  },
+  vehicleChipName: {
+    color: colors.text.primary,
+    fontFamily: typography.fontFamily.sansSemiBold,
+  },
+  vehicleChipPlate: {
+    color: colors.text.secondary,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    marginTop: spacing.xs,
+  },
+  noVehicle: {
+    color: colors.text.tertiary,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.sm,
+  },
+  verifyVehicle: { gap: spacing.sm },
 });

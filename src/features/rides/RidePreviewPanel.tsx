@@ -64,6 +64,9 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
         isFree: params.isFree,
         pricePerKm: params.pricePerKm,
         direction: params.direction,
+        vehicleMake: params.vehicleMake ?? undefined,
+        vehicleModel: params.vehicleModel ?? undefined,
+        vehiclePlate: params.vehiclePlate ?? undefined,
       });
       navigation.replace(routes.rideSuccess, { ride, isUpdate: false });
     } catch (err: any) {
@@ -111,6 +114,13 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Price</Text>
           <Text style={styles.rowValue}>{formatPricePerKm(params.isFree, params.pricePerKm)}</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Vehicle</Text>
+          <Text style={styles.rowValue}>
+            {[params.vehicleMake, params.vehicleModel].filter(Boolean).join(' ') || 'Not selected'}
+            {params.vehiclePlate ? ` · ${params.vehiclePlate}` : ''}
+          </Text>
         </View>
       </Card>
 

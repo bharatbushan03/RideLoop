@@ -19,6 +19,7 @@ export type VehicleMetadata = {
   color: string;
   plateNumber: string;
   seats?: number;
+  category?: '2_wheeler' | '4_wheeler';
 };
 
 export type InsuranceMetadata = {

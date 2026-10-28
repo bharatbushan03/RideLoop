@@ -131,6 +131,9 @@ export type RideDraftParams = {
   isFree: boolean;
   pricePerKm: number | null;
   direction: 'to_miet' | 'from_miet';
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
 };
 
 export type RideSuccessParams = {

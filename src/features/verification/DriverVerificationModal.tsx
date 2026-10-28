@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 import { Button } from '@/components/ui/Button';
@@ -10,6 +11,8 @@ import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { useSubmitDriverVerification } from '@/hooks/use-verification';
 import { uploadDriverDocument } from '@/services/verification/storage';
+import { attachVehicleVerification } from '@/services/vehicles/db';
+import { VEHICLES_QUERY_KEY } from '@/hooks/use-vehicles';
 import type {
   DriverVerificationItem,
   InsuranceMetadata,
@@ -33,6 +36,7 @@ export function DriverVerificationModal({
   const { session } = useAuth();
   const userId = session?.user?.id ?? '';
   const submitVerification = useSubmitDriverVerification();
+  const queryClient = useQueryClient();
 
   // Common state
   const [submitting, setSubmitting] = useState(false);
@@ -49,6 +53,7 @@ export function DriverVerificationModal({
   const [vehicleYear, setVehicleYear] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
+  const [vehicleCategory, setVehicleCategory] = useState<'2_wheeler' | '4_wheeler'>('4_wheeler');
 
   // Insurance fields
   const [insurerName, setInsurerName] = useState('');
@@ -72,6 +77,7 @@ export function DriverVerificationModal({
       setVehicleYear(v.year ?? '');
       setVehicleColor(v.color ?? '');
       setVehiclePlate(v.plateNumber ?? '');
+      setVehicleCategory(v.category ?? '4_wheeler');
     } else if (item.type === 'insurance') {
       const ins = meta as InsuranceMetadata;
       setInsurerName(ins.provider ?? '');
@@ -195,6 +201,7 @@ export function DriverVerificationModal({
         year: vehicleYear.trim(),
         color: vehicleColor.trim(),
         plateNumber: vehiclePlate.trim().toUpperCase(),
+        category: vehicleCategory,
       };
     } else if (item.type === 'insurance') {
       metadata = {
@@ -213,6 +220,19 @@ export function DriverVerificationModal({
         metadata,
         notes: `Submitted by user on ${new Date().toISOString().split('T')[0]}`,
       });
+      if (item.type === 'vehicle') {
+        await attachVehicleVerification({
+          make: vehicleMake,
+          model: vehicleModel,
+          year: vehicleYear,
+          color: vehicleColor,
+          plate_number: vehiclePlate,
+          category: vehicleCategory,
+          document_url: docUrl,
+          document_url_back: docUrlBack,
+        });
+        void queryClient.invalidateQueries({ queryKey: VEHICLES_QUERY_KEY });
+      }
 
       onSuccess?.();
       onClose();
@@ -296,6 +316,25 @@ export function DriverVerificationModal({
                   onChangeText={setVehiclePlate}
                   autoCapitalize="characters"
                 />
+                <Text style={styles.fieldLabel}>Vehicle Category</Text>
+                <View style={styles.categoryRow}>
+                  {(['2_wheeler', '4_wheeler'] as const).map((value) => (
+                    <Pressable
+                      key={value}
+                      onPress={() => setVehicleCategory(value)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: vehicleCategory === value }}
+                      style={[
+                        styles.categoryOption,
+                        vehicleCategory === value && styles.categorySelected,
+                      ]}
+                    >
+                      <Text style={styles.categoryText}>
+                        {value === '2_wheeler' ? '2 Wheeler' : '4 Wheeler'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
 
                 <Text style={styles.fieldLabel}>
                   Registration Certificate (RC) / Vehicle Photo *
@@ -488,6 +527,26 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     color: colors.text.primary,
     marginTop: spacing.xs,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  categoryOption: {
+    borderColor: colors.surface.border,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flex: 1,
+    padding: spacing.md,
+  },
+  categorySelected: {
+    backgroundColor: colors.brand.primarySoft,
+    borderColor: colors.brand.primary,
+  },
+  categoryText: {
+    color: colors.text.primary,
+    fontFamily: typography.fontFamily.sansMedium,
+    textAlign: 'center',
   },
   uploadBox: {
     borderWidth: 2,

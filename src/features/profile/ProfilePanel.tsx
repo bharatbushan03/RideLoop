@@ -23,6 +23,7 @@ import { PREFERENCE_LABELS } from '@/types/notifications';
 import { roleHintLabel } from '@/utils/profile';
 import { firstName } from '@/utils/rides';
 import { normalizeReportReason } from '@/utils/ratings';
+import { VehicleManager } from '@/features/profile/VehicleManager';
 
 const APP_VERSION = '1.0.1';
 
@@ -256,82 +257,8 @@ export function ProfilePanel() {
         <InfoRow icon="⌂" label="Organization" value={organization?.name ?? 'Not assigned'} last />
       </Card>
 
-      <SectionHeading
-        title="Vehicle"
-        badge={profile?.vehicle_make ? 'Registered' : 'Not registered'}
-      />
-      <Card style={styles.moduleCard}>
-        <Text style={styles.moduleDescription}>
-          Your registered vehicle information for ride offerings.
-        </Text>
-        {profile?.vehicle_make && profile?.vehicle_plate ? (
-          <View style={styles.vehicleInfo}>
-            <InfoRow
-              icon="▣"
-              label="Registered Vehicle"
-              value={
-                [profile?.vehicle_make, profile?.vehicle_model]
-                  .filter(Boolean)
-                  .join(' ') || 'Vehicle not added'
-              }
-              badge="Verified"
-            />
-            <InfoRow
-              icon="▤"
-              label="Vehicle Plate"
-              value={profile?.vehicle_plate ?? 'Not added'}
-              badge="Private"
-              last
-            />
-            <View style={styles.vehicleActions}>
-              <Button
-                label="Edit Vehicle"
-                variant="secondary"
-                size="sm"
-                onPress={() => navigation.navigate(routes.driverVerification)}
-              />
-              <Button
-                label="Remove Vehicle"
-                variant="danger"
-                size="sm"
-                onPress={() => {
-                  // TODO: Remove vehicle from profile via RPC
-                  Alert.alert(
-                    'Remove Vehicle',
-                    'Vehicle removal is pending admin approval. Your vehicle details will be cleared after admin review.'
-                  );
-                }}
-              />
-            </View>
-          </View>
-        ) : (
-          <View>
-            <InfoRow
-              icon="♦"
-              label="Vehicle Make"
-              value={profile?.vehicle_make ?? 'Not added'}
-            />
-            <InfoRow
-              icon="♦"
-              label="Vehicle Model"
-              value={profile?.vehicle_model ?? 'Not added'}
-            />
-            <InfoRow
-              icon="♦"
-              label="Vehicle Plate"
-              value={profile?.vehicle_plate ?? 'Not added'}
-            />
-            <View style={styles.vehicleActions}>
-              <Button
-                label="Add Vehicle"
-                variant="primary"
-                size="sm"
-                onPress={() => navigation.navigate(routes.driverVerification)}
-              />
-            </View>
-          </View>
-        )}
-      </Card>
+      <SectionHeading title="Vehicle" badge="No deletion" />
+      <VehicleManager />
 
       <SectionHeading
         title="How I use GreenCommute"

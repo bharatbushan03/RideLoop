@@ -785,6 +785,64 @@ export type Database = {
           },
         ];
       };
+      user_vehicles: {
+        Row: {
+          id: string;
+          user_id: string;
+          make: string;
+          model: string;
+          year: string | null;
+          color: string | null;
+          category: '2_wheeler' | '4_wheeler';
+          plate_number: string;
+          verification_status: VerificationStatus;
+          document_url: string | null;
+          document_url_back: string | null;
+          verified_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          make: string;
+          model: string;
+          year?: string | null;
+          color?: string | null;
+          category?: '2_wheeler' | '4_wheeler';
+          plate_number: string;
+          verification_status?: VerificationStatus;
+          document_url?: string | null;
+          document_url_back?: string | null;
+          verified_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          make?: string;
+          model?: string;
+          year?: string | null;
+          color?: string | null;
+          category?: '2_wheeler' | '4_wheeler';
+          plate_number?: string;
+          verification_status?: VerificationStatus;
+          document_url?: string | null;
+          document_url_back?: string | null;
+          verified_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'user_vehicles_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       app_notifications: {
         Row: {
           id: string;
