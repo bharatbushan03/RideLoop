@@ -12,17 +12,22 @@ export function azureConfiguration(env = process.env) {
   } catch {
     // Configuration errors have one safe, client-facing explanation.
   }
+  const isV1 = url?.pathname.replace(/\/+$/, '') === '/openai/v1';
   if (!url || url.protocol !== 'https:' || url.username || url.password ||
-      url.search || url.hash || !['', '/'].includes(url.pathname) ||
+      url.search || url.hash || (!isV1 && !['', '/'].includes(url.pathname)) ||
       !apiKey || !deployment || deployment.length > 128 ||
       !/^\d{4}-\d{2}-\d{2}(-preview)?$/.test(apiVersion ?? '')) {
     throw new AiError('AZURE_CONFIGURATION_REQUIRED', 'The RideLoop AI Assistant is not configured yet. Contact your administrator.');
   }
-  url.pathname = `/openai/deployments/${encodeURIComponent(deployment)}/chat/completions`;
-  url.searchParams.set('api-version', apiVersion);
+  url.pathname = isV1
+    ? '/openai/v1/chat/completions'
+    : `/openai/deployments/${encodeURIComponent(deployment)}/chat/completions`;
+  if (!isV1) url.searchParams.set('api-version', apiVersion);
   return {
     url,
     apiKey,
+    isV1,
+    deployment,
     historyMessages: boundedInteger(env.AZURE_OPENAI_HISTORY_MESSAGES, 8, 0, 12),
     maxTokens: boundedInteger(env.AZURE_OPENAI_MAX_COMPLETION_TOKENS, 800, 128, 1600),
     timeoutMs: boundedInteger(env.AZURE_OPENAI_TIMEOUT_MS, 20_000, 1000, 30_000),
@@ -65,7 +70,10 @@ export function createAzureAssistant({ env = process.env, fetchImpl = fetch } = 
     const payload = parseProviderJson(await providerRequest(config.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'api-key': config.apiKey },
-      body: JSON.stringify({ messages, max_completion_tokens: config.maxTokens, stream: false, n: 1 }),
+      body: JSON.stringify({
+        ...(config.isV1 ? { model: config.deployment } : {}),
+        messages, max_completion_tokens: config.maxTokens, stream: false, n: 1,
+      }),
     }, { fetchImpl, timeoutMs: config.timeoutMs, signal }));
     const choice = payload?.choices?.[0];
     const content = choice?.message?.content;
