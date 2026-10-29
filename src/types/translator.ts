@@ -10,6 +10,8 @@ export type TranslatorCapabilities = {
   audioInput: string;
   audioOutput: boolean;
   textInput: boolean;
+  unsupported: { code: string; label: string; reason: string }[];
+  liveVerified: boolean;
 };
 export type TranslatorParticipant = {
   requestId: string;

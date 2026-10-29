@@ -350,6 +350,46 @@ export function OfferRidePanel() {
         />
       </Card>
 
+      <Card title="Choose vehicle">
+        {verifiedVehicles.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.vehicleScroll}
+          >
+            {verifiedVehicles.map((vehicle) => (
+              <Pressable
+                key={vehicle.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedVehicle?.id === vehicle.id }}
+                onPress={() => setSelectedVehicleId(vehicle.id)}
+                style={[
+                  styles.vehicleChip,
+                  selectedVehicle?.id === vehicle.id && styles.vehicleChipSelected,
+                ]}
+              >
+                <Text style={styles.vehicleChipName} numberOfLines={1}>
+                  {vehicle.make} {vehicle.model}
+                </Text>
+                <Text style={styles.vehicleChipPlate}>{vehicle.plate_number}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.verifyVehicle}>
+            <Text style={styles.noVehicle}>
+              Verify at least 1 vehicle before offering a ride.
+            </Text>
+            <Button
+              label="Verify a vehicle"
+              variant="primary"
+              size="sm"
+              onPress={() => navigation.navigate(routes.driverVerification)}
+            />
+          </View>
+        )}
+      </Card>
+
       <Card title="Seats & price">
         {selectedVehicle?.category === '2_wheeler' ? (
           <Text style={styles.noVehicle}>2-wheelers have 1 seat available by default.</Text>
@@ -426,46 +466,6 @@ export function OfferRidePanel() {
             containerStyle={styles.fieldGap}
           />
         ) : null}
-      </Card>
-
-      <Card title="Choose vehicle">
-        {verifiedVehicles.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.vehicleScroll}
-          >
-            {verifiedVehicles.map((vehicle) => (
-              <Pressable
-                key={vehicle.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: selectedVehicle?.id === vehicle.id }}
-                onPress={() => setSelectedVehicleId(vehicle.id)}
-                style={[
-                  styles.vehicleChip,
-                  selectedVehicle?.id === vehicle.id && styles.vehicleChipSelected,
-                ]}
-              >
-                <Text style={styles.vehicleChipName} numberOfLines={1}>
-                  {vehicle.make} {vehicle.model}
-                </Text>
-                <Text style={styles.vehicleChipPlate}>{vehicle.plate_number}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : (
-          <View style={styles.verifyVehicle}>
-            <Text style={styles.noVehicle}>
-              Verify at least 1 vehicle before offering a ride.
-            </Text>
-            <Button
-              label="Verify a vehicle"
-              variant="primary"
-              size="sm"
-              onPress={() => navigation.navigate(routes.driverVerification)}
-            />
-          </View>
-        )}
       </Card>
 
       <Button label="Preview ride" fullWidth disabled={!selectedVehicle} onPress={handlePreview} />

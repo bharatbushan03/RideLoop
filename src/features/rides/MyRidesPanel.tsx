@@ -141,13 +141,22 @@ export function MyRidesPanel() {
   const confirmCancelRide = (ride: RideListItem) => {
     Alert.alert(
       'Cancel this ride?',
-      'The ride will be removed from Find Ride and riders with accepted seats will lose them. This cannot be undone.',
+      ride.status === 'in_progress'
+        ? 'This ride has already started. Cancelling ends it for you and anyone with a seat. This cannot be undone.'
+        : 'The ride will be removed from Find Ride and riders with accepted seats will lose them. This cannot be undone.',
       [
         { text: 'Keep ride', style: 'cancel' },
         {
           text: 'Cancel ride',
           style: 'destructive',
-          onPress: () => void cancelRide.mutateAsync(ride.id),
+          onPress: () =>
+            cancelRide.mutate(ride.id, {
+              onError: (err: unknown) =>
+                Alert.alert(
+                  'Could not cancel ride',
+                  err instanceof Error ? err.message : 'Check your connection and try again.',
+                ),
+            }),
         },
       ],
     );
@@ -162,7 +171,14 @@ export function MyRidesPanel() {
         {
           text: 'Cancel request',
           style: 'destructive',
-          onPress: () => void cancelRequest.mutateAsync(request.id),
+          onPress: () =>
+            cancelRequest.mutate(request.id, {
+              onError: (err: unknown) =>
+                Alert.alert(
+                  'Could not cancel request',
+                  err instanceof Error ? err.message : 'Check your connection and try again.',
+                ),
+            }),
         },
       ],
     );

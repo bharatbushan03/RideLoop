@@ -15,7 +15,7 @@ import { leaderboardRows } from './gamification.js';
 import { assertRideId, validateLocationInput } from './realtime.js';
 import { instrumentedFetch } from './performance.js';
 import { registerChatbotRoutes } from './chatbot.js';
-import { GNANI_SPEECH_LANGUAGES } from './gnani.js';
+import { TRANSLATOR_LANGUAGES } from './translator-languages.js';
 import { registerTranslatorRoutes } from './translator.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
@@ -32,7 +32,7 @@ const MATCH_FEEDBACK_LABELS = new Set([
 const MATCHING_MODEL_CACHE_MS = 60_000;
 const matchingModelCache = new Map();
 const locationRateWindows = new Map();
-const NATIVE_LANGUAGE_CODES = new Set(GNANI_SPEECH_LANGUAGES.map((language) => language.code));
+const NATIVE_LANGUAGE_CODES = new Set(TRANSLATOR_LANGUAGES.map((language) => language.code));
 const PROFILE_SELECT =
   'id, full_name, phone, email, avatar_url, role_hint, verification_status, rating_avg, rating_count, account_status, pilot_cohort, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, native_language, organization_id, created_at, updated_at';
 const AUTH_PROFILE_SELECT = 'id, full_name, phone, email, account_status, organization_id';

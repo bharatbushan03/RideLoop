@@ -29,11 +29,6 @@ export function RequestCard({ request, responding, onAccept, onReject }: Request
         <View style={styles.riderInfo}>
           <View style={styles.riderNameRow}>
             <Text style={styles.riderName}>{riderFirstName}</Text>
-            {request.rider?.identity_verified ? (
-              <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Identity verified</Text>
-              </View>
-            ) : null}
           </View>
           <Text style={styles.meta}>
             {formatRating(request.rider?.rating_avg ?? null, request.rider?.rating_count ?? null)}

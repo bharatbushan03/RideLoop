@@ -89,11 +89,6 @@ export function TripCard({
         <View style={styles.driverInfo}>
           <View style={styles.driverNameRow}>
             <Text style={styles.driverName}>{driverFirstName}</Text>
-            {ride.driver?.identity_verified ? (
-              <View style={styles.verifiedPill}>
-                <Text style={styles.verifiedPillText}>Identity verified</Text>
-              </View>
-            ) : null}
           </View>
           <Text style={styles.rating}>
             {formatRating(ride.driver?.rating_avg ?? null, ride.driver?.rating_count ?? null)}
@@ -117,11 +112,6 @@ export function TripCard({
                   <Text style={styles.passengerName}>
                     {passenger.full_name ? firstName(passenger.full_name) : 'Rider'}
                   </Text>
-                  {passenger.identity_verified ? (
-                    <View style={styles.verifiedPill}>
-                      <Text style={styles.verifiedPillText}>Identity verified</Text>
-                    </View>
-                  ) : null}
                 </View>
                 <Text style={styles.rating}>
                   {formatRating(passenger.rating_avg ?? null, passenger.rating_count ?? null)}

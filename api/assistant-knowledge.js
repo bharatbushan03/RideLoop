@@ -41,9 +41,10 @@ Verified application guide:
 - Ride status active means offered/scheduled. Start ride moves it to in_progress for live
   navigation. Per-rider pickup confirmation is separate. Acceptance, approach and navigation
   do not prove pickup. Completed and cancelled rides are terminal for translation.
-- Drivers respond to requests and can cancel a ride. Riders can cancel their request before
-  the ride starts. Cancellation notifies affected users. If a driver cancels, check My Rides
-  and Find Ride for another option. Do not invent refunds, fees or replacement guarantees.
+- Drivers respond to requests and can cancel an upcoming ride, including after it has started,
+  until it is completed. Riders can cancel their request before the ride starts. Cancellation
+  notifies affected users. If a driver cancels, check My Rides and Find Ride for another option.
+  Do not invent refunds, fees or replacement guarantees.
 - Safety Center includes emergency contacts, trip sharing, reports, mutual blocking and SOS
   event recording. In this pilot, SOS does not automatically call emergency services or
   notify contacts. Report unsafe behavior through Safety Center; admins review reports.

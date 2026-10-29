@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { AiError, aiRoute, createAiLimiter } from './ai-common.js';
-import { createGnaniProvider } from './gnani.js';
+import { createVoiceTranslatorProvider } from './voice-translator.js';
 import { isUuid } from './map.js';
 
 export const TRANSLATOR_LOCKED_MESSAGE = 'Voice Translator unlocks after the driver confirms pickup and your ride begins.';
@@ -51,7 +51,7 @@ export function decodeAudioTurn(body) {
 }
 
 export function createTranslatorService({
-  provider = createGnaniProvider(), loadAccess = loadTranslatorAccess,
+  provider = createVoiceTranslatorProvider(), loadAccess = loadTranslatorAccess,
   publish = async () => { throw new AiError('TRANSLATOR_CONNECTION', 'The live connection is unavailable. Please retry.'); },
   now = Date.now, consume = createAiLimiter(),
 } = {}) {

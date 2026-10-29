@@ -98,11 +98,13 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
         </View>
         <ScrollView ref={transcript} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.safety}>Configure before moving. Drivers: do not type or read while driving. Let the rider operate the conversation when possible.</Text>
-          <Text style={styles.helper}>Translations may be inaccurate. Short turns are processed after recording; pause between phrases. Transcripts are temporary and audio is not saved by RideLoop.</Text>
+          <Text style={styles.helper}>Translations may be inaccurate. This is turn-based, not a simultaneous two-way call: each phrase is recorded, transcribed, translated, then spoken. Pause between phrases. Transcripts stay on this device and RideLoop does not save the audio.</Text>
+          {capabilities.liveVerified ? null : <Text style={styles.helper}>This status check does not confirm a live speech or translation response.</Text>}
+          {capabilities.unsupported.length ? <Text style={styles.helper}>Not offered: {capabilities.unsupported.map((item) => item.label).join(', ')}. Murf translation does not list them.</Text> : null}
           {!capabilities.ready ? (
             <View style={styles.notice}>
               <Text accessibilityRole="alert" style={styles.body}>{capabilities.message}</Text>
-              <Text style={styles.helper}>No translation languages can be offered until Gnani's supported translation pairs are verified.</Text>
+              <Text style={styles.helper}>No translation languages can be offered until the Murf API key is configured.</Text>
               <Button label="Retry configuration" size="sm" variant="secondary" onPress={onRetry} />
             </View>
           ) : null}
@@ -119,7 +121,7 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
               <Button key={language.code} label={language.label} accessibilityLabel={`Driver language: ${language.label}`} accessibilityState={{ selected: driverLanguage === language.code, disabled: active }}
                 size="sm" variant={driverLanguage === language.code ? 'primary' : 'secondary'} disabled={active}
                 onPress={() => { setDriverLanguage(language.code); setRiderLanguage(nativeLanguage); }} />
-            ))}</View> : <Text style={styles.helper}>Awaiting verified Gnani translation languages</Text>}
+            ))}</View> : <Text style={styles.helper}>No confirmed translation languages are available yet.</Text>}
             <Text style={styles.label}>Rider language</Text>
             {participant.role === 'rider' ? (
               <Text style={styles.body}>{nativeLabel ?? 'Not chosen on your profile'}</Text>
@@ -128,7 +130,7 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
                 size="sm" variant={riderLanguage === language.code ? 'primary' : 'secondary'} disabled={active} onPress={() => setRiderLanguage(language.code)} />
             ))}</View> : <Text style={styles.helper}>{capabilities.ready ? 'Choose a driver language to see valid rider languages.' : 'Translation pairs are not configured.'}</Text>}
           </View>
-          {!translatorAudio.available ? <Text style={styles.helper}>Native microphone/playback requires the Android build with the RideLoop audio module. Typed translation remains available when Gnani translation is configured.</Text> : null}
+          {!translatorAudio.available ? <Text style={styles.helper}>Native microphone and playback require the Android build with the RideLoop audio module. Typed translation remains available when translation is configured.</Text> : null}
           <View style={styles.row}>
             <Switch accessibilityLabel="Include synthesized speech in translated turns" value={withAudio} onValueChange={setWithAudio} disabled={active || !capabilities.audioOutput} />
             <Text style={[styles.helper, styles.flex]}>Include spoken translations (tap Play to listen)</Text>
@@ -136,7 +138,7 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
           <View accessibilityLiveRegion="polite" style={styles.notice}>
             <Text style={styles.label}>{state.connected ? '● Connected' : state.phase === 'connecting' ? '○ Connecting…' : '○ Disconnected'}</Text>
             <Text style={styles.body}>{state.message}</Text>
-            <Text style={styles.helper}>Microphone: {state.permission.replace('_', ' ')} · {state.phase === 'listening' ? '● Recording' : 'Off'}</Text>
+            <Text style={styles.helper}>Microphone: {state.permission.replace('_', ' ')} · {state.phase === 'listening' ? '● Recording' : state.phase === 'processing' ? '● Processing' : 'Off'}</Text>
           </View>
           {state.permission === 'denied' ? <Button label="Open microphone settings" variant="secondary" size="sm" onPress={() => Linking.openSettings()} /> : null}
           <View style={styles.choices}>
