@@ -23,6 +23,7 @@ import { PREFERENCE_LABELS } from '@/types/notifications';
 import { roleHintLabel } from '@/utils/profile';
 import { firstName } from '@/utils/rides';
 import { normalizeReportReason } from '@/utils/ratings';
+import { NativeLanguageField } from '@/features/profile/NativeLanguageField';
 import { VehicleManager } from '@/features/profile/VehicleManager';
 
 const APP_VERSION = '1.0.1';
@@ -255,6 +256,7 @@ export function ProfilePanel() {
         <InfoRow icon="⌕" label="Mobile Phone" value={profile?.phone ?? 'Not added'} />
         <InfoRow icon="✉" label="Primary Email" value={profile?.email ?? 'Not added'} />
         <InfoRow icon="⌂" label="Organization" value={organization?.name ?? 'Not assigned'} last />
+        <NativeLanguageField />
       </Card>
 
       <SectionHeading title="Vehicle" badge="No deletion" />

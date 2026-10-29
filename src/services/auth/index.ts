@@ -459,3 +459,22 @@ export async function updateProfile(
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
 }
+
+export async function saveNativeLanguage(
+  nativeLanguage: string,
+): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  const configError = ensureConfigured();
+  if (configError) {
+    return { ok: false, error: configError };
+  }
+
+  try {
+    await apiJson('/api/mobile/profile/native-language', {
+      method: 'POST',
+      body: JSON.stringify({ nativeLanguage }),
+    });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: mapSupabaseAuthError(error) };
+  }
+}

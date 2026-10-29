@@ -106,6 +106,7 @@ export type Database = {
           vehicle_model: string | null;
           vehicle_color: string | null;
           vehicle_plate: string | null;
+          native_language: string | null;
           organization_id: string | null;
           created_at: string;
           updated_at: string;
@@ -126,6 +127,7 @@ export type Database = {
           vehicle_model?: string | null;
           vehicle_color?: string | null;
           vehicle_plate?: string | null;
+          native_language?: string | null;
           organization_id?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -146,6 +148,7 @@ export type Database = {
           vehicle_model?: string | null;
           vehicle_color?: string | null;
           vehicle_plate?: string | null;
+          native_language?: string | null;
           created_at?: string;
           updated_at?: string;
         };

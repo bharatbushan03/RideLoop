@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
+import { translationLanguageLabel } from '@/constants/translation-languages';
 import { typography } from '@/constants/typography';
+import { useAuth } from '@/lib/auth-provider';
 import { connectTranslator, endTranslatorSession, sendTranslationTurn, startTranslatorSession, translatorHeartbeat } from '@/services/translator';
 import { translatorAudio } from '@/services/translator-audio';
 import { TranslatorSessionController, type TranslatorState } from '@/services/translator-session';
@@ -25,8 +27,15 @@ type Props = {
 };
 
 export function LiveTranslatorPanel({ rideId, participant, capabilities, eligible, onClose, onRetry }: Props) {
-  const [driverLanguage, setDriverLanguage] = useState(participant.driverLanguage ?? '');
-  const [riderLanguage, setRiderLanguage] = useState(participant.riderLanguage ?? '');
+  const { profile } = useAuth();
+  const nativeLanguage = profile?.native_language ?? '';
+  const nativeLabel = translationLanguageLabel(nativeLanguage);
+  const [driverLanguage, setDriverLanguage] = useState(
+    participant.driverLanguage ?? (participant.role === 'driver' ? nativeLanguage : ''),
+  );
+  const [riderLanguage, setRiderLanguage] = useState(
+    participant.riderLanguage ?? (participant.role === 'rider' ? nativeLanguage : ''),
+  );
   const [messages, setMessages] = useState<TranslationMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [withAudio, setWithAudio] = useState(false);
@@ -57,16 +66,19 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
   useEffect(() => {
     if (!state.connected && state.phase !== 'connecting') {
       if (participant.driverLanguage) setDriverLanguage(participant.driverLanguage);
+      else if (participant.role === 'driver' && nativeLanguage) setDriverLanguage(nativeLanguage);
       if (participant.riderLanguage) setRiderLanguage(participant.riderLanguage);
+      else if (participant.role === 'rider' && nativeLanguage) setRiderLanguage(nativeLanguage);
     }
-  }, [participant.driverLanguage, participant.riderLanguage, state.connected, state.phase]);
+  }, [nativeLanguage, participant.driverLanguage, participant.riderLanguage, participant.role, state.connected, state.phase]);
 
   const active = state.connected || state.phase === 'connecting';
   const driverChoices = capabilities.languages.filter((language) => capabilities.pairs.some((pair) => pair.source === language.code));
   const riderChoices = capabilities.languages.filter((language) => capabilities.pairs.some((pair) => pair.source === driverLanguage && pair.target === language.code));
   const validPair = capabilities.pairs.some((pair) => pair.source === driverLanguage && pair.target === riderLanguage) &&
     capabilities.pairs.some((pair) => pair.source === riderLanguage && pair.target === driverLanguage);
-  const canStart = eligible && capabilities.ready && validPair && !active;
+  const roomLanguages = Boolean(participant.driverLanguage && participant.riderLanguage);
+  const canStart = eligible && capabilities.ready && validPair && !active && (Boolean(nativeLanguage) || roomLanguages);
   const start = (microphone: boolean) => controller.start({ requestId: participant.requestId, driverLanguage, riderLanguage }, microphone, withAudio);
   const exit = () => { controller.stop(); onClose(); };
   const clear = () => Alert.alert('Clear this session?', 'Stop translation and clear the transcript on this device?', [
@@ -95,14 +107,23 @@ export function LiveTranslatorPanel({ rideId, participant, capabilities, eligibl
             </View>
           ) : null}
           <View style={styles.languageSection}>
+            {!nativeLanguage ? (
+              <Text accessibilityRole="alert" style={styles.required}>
+                Choose your native language at the bottom of Personal information on your Profile. Realtime translation stays locked until you do.
+              </Text>
+            ) : null}
             <Text style={styles.label}>Driver language</Text>
-            {driverChoices.length ? <View style={styles.choices}>{driverChoices.map((language) => (
+            {participant.role === 'driver' ? (
+              <Text style={styles.body}>{nativeLabel ?? 'Not chosen on your profile'}</Text>
+            ) : driverChoices.length ? <View style={styles.choices}>{driverChoices.map((language) => (
               <Button key={language.code} label={language.label} accessibilityLabel={`Driver language: ${language.label}`} accessibilityState={{ selected: driverLanguage === language.code, disabled: active }}
                 size="sm" variant={driverLanguage === language.code ? 'primary' : 'secondary'} disabled={active}
-                onPress={() => { setDriverLanguage(language.code); setRiderLanguage(''); }} />
+                onPress={() => { setDriverLanguage(language.code); setRiderLanguage(nativeLanguage); }} />
             ))}</View> : <Text style={styles.helper}>Awaiting verified Gnani translation languages</Text>}
             <Text style={styles.label}>Rider language</Text>
-            {riderChoices.length ? <View style={styles.choices}>{riderChoices.map((language) => (
+            {participant.role === 'rider' ? (
+              <Text style={styles.body}>{nativeLabel ?? 'Not chosen on your profile'}</Text>
+            ) : riderChoices.length ? <View style={styles.choices}>{riderChoices.map((language) => (
               <Button key={language.code} label={language.label} accessibilityLabel={`Rider language: ${language.label}`} accessibilityState={{ selected: riderLanguage === language.code, disabled: active }}
                 size="sm" variant={riderLanguage === language.code ? 'primary' : 'secondary'} disabled={active} onPress={() => setRiderLanguage(language.code)} />
             ))}</View> : <Text style={styles.helper}>{capabilities.ready ? 'Choose a driver language to see valid rider languages.' : 'Translation pairs are not configured.'}</Text>}
@@ -160,6 +181,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md },
   body: { fontFamily: typography.fontFamily.sans, fontSize: typography.size.sm, color: colors.text.primary, lineHeight: 21 },
   helper: { fontFamily: typography.fontFamily.sans, fontSize: typography.size.xs, color: colors.text.secondary, lineHeight: 18 },
+  required: { fontFamily: typography.fontFamily.sansMedium, fontSize: typography.size.sm, color: colors.state.error, lineHeight: 21 },
   label: { fontFamily: typography.fontFamily.sansSemiBold, fontSize: typography.size.sm, color: colors.brand.primary },
   safety: { fontFamily: typography.fontFamily.sansMedium, fontSize: typography.size.sm, color: colors.text.primary, backgroundColor: colors.state.warningSoft, padding: spacing.md, borderRadius: radius.md },
   notice: { backgroundColor: colors.brand.primarySoft, padding: spacing.md, borderRadius: radius.md, gap: spacing.sm },

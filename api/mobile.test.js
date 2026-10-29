@@ -8,6 +8,7 @@ import {
   scopeCandidateRows,
   validateAuthContact,
   validateProfileInput,
+  validateNativeLanguage,
   validateRideInput,
   validateSearchInput,
   validPhone,
@@ -76,6 +77,16 @@ test('profile validation accepts only editable fields and never treats account s
     validateProfileInput({ fullName: 'Asha', roleHint: 'admin' }).error !== undefined,
     true,
   );
+});
+
+test('native language must be one of the realtime translation languages', () => {
+  assert.equal(validateNativeLanguage({ nativeLanguage: 'hi-IN' }).value, 'hi-IN');
+  assert.equal(validateNativeLanguage({ nativeLanguage: ' hi-IN ' }).value, 'hi-IN');
+  assert.equal(
+    validateNativeLanguage({ nativeLanguage: 'fr-FR' }).error,
+    'Choose a supported native language for realtime translation.',
+  );
+  assert.equal(validateNativeLanguage({}).error !== undefined, true);
 });
 
 test('ride and search validation enforces bounded route inputs', () => {

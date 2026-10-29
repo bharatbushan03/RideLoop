@@ -15,6 +15,7 @@ import { leaderboardRows } from './gamification.js';
 import { assertRideId, validateLocationInput } from './realtime.js';
 import { instrumentedFetch } from './performance.js';
 import { registerChatbotRoutes } from './chatbot.js';
+import { GNANI_SPEECH_LANGUAGES } from './gnani.js';
 import { registerTranslatorRoutes } from './translator.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
@@ -31,8 +32,9 @@ const MATCH_FEEDBACK_LABELS = new Set([
 const MATCHING_MODEL_CACHE_MS = 60_000;
 const matchingModelCache = new Map();
 const locationRateWindows = new Map();
+const NATIVE_LANGUAGE_CODES = new Set(GNANI_SPEECH_LANGUAGES.map((language) => language.code));
 const PROFILE_SELECT =
-  'id, full_name, phone, email, avatar_url, role_hint, verification_status, rating_avg, rating_count, account_status, pilot_cohort, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, organization_id, created_at, updated_at';
+  'id, full_name, phone, email, avatar_url, role_hint, verification_status, rating_avg, rating_count, account_status, pilot_cohort, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, native_language, organization_id, created_at, updated_at';
 const AUTH_PROFILE_SELECT = 'id, full_name, phone, email, account_status, organization_id';
 const ORGANIZATION_SELECT =
   'id, name, status, transport_hub, transport_hub_lat, transport_hub_lng, config, created_at, updated_at';
@@ -138,6 +140,14 @@ export function validateProfileInput(body = {}) {
       avatarUrl,
     },
   };
+}
+
+export function validateNativeLanguage(body = {}) {
+  const nativeLanguage = typeof body.nativeLanguage === 'string' ? body.nativeLanguage.trim() : '';
+  if (!NATIVE_LANGUAGE_CODES.has(nativeLanguage)) {
+    return { error: 'Choose a supported native language for realtime translation.' };
+  }
+  return { value: nativeLanguage };
 }
 
 function numberValue(value) {
@@ -721,6 +731,21 @@ async function completeProfile(req, res) {
     profile?.organization_id ?? null,
   );
   res.json({ profile, organization });
+}
+
+async function setNativeLanguage(req, res) {
+  const parsed = validateNativeLanguage(req.body ?? {});
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const { error } = await req.user.client
+    .from('profiles')
+    .update({ native_language: parsed.value })
+    .eq('id', req.user.id);
+  if (error) throw error;
+  const profile = await loadOwnProfile(req.user.client, req.user.id);
+  res.json({ profile });
 }
 
 async function pilotAccess(req, res) {
@@ -1704,6 +1729,7 @@ export function registerMobileRoutes(app, options) {
   );
   app.get('/api/mobile/organizations', asyncRoute(listOrganizations));
   app.post('/api/mobile/profile', asyncRoute(completeProfile));
+  app.post('/api/mobile/profile/native-language', asyncRoute(setNativeLanguage));
   app.post('/api/mobile/invitation/redeem', asyncRoute(redeemInvitation));
 
   app.post('/api/mobile/rides/search', asyncRoute(searchRides));
