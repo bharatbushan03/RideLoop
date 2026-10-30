@@ -1,5 +1,6 @@
 import { AiError, aiRoute, createAiLimiter } from './ai-common.js';
-import { createAzureAssistant, validateChatInput } from './azure-openai.js';
+import { createRideAgent } from './assistant-agent.js';
+import { createAzureAssistant, createAzureChat, validateChatInput } from './azure-openai.js';
 
 /** Uses the existing JWT-scoped Supabase client and explicit user/tenant filters. */
 export async function authorizedRideContext(user) {
@@ -30,13 +31,14 @@ export async function authorizedRideContext(user) {
   };
 }
 
-export function registerChatbotRoutes(app, {
+export function createAssistantHandler({
   assistant = createAzureAssistant(),
+  rideAgent = createRideAgent({ completeChat: createAzureChat() }),
   loadRideContext = authorizedRideContext,
   consume = createAiLimiter(),
 } = {}) {
   const busy = new Set();
-  app.post('/api/mobile/assistant/messages', aiRoute(async (req, res) => {
+  return async function handleAssistant(req, res) {
     // Middleware in registerMobileRoutes authenticates membership and pilot access first.
     if (!req.user?.id || !req.user.profile?.organization_id || req.user.staffRole !== 'user') {
       throw new AiError('SIGN_IN_REQUIRED', 'Sign in with your organization member account.', 401);
@@ -53,6 +55,13 @@ export function registerChatbotRoutes(app, {
     const disconnected = () => { if (!res.writableEnded) controller.abort(); };
     res.on('close', disconnected);
     try {
+      if (rideAgent.shouldHandle(input.message, req.user.id)) {
+        const rideReply = await rideAgent.handle(req.user, input, { signal: controller.signal });
+        if (!rideReply?.delegate) {
+          if (!controller.signal.aborted) res.json(rideReply);
+          return;
+        }
+      }
       const rideContext = input.includeRideStatus ? await loadRideContext(req.user) : null;
       const result = await assistant(input, { rideContext, signal: controller.signal });
       if (!controller.signal.aborted) res.json(result);
@@ -60,5 +69,10 @@ export function registerChatbotRoutes(app, {
       busy.delete(req.user.id);
       res.off('close', disconnected);
     }
-  }));
+  };
+}
+
+export function registerChatbotRoutes(app, options = {}) {
+  const handleAssistant = createAssistantHandler(options);
+  app.post('/api/mobile/assistant/messages', aiRoute(handleAssistant));
 }

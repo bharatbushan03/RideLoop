@@ -46,11 +46,12 @@ android {
         versionCode appVersionCode
         versionName appVersionName
 
-        // Keep generated CMake object paths short enough for Windows and Ninja.
-        // React Native codegen paths can otherwise exceed Ninja's Windows path limit.
+        // CMake hashes object paths longer than this. 200 is too small for these
+        // codegen directories, so it keeps the full path and Ninja fails past
+        // Windows MAX_PATH (260). 255 is high enough to hash and still under that limit.
         externalNativeBuild {
             cmake {
-                arguments "-DCMAKE_OBJECT_PATH_MAX=200"
+                arguments "-DCMAKE_OBJECT_PATH_MAX=255"
             }
         }
     }

@@ -6,12 +6,17 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LocationManager } from '@maplibre/maplibre-react-native';
+
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { colors } from '@/constants/colors';
 import { elevation, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
+import { AssistantRideCards } from '@/features/assistant/AssistantRideCards';
+import { deviceLocation, resolvedPlace } from '@/features/assistant/assistant-request';
 import { useAssistant } from '@/hooks/use-assistant';
+import { mapsService } from '@/services/maps';
 
 const SUGGESTIONS = [
   'How do I find a ride?', 'How can I offer a ride?', 'How do I join a ride?',
@@ -24,6 +29,9 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
   const [open, setOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [draft, setDraft] = useState('');
+  const [placeDraft, setPlaceDraft] = useState('');
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
   const [includeRideStatus, setIncludeRideStatus] = useState(false);
   const chat = useAssistant();
   const composer = useRef<TextInputInstance>(null);
@@ -40,10 +48,65 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
   useEffect(() => { if (!visible) setOpen(false); }, [visible]);
 
   const close = () => { Keyboard.dismiss(); setOpen(false); };
-  const send = (text = draft) => {
+  const send = (text = draft, extras?: Parameters<typeof chat.send>[2]) => {
     if (!text.trim() || chat.pending) return;
-    chat.send(text, includeRideStatus);
+    chat.send(text, includeRideStatus, extras);
     setDraft('');
+  };
+  const latestAssistant = [...chat.messages].reverse().find((message) => message.role === 'assistant');
+  const locationRequest = latestAssistant?.locationRequest ?? null;
+  const submitPlace = async () => {
+    const field = locationRequest?.field ?? 'pickup';
+    const label = placeDraft.trim();
+    if (!label || chat.pending) return;
+    setPlaceError(null);
+    let coords: { latitude: number; longitude: number } | null = null;
+    try {
+      coords = await mapsService.geocode(label);
+    } catch {
+      coords = null;
+    }
+    const place = resolvedPlace(field, label, coords);
+    send(field === 'pickup' ? `My pickup is ${label}` : `My destination is ${label}`, place ? { resolvedPlaces: [place], locationIntent: field } : { locationIntent: field });
+    setPlaceDraft('');
+  };
+  const shareCurrentLocation = async () => {
+    if (chat.pending || locating) return;
+    setLocating(true);
+    setPlaceError(null);
+    try {
+      const granted = await LocationManager.requestPermissions();
+      const position = granted ? await LocationManager.getCurrentPosition() : null;
+      let label = 'Current location';
+      if (position) {
+        try {
+          label = (await mapsService.reverseGeocode(position.coords.latitude, position.coords.longitude)).label;
+        } catch {
+          label = 'Current location';
+        }
+      }
+      const location = deviceLocation(granted, position ? {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        label,
+      } : null);
+      if (!granted) {
+        setPlaceError('Location permission was denied. Enter a pickup or destination instead.');
+        return;
+      }
+      if (!location) {
+        setPlaceError('I could not read your current location. Enter a place instead.');
+        return;
+      }
+      const field = locationRequest?.field ?? 'pickup';
+      send(field === 'pickup' ? 'Use my current location as the pickup.' : 'Use my current location as the destination.', {
+        location, locationIntent: field,
+      });
+    } catch {
+      setPlaceError('I could not read your current location. Enter a place instead.');
+    } finally {
+      setLocating(false);
+    }
   };
   const confirmClear = () => Alert.alert('Clear conversation?', 'These messages will be removed from this app session.', [
     { text: 'Keep conversation', style: 'cancel' },
@@ -107,6 +170,20 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
                   <View key={message.id} accessibilityLiveRegion={message.role === 'assistant' ? 'polite' : 'none'} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}>
                     <Text style={styles.speaker}>{message.role === 'user' ? 'You' : 'RideLoop AI'}</Text>
                     <Text selectable style={styles.body}>{message.content}</Text>
+                    {message.role === 'assistant' && message.rides?.length ? (
+                      <AssistantRideCards
+                        rides={message.rides}
+                        disabled={chat.pending}
+                        onView={(index) => send(`View details of ride ${index}`)}
+                        onRequest={(index) => send(`Request ride ${index}`)}
+                      />
+                    ) : null}
+                    {message.role === 'assistant' && message.confirmation ? (
+                      <View style={styles.row}>
+                        <Button label={message.confirmation.kind === 'cancel' ? 'Cancel request' : message.confirmation.kind === 'date' ? 'Use this date' : 'Send ride request'} size="sm" onPress={() => send('Yes')} disabled={chat.pending} />
+                        <Button label="Not now" variant="secondary" size="sm" onPress={() => send('No, do not send it')} disabled={chat.pending} />
+                      </View>
+                    ) : null}
                     <Text style={styles.helper}>
                       {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       {message.failed ? ' · Not answered' : ''}
@@ -115,12 +192,23 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
                 ))}
                 {chat.pending ? (
                   <View style={styles.row} accessibilityLiveRegion="polite" accessibilityLabel="Assistant is preparing an answer">
-                    <ActivityIndicator color={colors.brand.primary} /><Text style={styles.helper}>Thinking…</Text>
+                    <ActivityIndicator color={colors.brand.primary} /><Text style={styles.helper}>{chat.activity}</Text>
                   </View>
                 ) : null}
                 {chat.error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>{chat.error}</Text> : null}
                 {chat.canRetry ? <Button label="Retry answer" variant="secondary" size="sm" onPress={chat.retry} /> : null}
               </ScrollView>
+              {locationRequest ? (
+                <View style={styles.placeBox}>
+                  <Text style={styles.helper}>{locationRequest.field === 'pickup' ? 'Pickup for this search' : 'Destination for this search'}. Current location is used only if you choose it.</Text>
+                  <Input accessibilityLabel={locationRequest.field === 'pickup' ? 'Pickup place' : 'Destination place'} placeholder={locationRequest.field === 'pickup' ? 'Enter a pickup' : 'Enter a destination'} value={placeDraft} onChangeText={setPlaceDraft} maxLength={120} />
+                  {placeError ? <Text accessibilityRole="alert" style={styles.error}>{placeError}</Text> : null}
+                  <View style={[styles.row, styles.wrap]}>
+                    <Button label="Use this place" size="sm" onPress={() => { submitPlace().catch(() => setPlaceError('Enter the place again.')); }} disabled={!placeDraft.trim() || chat.pending} />
+                    <Button label={locating ? 'Locating…' : 'Use current location'} variant="secondary" size="sm" onPress={() => { shareCurrentLocation().catch(() => setPlaceError('I could not read your current location. Enter a place instead.')); }} disabled={chat.pending || locating} />
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.composer}>
                 <View style={styles.row}>
                   <Switch value={includeRideStatus} onValueChange={setIncludeRideStatus} accessibilityLabel="Include my recent ride statuses" />
@@ -175,8 +263,10 @@ const styles = StyleSheet.create({
   userBubble: { alignSelf: 'flex-end', backgroundColor: colors.brand.primarySoft },
   assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.surface.containerLow },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  wrap: { flexWrap: 'wrap' },
   flex: { flex: 1 },
   error: { color: colors.state.error, fontFamily: typography.fontFamily.sansMedium, fontSize: typography.size.sm },
+  placeBox: { padding: spacing.sm, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.surface.border },
   composer: { padding: spacing.sm, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.surface.border },
   input: { minHeight: 48, maxHeight: 110, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
   sendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
