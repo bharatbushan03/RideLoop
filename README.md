@@ -1,305 +1,281 @@
-# GREENCOMMUTE
+# RideLoop
 
-Closed-pilot MVP for **GREENCOMMUTE**, a carpool app that connects drivers who already have spare seats with riders traveling the same route.
+RideLoop is the GREENCOMMUTE closed-pilot carpool app. Members of one organization find a seat, offer a ride, and manage requests from an Android app. A web console covers the same organization for platform admins and organization admins. One Express API and one Supabase project sit behind both clients.
 
-The repo has three apps:
+The phone never talks to Postgres with a service-role key. Ride search, booking, cancellation, and notifications go through existing Supabase RPCs and row-level security. The assistant can search and request seats in conversation, and it uses those same RPCs. It does not invent rides, run SQL, or confirm a seat on its own.
 
-- **Mobile** — React Native app in `src/` and `android/`
-- **API** — Express server in `api/`
-- **Admin** — Vite web console in `frontend/`
+## What is in this repository
 
-The mobile app and admin console talk to the API. The API uses Supabase for authentication, row-level security, database functions, and persistence. Payments and in-app chat are outside this MVP.
+| Path | What it is |
+| --- | --- |
+| `src/` | React Native 0.88 app. Auth, rides, maps, notifications, and the assistant live here. |
+| `android/` | Android project. `npm run android` builds and installs a debug app. |
+| `api/` | Express API on Node 20+. Mobile routes, admin routes, assistant, translator, and matching. |
+| `frontend/` | Vite admin console. It calls the API; it does not hold the service-role key. |
+| `supabase/` | SQL migrations, local config, and seed data. |
+| `docs/` | Longer notes on the database, maps, matching, verification, realtime, and the assistant. |
+| `render.yaml` | Render blueprint for the API only. The service name is `greencommute-api`, root directory `api`, health check `/api/health`. |
 
-## Stack
+## How a ride works
 
-- React Native 0.88 (New Architecture, Hermes)
-- React Navigation
-- TypeScript
-- Supabase (PostgreSQL)
-- Express API
-- TanStack Query and Zustand
-- React Native Keychain for session storage
-- Amazon Location Service for maps, search, geocoding, and routes, rendered with MapLibre Native
+1. A driver offers a ride from the Offer tab. The ride is stored with a status of `active`, `in_progress`, `completed`, or `cancelled`.
+2. A rider searches from the Find tab, or asks the assistant. Search uses `search_rides`. That function only returns active rides in the signed-in member’s organization, with at least one seat, a future departure window, and a driver who has finished verification.
+3. Requesting a seat calls `request_ride`. One request reserves one seat. The database locks the ride row, rejects a duplicate pending or accepted request, and notifies the driver. Request statuses are `pending`, `accepted`, `rejected`, and `cancelled`. There is no separate confirmed status. Pending means the driver has not accepted yet.
+4. The rider can cancel their own request while the ride is still active, through `cancel_ride_request`.
+5. Price is `price_per_km` or Free. There is no flat fare, and there is no gender field on a ride.
 
-## Project structure
+Organization isolation is enforced in the database. A member cannot search or book another organization’s rides by changing a request body.
 
-```text
-src/                 Mobile screens, navigation, services, and state
-  app/               Screen modules
-  navigation/        React Navigation stacks and tabs
-  components/        Shared UI
-  features/          Feature UI
-  lib/               Env, Supabase, API client, storage
-  services/          Maps, rides, notifications, verification
-android/             Android project
-api/                 Express API
-frontend/            Admin web console
-supabase/            Migrations, seed, and local config
-docs/                Schema, maps, and verification notes
-scripts/             Android runner and verification scripts
-```
+## Mobile app
+
+Bottom tabs:
+
+- **Home.** Organization snapshot and the assistant launcher. The assistant button is on Home only.
+- **Find.** Search by pickup, destination, and time, then request a seat.
+- **Offer.** Publish a ride after driver document verification.
+- **Rides.** Requests the member made and rides they are driving.
+- **Profile.** Account, verification, and safety settings.
+
+Account is a hidden route used by profile flows. It is not a sixth tab.
+
+Other member features:
+
+- Email and phone sign-in, organization join, and pilot allow-list checks.
+- Identity and driver-document verification before a member can publish a ride.
+- Amazon Location maps, place search, and routes. Set `MAPS_USE_MOCK=true` to run without a map key.
+- In-app notifications and ride realtime updates.
+- Voice translator on an active ride. Speech recognition, translation, and playback stay on the API. The phone only sends audio and plays the result.
+- Safety contacts and blocking.
+
+`API_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` are read from the root `.env` and compiled into the app. Changing them requires a rebuild or a Metro reload of a debug build. The installed release app keeps the values from the build that produced it.
+
+## Assistant
+
+The chat panel, launcher, history, and Azure deployment are the same assistant the app already had. Ordinary help questions still go to Azure OpenAI with the original system prompt and no tools.
+
+A ride request, such as “Find me a ride to the campus tomorrow morning,” is handled by the API before that plain prompt. The model may call tools. The text the member sees for rides is rendered from tool results, so the model cannot invent a destination, a time, or a seat.
+
+Tools, all running as the signed-in member:
+
+| Tool | What it does |
+| --- | --- |
+| `get_user_context` | Name, organization, and transport hub. No phone or email. |
+| `get_current_location` | A location the member explicitly shared on this message. |
+| `geocode_location` | Turns a typed place into coordinates. |
+| `search_available_rides` | Calls `search_rides`, then ranks the rows. |
+| `get_ride_details` | Refreshes one numbered result from the last search. |
+| `check_ride_eligibility` | Re-checks seats, status, ownership, and an existing request. |
+| `create_ride_request` | Calls `request_ride` only after a later explicit yes. |
+| `get_booking_status` | The member’s own requests. |
+| `cancel_ride_request` | Calls `cancel_ride_request` only after a later explicit yes. |
+
+Rules that the API enforces:
+
+- Missing pickup, destination, date, or clock time is asked for. “Tomorrow” without a time does not search the whole day. “Tomorrow morning” is 05:00–12:00, afternoon is 12:00–17:00, and evening is 17:00–21:00, in the time zone the phone sends.
+- A past window is not silently moved forward.
+- Current location is never assumed to be the pickup. The member taps **Use current location** or types a place. Permission denied is not treated as a GPS failure. There is no continuous tracking.
+- Search results are numbered. “Book the second” only refers to that list. The model cannot supply a ride id.
+- Choosing a ride asks for confirmation. The same message cannot both select and book. “Yes” on a later turn is what calls `request_ride`.
+- A successful request is described as pending. The driver still has to accept.
+- A duplicate request or a ride that lost its last seat is reported as such. The API does not submit a second request.
+- Cancelled, completed, in-progress, full, past, and other-organization rides are dropped before ranking.
+
+Default ranking weights are pickup proximity 30%, destination and route 30%, departure time 20%, seats 10%, and other preferences 10%. An organization can override them in `organization_mobility_config.matching_weights.assistant`. If that is absent, `ASSISTANT_MATCH_WEIGHTS` in `api/.env` is used. Driving-route detour is applied to the top matches only when the API has Amazon Location routes configured. Otherwise the reply says the match is endpoint proximity.
+
+Typed places are geocoded on the phone when the app has an Amazon Location key. The API geocodes a named place only when `AWS_LOCATION_API_KEY` and `AWS_LOCATION_REGION` are set on the server. The phone key is not sent to the API for that.
+
+Chat history is kept for the current app session. Clearing the chat starts a new server session. Server session state expires after 30 minutes and is stored in the API process, not in a new table.
+
+More detail is in [docs/assistant-agent.md](docs/assistant-agent.md).
+
+## Admin console
+
+`frontend/` is the browser app for operators.
+
+- `/sign-in`, `/login`, `/admin/sign-in`, and `/organization/sign-in` are the login routes. There is no public registration.
+- Platform admins have the `admin` role and use `/admin`.
+- Organization admins have the `moderator` role and use `/org/:orgId`.
+- `/join` accepts an invitation. `/organization/register` is the organization signup path an invitation opens.
+
+Both consoles can review members, invitations, rides, bookings, reports, verifications, and announcements. The platform console also has audit and security pages.
+
+## Security boundaries
+
+- `SUPABASE_SERVICE_ROLE_KEY`, Azure keys, SMTP credentials, and `MURF_API_KEY` belong in `api/.env` or the host’s environment. They do not belong in the root `.env` or `frontend/.env`.
+- The mobile client uses the anon key plus the member’s access token. Ride tools use that same user token, so `auth.uid()` and existing RLS still apply.
+- The assistant cannot query arbitrary tables. Public driver fields come from `public_profiles`, which exposes name, avatar, role, rating, and verification. Phone, email, and vehicle plate are not returned on ride cards.
+- `ADMIN_OPEN_ACCESS` skips admin auth. It is for local debugging only. Leave it unset on Render.
+- Do not commit `.env` files.
 
 ## Prerequisites
 
-- Node.js 22.13 or newer (Node 24 works)
-- npm 10+
-- JDK 17, selected through `JAVA_HOME` or Android Studio's Gradle JDK setting
-- Android Studio with:
-  - Android SDK Platform 37
-  - Android SDK Build-Tools 37.0.0
-  - NDK 27.1.12297006
-- A Supabase project (local CLI or hosted)
-- Docker, only if you run Supabase locally
+- Node.js 20 or newer.
+- npm.
+- Android Studio, an Android SDK, and a device or emulator, for the phone app.
+- A Supabase project. The Supabase CLI is needed only if you apply migrations from this machine.
+- Optional: an Azure OpenAI deployment for the assistant, Amazon Location for maps and server geocoding, Murf for the voice translator, and SMTP for invitation mail.
 
-iOS builds need a Mac with Xcode. This README’s device steps are for Android.
+## Configure
 
-## Install
+Copy the examples and fill in real values. Do not commit the copies.
 
 ```bash
-npm install --legacy-peer-deps
-```
-
-`--legacy-peer-deps` is required because the React Native dependency tree contains peer ranges that
-are not fully aligned yet.
-
-Create the env files:
-
-```bash
-# Windows
-copy .env.example .env
-copy api\.env.example api\.env
-copy frontend\.env.example frontend\.env
-
-# macOS / Linux
 cp .env.example .env
 cp api/.env.example api/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Then install the API and admin packages:
+On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern for the other two files.
+
+### Root `.env` (compiled into the phone)
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Supabase project URL. |
+| `SUPABASE_ANON_KEY` | Anon key. Safe to ship in the app. |
+| `API_URL` | API origin, with no path. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. |
+| `AWS_LOCATION_API_KEY` | Map, Places, and Routes access from the phone. |
+| `AWS_LOCATION_REGION` | Region for that key. Default in the example is `us-east-1`. |
+| `AWS_MAP_STYLE_ID` | Map style. Default `Standard`. |
+| `MAPS_USE_MOCK` | `true` skips live maps. |
+| `APP_ENV` | `development` or `production`. |
+| `PILOT_NAME` | Label for the closed pilot. |
+| `PERF_LOGGING` | `true` turns on timing logs. |
+
+### `api/.env` (server only)
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Same project as the app. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin and worker operations. Never send this to a client. |
+| `PORT` | Defaults to `4000`. |
+| `CORS_ORIGIN` | Comma-separated browser origins. Empty allows any origin. |
+| `WEB_APP_URL` | Admin site origin used in invitation links. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional invitation email. Without SMTP, Supabase Auth sends the invite. |
+| `DEFAULT_PHONE_COUNTRY_CODE` | Used when a member types a national phone number. |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Assistant. The voice translator does not use these. |
+| `AWS_LOCATION_API_KEY`, `AWS_LOCATION_REGION` | Optional server geocoding and route detour for the assistant. |
+| `ASSISTANT_MATCH_WEIGHTS` | Optional JSON weight override. |
+| `MURF_API_KEY` | Voice translator. Leave empty until it is configured. |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Used only by `npm run bootstrap:superadmin` inside `api/`. |
+| `ADMIN_OPEN_ACCESS` | Local only. |
+
+### `frontend/.env`
+
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`. Leave `VITE_API_URL` empty in local development so Vite proxies `/api` to `http://localhost:4000`. In production it must be the same API origin the phone uses, with no trailing slash. `VITE_ADMIN_DEV_OPEN=true` opens the dashboard without a login and is local only. Optional map settings are `VITE_AWS_LOCATION_API_KEY`, `VITE_AWS_LOCATION_REGION`, and `VITE_AWS_MAP_STYLE_ID`. The browser must not receive the service-role key.
+
+## Database
+
+From the repository root, with the Supabase CLI logged in and linked:
 
 ```bash
-npm --prefix api ci
-npm --prefix frontend ci
+supabase db push
 ```
 
-## Environment variables
-
-Mobile values live in the root `.env`. They are inlined at build time. Restart Metro after changing them.
-
-| Variable               | Required                | Description                                          |
-| ---------------------- | ----------------------- | ---------------------------------------------------- |
-| `SUPABASE_URL`         | Yes, for a live backend | Supabase project URL                                 |
-| `SUPABASE_ANON_KEY`    | Yes, for a live backend | Supabase anon/public key                             |
-| `API_URL`              | Yes                     | API origin, for example `http://localhost:4000`      |
-| `AWS_LOCATION_API_KEY` | Yes, for map tiles      | Amazon Location API key                              |
-| `AWS_LOCATION_REGION`  | Yes, for map tiles      | AWS Region, such as `us-east-1`                      |
-| `AWS_MAP_STYLE_ID`     | Optional                | AWS map style; defaults to `Standard`                |
-| `MAPS_USE_MOCK`        | Optional                | `true` uses the mock map provider outside production |
-| `APP_ENV`              | Optional                | `development`, `staging`, or `production`            |
-| `PILOT_NAME`           | Optional                | Pilot badge label                                    |
-
-A phone cannot reach `localhost` on your computer. Use the computer’s LAN address in `API_URL` when installing on a physical device.
-
-API variables belong only in `api/.env`. The API loads this file explicitly, so it works
-whether you start it from the repository root or from the `api` directory:
-
-```text
-SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-WEB_APP_URL=http://localhost:5173
-PORT=4000
-DEFAULT_PHONE_COUNTRY_CODE=+1
-```
-
-`DEFAULT_PHONE_COUNTRY_CODE` is used only when a user enters a national-format
-phone number. Set it to `+91` for an Indian deployment; the existing pilot
-keeps `+1` by default for backward compatibility.
-
-Never put `SUPABASE_SERVICE_ROLE_KEY` in the mobile `.env` or `frontend/.env`.
-
-The API process also runs a durable ride-notification worker. It claims due rows
-from Supabase `background_jobs`, so reminders survive an API restart. Do not
-run a second worker against the same database unless it uses the same claim RPC;
-database leases and unique event keys make overlapping workers safe.
-
-Admin variables belong in `frontend/.env`. Leave `VITE_API_URL` empty locally; Vite proxies `/api` to `http://localhost:4000`.
-
-## Supabase
-
-Schema and access control: [`docs/database.md`](docs/database.md).  
-Account and offer-ride document verification: [`docs/identity-verification.md`](docs/identity-verification.md).
-Maps: [`docs/maps.md`](docs/maps.md).
-Real-time ride audit: [`docs/ride-realtime-audit.md`](docs/ride-realtime-audit.md).
-Real-time deployment: [`docs/ride-realtime-deployment.md`](docs/ride-realtime-deployment.md).
-
-### Local
+For a disposable local database:
 
 ```bash
-npx supabase start
-npx supabase db reset
-npx supabase status
+supabase start
+supabase db reset
 ```
 
-Copy the API URL and anon key into the root `.env` and `api/.env`. Do not run `supabase/seed.sql` against production.
+`supabase/seed.sql` runs on `db reset` only. It inserts three local accounts, all with password `password123`:
 
-Local demo accounts from the seed:
+| Email | Person |
+| --- | --- |
+| `driver@greencommute.local` | Dana Driver |
+| `rider@greencommute.local` | Riley Rider |
+| `both@greencommute.local` | Alex Both |
 
-| Email                       | Password      | Role hint |
-| --------------------------- | ------------- | --------- |
-| `driver@greencommute.local` | `password123` | driver    |
-| `rider@greencommute.local`  | `password123` | rider     |
-| `both@greencommute.local`   | `password123` | both      |
+Those accounts are not created on a hosted project by `db push`. Do not reuse that password outside local development.
 
-Local OTP mail is captured by Mailpit at `http://127.0.0.1:54324` on the computer running Supabase, not on the phone.
-
-### Hosted
-
-1. Create a project at [supabase.com](https://supabase.com).
-2. Copy the project URL and anon key into `.env` and `api/.env`.
-3. Copy the service-role key into `api/.env` only.
-4. Push migrations:
+The first platform admin on a hosted project is created with:
 
 ```bash
-npx supabase link --project-ref <your-ref>
-npx supabase db push
+npm --prefix api run bootstrap:superadmin
 ```
 
-Keep Auth invite-only for the closed pilot.
+Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `api/.env` first. The password must be at least 8 characters. If an `admin` role already exists, the script stops unless you pass `--force`.
 
-### Real-time rides
+Schema notes, verification, and matching are documented in [docs/database.md](docs/database.md), [docs/identity-verification.md](docs/identity-verification.md), [docs/offer-ride-document-verification.md](docs/offer-ride-document-verification.md), and [docs/matching-algorithm.md](docs/matching-algorithm.md).
 
-Apply `supabase/migrations/20261026000000_realtime_ride_notifications.sql` with
-the normal migration flow. It adds participant-scoped pickup points, one latest
-live-location row per active ride, notification idempotency events, and durable
-pickup reminder jobs. Accepted requests are backfilled with the ride start as a
-safe default pickup; riders can change their pickup before a ride starts.
+## Run it locally
 
-Tune `organization_mobility_config.ride_notification_config` per organization:
+Install once:
 
-```json
-{
-  "reminderMinutes": [15, 5],
-  "approachMeters": 150,
-  "arrivalMeters": 50,
-  "destinationMeters": 250,
-  "minAccuracyMeters": 100,
-  "staleSeconds": 90,
-  "consecutiveSamples": 2
-}
+```bash
+npm install
+npm --prefix api install
+npm --prefix frontend install
 ```
 
-Scheduled notifications are backend-driven. Live GPS publishing currently
-requires the driver active-ride screen to be open because this repository does
-not yet include a native background-location service.
-
-### First superadmin
-
-There is no public bootstrap endpoint. From the API directory:
-
-```powershell
-cd api
-$env:SUPERADMIN_EMAIL = 'you@example.com'
-$env:SUPERADMIN_PASSWORD = 'use-a-strong-password'
-npm run bootstrap:superadmin
-```
-
-On macOS or Linux, export `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` instead. The script reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `api/.env` and refuses to overwrite an existing admin by default.
-
-## Run
-
-Start the API, Metro, and the admin console in separate terminals.
+Start the API:
 
 ```bash
 npm run dev:api
-npm start
-npm --prefix frontend run dev
 ```
 
-The API listens on port 4000. The admin console listens on port 5173.
+That listens on port 4000. `GET /api/health` returns ok when Supabase env vars are present.
 
-With a device or emulator connected:
+Start Metro for the phone, in a second terminal:
+
+```bash
+npm start
+```
+
+Install the debug app, in a third terminal, with an emulator or a device connected:
 
 ```bash
 npm run android
 ```
 
-`npm run android` builds native code only for that device’s CPU architecture. The first build still compiles Reanimated, Gesture Handler, Screens, and Worklets, so it takes a while. Later builds reuse the Gradle cache.
+`API_URL` in the root `.env` must be reachable from that device. Use `http://10.0.2.2:4000` for the Android emulator. A physical phone needs your computer’s LAN address, and the API must be listening on that interface.
 
-On Windows, that command maps the repo to a short drive letter so native build paths stay under the Windows 260-character limit. Leave that mapping in place between runs.
-
-When `API_URL` uses `http://localhost:4000`, `npm run android` forwards that port to connected Android devices over USB. For a device that is not connected over USB, use the computer’s LAN address instead, such as `http://10.0.0.12:4000`, and restart Metro.
-
-Other Android commands:
+Release builds:
 
 ```bash
-npm run android:build      # debug APK for the default arm64-v8a ABI
-npm run android:release    # release APK for the default arm64-v8a ABI
-
-# Build a different ABI when needed, for example an x86_64 emulator:
-cd android
-./gradlew assembleDebug -PreactNativeArchitectures=x86_64
+npm run android:build
+npm run android:release
 ```
 
-iOS, on a Mac:
+Start the admin console:
 
 ```bash
-npm run ios
-```
-
-## Mobile app
-
-React Navigation, not Expo Router, owns the screens. Screen modules live under `src/app/`.
-
-Signed-out flow:
-
-| Screen         | Purpose                                                             |
-| -------------- | ------------------------------------------------------------------- |
-| Sign in        | Default first screen; join with an invite or use email and password |
-| Welcome        | Optional pilot intro and sign-in entry                              |
-| Enter code     | Verify the one-time code                                            |
-| Create profile | Name, contact, role, optional photo                                 |
-
-Signed-in tabs: Home, Find Ride, Offer Ride, and My Rides. Profile, verification, admin review, and account are reachable from those screens and are hidden from the tab bar.
-
-OTP confirms contact ownership. Completing registration automatically verifies the account; offering a ride separately requires platform or organization-admin approval of the vehicle/RC and insurance documents. Sessions are stored with React Native Keychain.
-
-Ride offer, search, requests, notifications, and ride lifecycle calls go through the API. The mobile client still uses Supabase for session persistence, token exchange, and avatar storage.
-
-Check the auth wiring locally with:
-
-```bash
-node scripts/verify-auth.mjs
-```
-
-## Admin console
-
-Sign in at `http://localhost:5173` with an existing user whose role is `admin` or `moderator`. Login is email and password through `/api/admin/auth/login`. The console does not create users. New organization admins are invited, and an operator must set their password before they can sign in.
-
-More detail is in [`frontend/src/README.md`](frontend/src/README.md).
-
-## Development commands
-
-```bash
-npm start                 # Metro
-npm run android           # install the debug app on a connected device
-npm run dev:api           # API with file watch
-npm test                  # mobile unit tests
-npm run lint
-npm run lint:fix
-npm run format
-npm run format:check
-npm run typecheck
-
-npm --prefix api test
-npm --prefix api run dev
 npm --prefix frontend run dev
-npm --prefix frontend run build
 ```
 
-## Security
+Vite serves it at `http://localhost:5173`. Point `WEB_APP_URL` at that origin if you are sending invitations.
 
-- Do not commit real `.env` files.
-- The service-role key stays on the API host.
-- Scope the Amazon Location API key to the map and location actions the app uses.
+`npm run perf:api` times a few API calls. It is a measurement script, not a product feature.
+
+## Deploy
+
+`render.yaml` deploys only `api/`. Render runs `npm ci` and `node index.js`, and checks `/api/health`. Set the API secrets on the Render service. The blueprint does not copy `api/.env`.
+
+A git push updates the API only after Render builds that branch. It does not update an already installed phone app. Ride cards, the place box, and the phone’s time zone ship inside the app binary. Rebuild and reinstall the app after changing `API_URL` or assistant UI.
+
+Deploy the admin console separately and set `VITE_API_URL` to the Render origin. Set the API’s `WEB_APP_URL` and `CORS_ORIGIN` to the admin origin.
+
+If the new app talks to an old API, chat fails because the old API rejects the extra assistant fields (`timezone`, `sessionGeneration`, location). If an old app talks to the new API, ride search in chat still works as text, without cards, and times fall back to UTC because the old app does not send a time zone.
+
+## Maps, translator, and realtime
+
+- Maps: [docs/maps.md](docs/maps.md). The phone uses Amazon Location. The API uses the same provider only for assistant geocoding and optional route detour.
+- Voice translator: [docs/voice-translator.md](docs/voice-translator.md). One Murf key on the API covers recognition, translation, and speech.
+- Ride realtime: [docs/ride-realtime-deployment.md](docs/ride-realtime-deployment.md).
+- Impact analytics: [docs/analytics.md](docs/analytics.md).
+
+## Scripts worth keeping
+
+| Command | Where |
+| --- | --- |
+| `npm start` | Metro bundler |
+| `npm run android` | Build and install the debug app |
+| `npm run android:release` | Release APK |
+| `npm run dev:api` | API with file watch |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript |
+| `npm --prefix api start` | API without watch |
+| `npm --prefix api run bootstrap:superadmin` | First platform admin |
+| `npm --prefix frontend run dev` | Admin console |
+| `npm --prefix frontend run build` | Admin production build |
