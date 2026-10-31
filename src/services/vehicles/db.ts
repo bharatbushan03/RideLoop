@@ -1,5 +1,12 @@
 import { supabase } from '@/lib/supabase';
 
+export type VehicleVerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'expired';
+
 export type UserVehicle = {
   id: string;
   make: string;
@@ -8,11 +15,46 @@ export type UserVehicle = {
   color: string | null;
   category: '2_wheeler' | '4_wheeler';
   plate_number: string;
-  verification_status: 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
+  verification_status: VehicleVerificationStatus;
   document_url: string | null;
   document_url_back: string | null;
   verified_at: string | null;
 };
+
+export function normalizePlate(plate: string | null | undefined): string {
+  return (plate ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export function vehicleStatusLabel(status: VehicleVerificationStatus): string {
+  switch (status) {
+    case 'verified':
+      return 'Verified';
+    case 'pending':
+      return 'Pending review';
+    case 'rejected':
+      return 'Rejected';
+    case 'expired':
+      return 'Expired';
+    default:
+      return 'Unverified';
+  }
+}
+
+export function vehicleStatusTone(
+  status: VehicleVerificationStatus,
+): 'neutral' | 'success' | 'warning' | 'error' {
+  switch (status) {
+    case 'verified':
+      return 'success';
+    case 'pending':
+      return 'warning';
+    case 'rejected':
+    case 'expired':
+      return 'error';
+    default:
+      return 'neutral';
+  }
+}
 
 export type SaveVehicleInput = {
   id?: string;

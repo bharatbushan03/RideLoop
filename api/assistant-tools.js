@@ -20,7 +20,12 @@ function sanitize(value, max = 160) {
 
 function indexOf(value) {
   const index = Number(value);
-  return Number.isInteger(index) && index >= 1 && index <= 8 ? index : null;
+  return Number.isInteger(index) && index >= 1 && index <= 20 ? index : null;
+}
+
+function requestedIndex(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback ?? null;
+  return indexOf(value);
 }
 
 function coordinate(value, min, max) {
@@ -136,7 +141,8 @@ async function resolveEndpoint(ctx, role, query) {
   }
   const shared = ctx.input.location;
   const useShared = shared?.authorized === true && (
-    ctx.input.locationIntent === role || (role === 'pickup' && ctx.intent?.useCurrentLocation)
+    ctx.input.locationIntent === role
+    || (!ctx.input.locationIntent && role === 'pickup' && ctx.intent?.useCurrentLocation)
   );
   if (useShared) {
     const latitude = coordinate(shared.latitude, -90, 90);
@@ -387,7 +393,7 @@ export function createRideTools({ dataFor, geocode }) {
         audit(ctx, 'create_ride_request', false, 'PILOT_REQUIRED');
         return { ok: false, code: 'PILOT_REQUIRED' };
       }
-      const rideIndex = indexOf(args.rideIndex) || ctx.session.pending?.rideIndex || null;
+      const rideIndex = requestedIndex(args.rideIndex, ctx.session.pending?.rideIndex);
       const saved = ctx.session.results.find((ride) => ride.index === rideIndex);
       if (!saved) {
         audit(ctx, 'create_ride_request', false, 'RIDE_NOT_IN_RESULTS');
@@ -465,7 +471,7 @@ export function createRideTools({ dataFor, geocode }) {
       const data = await dataOf(ctx);
       if (!(await data.pilotAllowed(ctx.user.id))) return { ok: false, code: 'PILOT_REQUIRED' };
       if (!ctx.session.requests?.length) await this.get_booking_status(ctx);
-      const requestIndex = indexOf(args.requestIndex) || ctx.session.pending?.requestIndex || null;
+      const requestIndex = requestedIndex(args.requestIndex, ctx.session.pending?.requestIndex);
       const saved = ctx.session.requests.find((request) => request.index === requestIndex);
       if (!saved) return { ok: false, code: 'REQUEST_NOT_FOUND' };
       if (!['pending', 'accepted'].includes(saved.status)) return { ok: false, code: 'NOT_CANCELLABLE' };

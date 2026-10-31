@@ -107,7 +107,7 @@ function clock(match, fallbackMeridiem) {
   if (hour > 23 || minute > 59) return null;
   if (meridiem === 'pm' && hour < 12) hour += 12;
   if (meridiem === 'am' && hour === 12) hour = 0;
-  if (!meridiem && hour <= 7) hour += 12;
+  if (hour > 23) return null;
   return { hour, minute };
 }
 
@@ -121,7 +121,11 @@ function windowOnDate(date, startHour, startMinute, endHour, endMinute, timeZone
     endHourValue = 0;
     endMinuteValue = 0;
   }
-  const to = zonedLocalToUtc(endDate.year, endDate.month, endDate.day, endHourValue, endMinuteValue, timeZone);
+  let to = zonedLocalToUtc(endDate.year, endDate.month, endDate.day, endHourValue, endMinuteValue, timeZone);
+  if (to.getTime() <= from.getTime()) {
+    endDate = addCalendarDays(endDate.year, endDate.month, endDate.day, 1);
+    to = zonedLocalToUtc(endDate.year, endDate.month, endDate.day, endHourValue, endMinuteValue, timeZone);
+  }
   return { from, to, label, ambiguous: Boolean(ambiguous), expired: false, missing: false };
 }
 
@@ -145,7 +149,7 @@ export function parseSchedule(message, { now = new Date(), timeZone = 'UTC' } = 
   }
 
   const relativeMinutes = text.match(/\bin\s+(\d+)\s+(minutes?|hours?)\b/);
-  if (/\bwithin\s+the\s+next\s+hour\b/.test(text) || relativeMinutes) {
+  if (!date && (/\bwithin\s+the\s+next\s+hour\b/.test(text) || relativeMinutes)) {
     const amount = /\bwithin\s+the\s+next\s+hour\b/.test(text)
       ? 60
       : Number(relativeMinutes[1]) * (relativeMinutes[2].startsWith('hour') ? 60 : 1);
@@ -168,13 +172,14 @@ export function parseSchedule(message, { now = new Date(), timeZone = 'UTC' } = 
     /\bbetween\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s+and\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/,
   );
   const around = text.match(/\b(?:around|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+  const stated = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
   let clockWindow = null;
   if (between) {
     const start = clock([null, between[1], between[2], between[3]], between[6]);
     const end = clock([null, between[4], between[5], between[6]], between[3]);
     if (start && end) clockWindow = { ...start, endHour: end.hour, endMinute: end.minute, kind: 'between' };
-  } else if (around) {
-    const start = clock(around, null);
+  } else if (around || stated) {
+    const start = clock(around || stated, null);
     if (start) {
       const startTotal = start.hour * 60 + start.minute - 30;
       const endTotal = start.hour * 60 + start.minute + 30;
@@ -244,6 +249,14 @@ function cleanPlace(value) {
 
 function extractPlaces(message) {
   const text = message.replace(timeClause(), ' ').replace(/\s+/g, ' ').trim();
+  const pickupThenDestination = text.match(/\b(?:my\s+)?pickup(?:\s+location)?\s+is\s+(.+?)\s+and\s+(?:my\s+)?destination\s+is\s+(.+)$/i);
+  if (pickupThenDestination) {
+    return { pickupQuery: cleanPlace(pickupThenDestination[1]), destinationQuery: cleanPlace(pickupThenDestination[2]) };
+  }
+  const destinationThenPickup = text.match(/\b(?:my\s+)?destination\s+is\s+(.+?)\s+and\s+(?:my\s+)?pickup(?:\s+location)?\s+is\s+(.+)$/i);
+  if (destinationThenPickup) {
+    return { pickupQuery: cleanPlace(destinationThenPickup[2]), destinationQuery: cleanPlace(destinationThenPickup[1]) };
+  }
   const explicitPickup = text.match(/\b(?:my\s+)?pickup(?:\s+location)?\s+is\s+(.+)$/i);
   const explicitDestination = text.match(/\b(?:my\s+)?destination\s+is\s+(.+)$/i);
   if (explicitPickup || explicitDestination) {
@@ -263,7 +276,11 @@ function extractPlaces(message) {
 
 export function rideIndexFromMessage(message) {
   const text = message.toLowerCase();
-  const numbered = text.match(/\b(?:ride|option|number)\s+(\d+)\b/) || text.match(/\b(\d+)(?:st|nd|rd|th)\b/);
+  if (/\b(?:on|of)\s+(?:the\s+)?\d+(?:st|nd|rd|th)\b/.test(text) && !/\b(?:ride|option|number)\s+\d+\b/.test(text)) {
+    const word = text.match(/\b(first|second|third|fourth|fifth)\b/);
+    return word ? INDEX_WORDS[word[1]] : null;
+  }
+  const numbered = text.match(/\b(?:ride|option|number)\s+(\d+)\b/) || text.match(/\b(\d+)(?:st|nd|rd|th)\s+(?:ride|option|one)\b/);
   if (numbered) {
     const index = Number(numbered[1]);
     return index >= 1 && index <= 20 ? index : null;
@@ -277,7 +294,7 @@ export function isExplicitConfirmation(message) {
   if (!text || text.length > 80) return false;
   if (/\b(don't|do not|not now|never|nope|nah|cancel|stop)\b/.test(text)) return false;
   if (rideIndexFromMessage(text)) return false;
-  return /^(yes|yeah|yep|yup|confirm|confirmed|ok|okay|sure|please|go ahead|send( the| my)?( ride)? request|book it)(\b|[,]|$).*/.test(text);
+  return /^(yes|yeah|yep|yup|confirm|confirmed|ok|okay|sure|go ahead|book it|send( the| my)?( ride)? request)( please)?$/.test(text);
 }
 
 export function isExplicitDecline(message) {
@@ -310,7 +327,8 @@ export function shouldUseRideAgent(message, session) {
 }
 
 function seatCount(message) {
-  const match = message.match(/\b(\d+)\s*(?:seats?|passengers?|people|persons)\b/i) || message.match(/\bfor\s+(\d+)\b/i);
+  const match = message.match(/\b(\d+)\s*(?:seats?|passengers?|people|persons)\b/i)
+    || message.match(/\bfor\s+(\d+)\b(?!\s*(?::\d{2}\s*)?(?:am|pm|hours?|minutes?)\b)/i);
   if (!match) return { seats: 1, specified: false };
   const seats = Number(match[1]);
   if (!Number.isInteger(seats) || seats < 1 || seats > 8) return { seats: 1, specified: false };
@@ -334,7 +352,7 @@ export function parseRideIntent(message, { now = new Date(), timeZone = 'UTC' } 
 
   const destinationUnresolved = Boolean(places.destinationQuery && PERSONAL_PLACE.test(places.destinationQuery));
   const pickupUnresolved = Boolean(places.pickupQuery && PERSONAL_PLACE.test(places.pickupQuery));
-  return {
+  const intent = {
     action,
     pickupQuery: pickupUnresolved ? null : places.pickupQuery,
     destinationQuery: destinationUnresolved ? null : places.destinationQuery,
@@ -345,12 +363,13 @@ export function parseRideIntent(message, { now = new Date(), timeZone = 'UTC' } 
     rideIndex: index,
     preferences: {
       cheapest: /\bcheapest\b/i.test(text),
-      freeOnly: /\bfree\b/i.test(text),
+      freeOnly: /\bfree\b/i.test(text) && !/\bfeel\s+free\b/i.test(text),
       verifiedOnly: /\bverified\b/i.test(text),
     },
     genderPreference: /\b(female|male|women only|girls only|boys only)\b/i.test(text),
     useCurrentLocation: /\b(current location|my location|use my location|this location)\b/i.test(text),
   };
+  return intent;
 }
 
 export function mergeSlots(previous, intent, { now = new Date(), timeZone = 'UTC' } = {}) {

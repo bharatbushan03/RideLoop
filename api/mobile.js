@@ -924,7 +924,13 @@ async function recommendRides(req, res, serviceSupabase) {
   });
 }
 
-function rideInsert(input, organizationId, userId) {
+function plateKey(value) {
+  return String(value || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function rideInsert(input, organizationId, userId, vehicle) {
   return {
     driver_id: userId,
     organization_id: organizationId,
@@ -941,6 +947,9 @@ function rideInsert(input, organizationId, userId) {
     price_per_km: input.pricePerKm,
     direction: input.direction,
     vehicle_category: input.vehicleCategory,
+    vehicle_make: vehicle.make,
+    vehicle_model: vehicle.model,
+    vehicle_plate: vehicle.plate_number,
     status: 'active',
   };
 }
@@ -957,24 +966,43 @@ async function createRide(req, res) {
     return;
   }
 
-  // Keep a user-friendly API response in addition to the database trigger.
-  // The trigger remains authoritative so direct database writes cannot bypass
-  // the admin-approved vehicle/RC and insurance requirement.
-  const { data: documentsApproved, error: verificationError } = await req.user.client.rpc(
-    'driver_verification_complete',
+  // The chosen vehicle must have an approved RC. A rejected RC stays hidden
+  // in the app and is refused here even if another vehicle is approved.
+  const requestedPlate = typeof req.body?.vehiclePlate === 'string' ? req.body.vehiclePlate : '';
+  const { data: vehicleRows, error: vehicleError } = await req.user.client
+    .from('user_vehicles')
+    .select('make, model, plate_number, verification_status')
+    .eq('user_id', req.user.id);
+  if (vehicleError) throw vehicleError;
+  const vehicle = (vehicleRows ?? []).find(
+    (row) => plateKey(row.plate_number) === plateKey(requestedPlate),
   );
-  if (verificationError) throw verificationError;
-  if (documentsApproved !== true) {
+  if (!vehicle || vehicle.verification_status !== 'verified') {
     res.status(403).json({
       error:
-        'Admin approval is required before you can offer a ride. Submit your vehicle details/RC and insurance documents first.',
+        vehicle?.verification_status === 'rejected'
+          ? 'This vehicle RC was rejected, so it cannot be used to offer a ride.'
+          : 'Choose a vehicle with an approved RC before offering a ride.',
+    });
+    return;
+  }
+
+  const { data: vehicleAllowed, error: verificationError } = await req.user.client.rpc(
+    'can_offer_with_vehicle',
+    { p_user_id: req.user.id, p_plate: vehicle.plate_number },
+  );
+  if (verificationError) throw verificationError;
+  if (vehicleAllowed !== true) {
+    res.status(403).json({
+      error:
+        'Admin approval is required before you can offer a ride. This vehicle RC and your insurance document must both be approved.',
     });
     return;
   }
 
   const { data, error } = await req.user.client
     .from('rides')
-    .insert(rideInsert(parsed.value, organizationId, req.user.id))
+    .insert(rideInsert(parsed.value, organizationId, req.user.id, vehicle))
     .select('*')
     .single();
   if (error) throw error;

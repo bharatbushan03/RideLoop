@@ -295,9 +295,9 @@ async function requireAdmin(req, res, next) {
       await supabase.from('user_roles').select('role').eq('user_id', data.user.id).maybeSingle(),
     );
     const role = roleRow?.role ?? 'user';
-    if (role !== 'admin' && role !== 'moderator' && role !== 'user') {
+    if (role !== 'admin' && role !== 'moderator') {
       res.status(403).json({
-        error: 'This account is not an admin or moderator. Add a user_roles row with role admin, moderator, or user.',
+        error: 'This account is not an admin or organization admin.',
       });
       return;
     }

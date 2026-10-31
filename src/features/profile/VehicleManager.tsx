@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -9,14 +11,19 @@ import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useSaveVehicle, useVehicles } from '@/hooks/use-vehicles';
-import type { UserVehicle } from '@/services/vehicles/db';
+import { vehicleStatusLabel, vehicleStatusTone, type UserVehicle } from '@/services/vehicles/db';
 import { uploadDriverDocument } from '@/services/verification/storage';
 import { rpcSubmitDriverVerification } from '@/services/verification/db';
 import { useAuth } from '@/lib/auth-provider';
 
 export function VehicleManager() {
   const { session } = useAuth();
-  const { data: vehicles = [] } = useVehicles();
+  const { data: vehicles = [], refetch } = useVehicles();
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
   const saveVehicle = useSaveVehicle();
   const [editing, setEditing] = useState<UserVehicle | null>(null);
   const [open, setOpen] = useState(false);
@@ -137,9 +144,16 @@ export function VehicleManager() {
                 <Text style={styles.vehicleName}>
                   {vehicle.make} {vehicle.model}
                 </Text>
-                <Text style={styles.vehicleMeta}>
-                  {vehicle.plate_number} · {vehicle.verification_status}
-                </Text>
+                <Text style={styles.vehicleMeta}>{vehicle.plate_number}</Text>
+                <Badge
+                  label={vehicleStatusLabel(vehicle.verification_status)}
+                  tone={vehicleStatusTone(vehicle.verification_status)}
+                />
+                {vehicle.verification_status === 'rejected' ? (
+                  <Text style={styles.rejectedNote}>
+                    RC rejected. This vehicle cannot be used to offer a ride.
+                  </Text>
+                ) : null}
               </View>
               <Button label="Update" variant="ghost" size="sm" onPress={() => startEditing(vehicle)} />
             </View>
@@ -226,9 +240,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.surface.border,
   },
-  vehicleText: { flex: 1 },
+  vehicleText: { flex: 1, gap: spacing.xs },
   vehicleName: { color: colors.text.primary, fontFamily: typography.fontFamily.sansSemiBold },
   vehicleMeta: { color: colors.text.secondary, fontFamily: typography.fontFamily.sans, fontSize: typography.size.xs },
+  rejectedNote: {
+    color: colors.state.error,
+    fontFamily: typography.fontFamily.sans,
+    fontSize: typography.size.xs,
+    marginTop: spacing.xs,
+  },
   backdrop: { backgroundColor: 'rgba(0,0,0,0.45)', flex: 1, justifyContent: 'flex-end' },
   modal: {
     backgroundColor: colors.surface.backgroundElevated,

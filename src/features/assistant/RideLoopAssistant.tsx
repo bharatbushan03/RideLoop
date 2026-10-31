@@ -166,7 +166,7 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
                     ))}
                   </View>
                 ) : null}
-                {chat.messages.map((message) => (
+                {chat.messages.map((message, index) => (
                   <View key={message.id} accessibilityLiveRegion={message.role === 'assistant' ? 'polite' : 'none'} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}>
                     <Text style={styles.speaker}>{message.role === 'user' ? 'You' : 'RideLoop AI'}</Text>
                     <Text selectable style={styles.body}>{message.content}</Text>
@@ -178,7 +178,7 @@ export function RideLoopAssistant({ visible, tabBarHeight }: { visible: boolean;
                         onRequest={(index) => send(`Request ride ${index}`)}
                       />
                     ) : null}
-                    {message.role === 'assistant' && message.confirmation ? (
+                    {message.role === 'assistant' && message.confirmation && index === chat.messages.length - 1 ? (
                       <View style={styles.row}>
                         <Button label={message.confirmation.kind === 'cancel' ? 'Cancel request' : message.confirmation.kind === 'date' ? 'Use this date' : 'Send ride request'} size="sm" onPress={() => send('Yes')} disabled={chat.pending} />
                         <Button label="Not now" variant="secondary" size="sm" onPress={() => send('No, do not send it')} disabled={chat.pending} />

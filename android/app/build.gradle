@@ -9,6 +9,10 @@ apply plugin: "com.facebook.react"
 react {
     /* Autolinking */
     autolinkLibrariesWithApp()
+    // Android Studio's Run button installs the debug variant. An empty list
+    // puts the JavaScript bundle inside that APK, so the phone does not
+    // look for Metro on the laptop after it is unplugged.
+    debuggableVariants = []
 }
 
 /**

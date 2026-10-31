@@ -17,6 +17,8 @@ class MainApplication : Application(), ReactApplication {
           // Packages that cannot be autolinked yet can be added manually here.
           add(RideLoopAudioPackage())
         },
+      // Load the script packaged in the APK. The phone does not need the laptop's Metro server.
+      useDevSupport = false,
     )
   }
 

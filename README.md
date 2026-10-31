@@ -47,7 +47,7 @@ Other member features:
 - Voice translator on an active ride. Speech recognition, translation, and playback stay on the API. The phone only sends audio and plays the result.
 - Safety contacts and blocking.
 
-`API_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` are read from the root `.env` and compiled into the app. Changing them requires a rebuild or a Metro reload of a debug build. The installed release app keeps the values from the build that produced it.
+`API_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` are read from the root `.env` and compiled into the app. Changing them requires a new install. The phone loads that bundled script and does not need the laptop after the USB install finishes.
 
 ## Assistant
 
@@ -217,19 +217,15 @@ npm run dev:api
 
 That listens on port 4000. `GET /api/health` returns ok when Supabase env vars are present.
 
-Start Metro for the phone, in a second terminal:
-
-```bash
-npm start
-```
-
-Install the debug app, in a third terminal, with an emulator or a device connected:
+Install the app with Android Studio’s Run button, or from a terminal with a device connected:
 
 ```bash
 npm run android
 ```
 
-`API_URL` in the root `.env` must be reachable from that device. Use `http://10.0.2.2:4000` for the Android emulator. A physical phone needs your computer’s LAN address, and the API must be listening on that interface.
+USB is only for that install. The JavaScript is inside the APK, so you can unplug the phone. It then needs internet, and it calls whatever `API_URL` was in the root `.env` at build time. The current project `.env` points that at the hosted API, so the laptop does not have to stay on.
+
+A local API is only required when `API_URL` is `http://localhost:4000` or `http://10.0.2.2:4000`. An emulator reaches the computer at `http://10.0.2.2:4000`. A physical phone needs the computer’s LAN address, and the API must be listening on that interface. Changing `.env` does not affect an app that is already installed. Run the build again.
 
 Release builds:
 
@@ -269,7 +265,7 @@ If the new app talks to an old API, chat fails because the old API rejects the e
 
 | Command | Where |
 | --- | --- |
-| `npm start` | Metro bundler |
+| `npm start` | Metro bundler. The installed app does not use it. |
 | `npm run android` | Build and install the debug app |
 | `npm run android:release` | Release APK |
 | `npm run dev:api` | API with file watch |

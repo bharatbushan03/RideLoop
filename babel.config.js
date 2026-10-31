@@ -1,5 +1,28 @@
 const path = require('path');
+const { execSync } = require('child_process');
+const fs = require('fs');
 const dotenv = require('dotenv');
+
+function withoutSubst(dir) {
+  const resolved = path.resolve(dir);
+  if (process.platform === 'win32') {
+    try {
+      const listed = execSync('subst', { encoding: 'utf8' });
+      const drive = resolved.slice(0, 2).toUpperCase();
+      for (const line of listed.split(/\r?\n/)) {
+        const match = line.match(/^([A-Z]:)\\?: => (.+)$/i);
+        if (!match || match[1].toUpperCase() !== drive) continue;
+        const suffix = resolved.slice(2).replace(/^[\\/]/, '');
+        return path.join(match[2].trim(), suffix);
+      }
+    } catch {
+      // subst is unavailable; keep the path Node already has.
+    }
+  }
+  return fs.realpathSync(resolved);
+}
+
+const projectRoot = withoutSubst(__dirname);
 
 // Load client vars from .env and inline them at build time.
 // React Native CLI's Metro does not inline these automatically (unlike Expo's preset).
@@ -44,9 +67,9 @@ module.exports = {
     [
       'module-resolver',
       {
-        root: ['./src'],
+        root: [path.join(projectRoot, 'src')],
         alias: {
-          '@': './src',
+          '@': path.join(projectRoot, 'src'),
         },
         extensions: [
           '.ios.ts',

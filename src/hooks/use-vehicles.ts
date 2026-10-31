@@ -11,6 +11,8 @@ export function useVehicles() {
     queryKey: [...VEHICLES_QUERY_KEY, session?.user.id ?? 'anon'],
     queryFn: fetchUserVehicles,
     enabled: Boolean(session?.user.id),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 

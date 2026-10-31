@@ -25,6 +25,8 @@ import { firstName } from '@/utils/rides';
 import { normalizeReportReason } from '@/utils/ratings';
 import { NativeLanguageField } from '@/features/profile/NativeLanguageField';
 import { VehicleManager } from '@/features/profile/VehicleManager';
+import { useVehicles } from '@/hooks/use-vehicles';
+import { normalizePlate, vehicleStatusLabel, type VehicleVerificationStatus } from '@/services/vehicles/db';
 
 const APP_VERSION = '1.0.1';
 
@@ -53,12 +55,14 @@ function InfoRow({
   label,
   value,
   badge,
+  badgeColor,
   last = false,
 }: {
   icon: string;
   label: string;
   value: string;
   badge?: string;
+  badgeColor?: string;
   last?: boolean;
 }) {
   return (
@@ -70,14 +74,38 @@ function InfoRow({
           {value}
         </Text>
       </View>
-      {badge ? <Text style={styles.infoBadge}>{badge}</Text> : null}
+      {badge ? (
+        <Text style={[styles.infoBadge, badgeColor ? { color: badgeColor } : null]}>{badge}</Text>
+      ) : null}
     </View>
   );
+}
+
+function vehicleBadgeColor(status: VehicleVerificationStatus | null): string {
+  switch (status) {
+    case 'rejected':
+    case 'expired':
+      return colors.state.error;
+    case 'pending':
+      return colors.state.warning;
+    case 'verified':
+      return colors.state.success;
+    default:
+      return colors.text.secondary;
+  }
 }
 
 export function ProfilePanel() {
   const navigation = useNavigation<ProfilePanelNavigationProp>();
   const { profile, organization, logout } = useAuth();
+  const { data: vehicles = [] } = useVehicles();
+  const registeredVehicle = profile?.vehicle_plate
+    ? vehicles.find(
+        (vehicle) =>
+          normalizePlate(vehicle.plate_number) === normalizePlate(profile.vehicle_plate),
+      )
+    : undefined;
+  const registeredStatus = registeredVehicle?.verification_status ?? null;
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -300,7 +328,8 @@ export function ProfilePanel() {
                 [profile?.vehicle_make, profile?.vehicle_model].filter(Boolean).join(' ') ||
                 'Vehicle not added'
               }
-              badge="Verified"
+              badge={registeredStatus ? vehicleStatusLabel(registeredStatus) : 'Not reviewed'}
+              badgeColor={vehicleBadgeColor(registeredStatus)}
             />
             <InfoRow
               icon="▤"

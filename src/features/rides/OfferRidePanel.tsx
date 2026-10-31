@@ -1,4 +1,4 @@
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -42,18 +42,30 @@ export function OfferRidePanel() {
   const [errors, setErrors] = useState<RideDraftErrors>({});
   const [showMap, setShowMap] = useState(false);
 
-  const { data: vehicles = [] } = useVehicles();
-  const verifiedVehicles = vehicles.filter((vehicle) => vehicle.verification_status === 'verified');
+  const { data: vehicles = [], refetch: refetchVehicles } = useVehicles();
+  const verifiedVehicles = useMemo(
+    () => vehicles.filter((vehicle) => vehicle.verification_status === 'verified'),
+    [vehicles],
+  );
+  const rejectedVehicleCount = useMemo(
+    () => vehicles.filter((vehicle) => vehicle.verification_status === 'rejected').length,
+    [vehicles],
+  );
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const selectedVehicle =
-    verifiedVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ??
-    verifiedVehicles[0] ??
-    null;
+    verifiedVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? null;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetchVehicles();
+    }, [refetchVehicles]),
+  );
 
   useEffect(() => {
-    if (!selectedVehicleId && verifiedVehicles[0]) {
-      setSelectedVehicleId(verifiedVehicles[0].id);
+    if (selectedVehicleId && verifiedVehicles.some((vehicle) => vehicle.id === selectedVehicleId)) {
+      return;
     }
+    setSelectedVehicleId(verifiedVehicles[0]?.id ?? null);
   }, [selectedVehicleId, verifiedVehicles]);
 
   useEffect(() => {
@@ -375,10 +387,18 @@ export function OfferRidePanel() {
               </Pressable>
             ))}
           </ScrollView>
-        ) : (
+        ) : null}
+        {verifiedVehicles.length > 0 && rejectedVehicleCount > 0 ? (
+          <Text style={styles.noVehicle}>
+            Vehicles with a rejected RC are hidden and cannot be used to offer a ride.
+          </Text>
+        ) : null}
+        {verifiedVehicles.length === 0 ? (
           <View style={styles.verifyVehicle}>
             <Text style={styles.noVehicle}>
-              Verify at least 1 vehicle before offering a ride.
+              {rejectedVehicleCount > 0
+                ? 'A vehicle with a rejected RC cannot be used to offer a ride. Verify another vehicle, or resubmit the RC.'
+                : 'Verify at least 1 vehicle before offering a ride.'}
             </Text>
             <Button
               label="Verify a vehicle"
