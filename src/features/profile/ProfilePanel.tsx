@@ -290,32 +290,7 @@ export function ProfilePanel() {
       <SectionHeading title="Vehicle" badge="No deletion" />
       <VehicleManager />
 
-      <SectionHeading
-        title="How I use GreenCommute"
-        badge={profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Rider'}
-      />
-      <Card style={styles.moduleCard}>
-        <View style={styles.segmentedControl}>
-          {(['rider', 'driver', 'both'] as const).map((role) => (
-            <View
-              key={role}
-              style={[styles.segment, profile?.role_hint === role && styles.segmentActive]}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  profile?.role_hint === role && styles.segmentTextActive,
-                ]}
-              >
-                {role === 'rider' ? 'Rider' : role === 'driver' ? 'Driver' : 'Both'}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.moduleDescription}>
-          Book open seats or offer empty car seats on your scheduled commute routes.
-        </Text>
-      </Card>
+      
 
       {profile?.role_hint !== 'rider' ? (
         <>
