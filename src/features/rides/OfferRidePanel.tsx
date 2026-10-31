@@ -13,6 +13,8 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import { useVehicles } from '@/hooks/use-vehicles';
+import { useDriverVerification } from '@/hooks/use-verification';
+import type { DriverVerificationItem } from '@/types/verification';
 import type { RideFlowTabNavigationProp, TabParamList } from '@/navigation';
 import type { SelectedLocation } from '@/types/location';
 import {
@@ -43,6 +45,9 @@ export function OfferRidePanel() {
   const [showMap, setShowMap] = useState(false);
 
   const { data: vehicles = [], refetch: refetchVehicles } = useVehicles();
+  const { data: offerDocuments, refetch: refetchDocuments } = useDriverVerification();
+  const insuranceItem = offerDocuments?.items.find((item) => item.type === 'insurance');
+  const insuranceApproved = insuranceIsCurrent(insuranceItem);
   const verifiedVehicles = useMemo(
     () => vehicles.filter((vehicle) => vehicle.verification_status === 'verified'),
     [vehicles],
@@ -58,7 +63,8 @@ export function OfferRidePanel() {
   useFocusEffect(
     useCallback(() => {
       void refetchVehicles();
-    }, [refetchVehicles]),
+      void refetchDocuments();
+    }, [refetchDocuments, refetchVehicles]),
   );
 
   useEffect(() => {
@@ -133,7 +139,7 @@ export function OfferRidePanel() {
   };
 
   const handlePreview = async () => {
-    if (!selectedVehicle) {
+    if (!selectedVehicle || (offerDocuments != null && !insuranceApproved)) {
       return;
     }
     const organizationId = profile?.organization_id ?? undefined;
@@ -393,6 +399,17 @@ export function OfferRidePanel() {
             Vehicles with a rejected RC are hidden and cannot be used to offer a ride.
           </Text>
         ) : null}
+        {verifiedVehicles.length > 0 && offerDocuments && !insuranceApproved ? (
+          <View style={styles.verifyVehicle}>
+            <Text style={styles.noVehicle}>{insuranceOfferMessage(insuranceItem)}</Text>
+            <Button
+              label="Submit insurance"
+              variant="primary"
+              size="sm"
+              onPress={() => navigation.navigate(routes.driverVerification)}
+            />
+          </View>
+        ) : null}
         {verifiedVehicles.length === 0 ? (
           <View style={styles.verifyVehicle}>
             <Text style={styles.noVehicle}>
@@ -488,7 +505,12 @@ export function OfferRidePanel() {
         ) : null}
       </Card>
 
-      <Button label="Preview ride" fullWidth disabled={!selectedVehicle} onPress={handlePreview} />
+      <Button
+        label="Preview ride"
+        fullWidth
+        disabled={!selectedVehicle || (offerDocuments != null && !insuranceApproved)}
+        onPress={handlePreview}
+      />
       <Button
         label="View my driving rides"
         variant="ghost"
@@ -497,6 +519,29 @@ export function OfferRidePanel() {
       />
     </View>
   );
+}
+
+function insuranceIsCurrent(item: DriverVerificationItem | undefined): boolean {
+  if (!item || item.status !== 'verified') {
+    return false;
+  }
+  if (!item.expiresAt) {
+    return true;
+  }
+  return new Date(item.expiresAt).getTime() > Date.now();
+}
+
+function insuranceOfferMessage(item: DriverVerificationItem | undefined): string {
+  if (item?.status === 'pending') {
+    return 'Your insurance document is still waiting for admin approval. This vehicle RC is already approved.';
+  }
+  if (item?.status === 'rejected') {
+    return 'Your insurance document was rejected. Submit it again before offering a ride.';
+  }
+  if (item?.status === 'expired' || (item?.status === 'verified' && !insuranceIsCurrent(item))) {
+    return 'Your insurance document has expired. Submit a current policy before offering a ride.';
+  }
+  return 'Submit your insurance document and wait for admin approval before offering a ride. This vehicle RC is already approved.';
 }
 
 const styles = StyleSheet.create({

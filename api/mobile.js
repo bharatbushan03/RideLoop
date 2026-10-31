@@ -993,10 +993,34 @@ async function createRide(req, res) {
   );
   if (verificationError) throw verificationError;
   if (vehicleAllowed !== true) {
-    res.status(403).json({
-      error:
-        'Admin approval is required before you can offer a ride. This vehicle RC and your insurance document must both be approved.',
-    });
+    const { data: insurance, error: insuranceError } = await req.user.client
+      .from('driver_verifications')
+      .select('status, expires_at')
+      .eq('user_id', req.user.id)
+      .eq('verification_type', 'insurance')
+      .maybeSingle();
+    if (insuranceError) throw insuranceError;
+    const insuranceCurrent =
+      insurance?.status === 'verified' &&
+      (insurance.expires_at == null || new Date(insurance.expires_at).getTime() > Date.now());
+    let insuranceMessage =
+      'Submit your insurance document and wait for admin approval before offering a ride. This vehicle RC is already approved.';
+    if (insurance?.status === 'pending') {
+      insuranceMessage =
+        'Your insurance document is still waiting for admin approval. This vehicle RC is already approved.';
+    } else if (insurance?.status === 'rejected') {
+      insuranceMessage =
+        'Your insurance document was rejected. Submit it again before offering a ride.';
+    } else if (
+      insurance?.status === 'expired' ||
+      (insurance?.status === 'verified' && !insuranceCurrent)
+    ) {
+      insuranceMessage =
+        'Your insurance document has expired. Submit a current policy before offering a ride.';
+    } else if (insuranceCurrent) {
+      insuranceMessage = 'This vehicle cannot be used to offer a ride.';
+    }
+    res.status(403).json({ error: insuranceMessage });
     return;
   }
 
