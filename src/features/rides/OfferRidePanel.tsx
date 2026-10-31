@@ -407,7 +407,7 @@ export function OfferRidePanel() {
               onPress={() => navigation.navigate(routes.driverVerification)}
             />
           </View>
-        )}
+        ) : null}
       </Card>
 
       <Card title="Seats & price">
