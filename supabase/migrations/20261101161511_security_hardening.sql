@@ -136,6 +136,8 @@ begin
     s.cost_per_km,
     s.estimated_revenue,
     null::text,
+    null::text,
+    null::text,
     s.avg_distance_km,
     s.efficiency_score,
     s.distance_routing_method,

@@ -85,6 +85,18 @@ export function NotificationsPanel() {
         <Card
           title="Recent updates"
           subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+          headerAction={
+            unreadCount > 0 ? (
+              <Button
+                label="Mark all read"
+                variant="ghost"
+                size="sm"
+                loading={markRead.isPending}
+                onPress={() => void markRead.mutateAsync()}
+                style={styles.markRead}
+              />
+            ) : null
+          }
         >
           {rows.map((item) => (
             <View key={item.id} style={[styles.notificationRow, !item.read_at && styles.unreadRow]}>
@@ -100,16 +112,6 @@ export function NotificationsPanel() {
               <Text style={styles.notificationTime}>{formatNotificationTime(item.created_at)}</Text>
             </View>
           ))}
-          {unreadCount > 0 ? (
-            <Button
-              label="Mark all read"
-              variant="ghost"
-              size="sm"
-              loading={markRead.isPending}
-              onPress={() => void markRead.mutateAsync()}
-              style={styles.markRead}
-            />
-          ) : null}
         </Card>
       ) : null}
     </View>
@@ -202,7 +204,6 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
   },
   markRead: {
-    marginTop: spacing.sm,
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-end',
   },
 });

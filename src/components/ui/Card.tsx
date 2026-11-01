@@ -8,6 +8,7 @@ import { typography } from '@/constants/typography';
 export type CardProps = {
   title?: string;
   subtitle?: string;
+  headerAction?: ReactNode;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
@@ -18,6 +19,7 @@ export type CardProps = {
 export function Card({
   title,
   subtitle,
+  headerAction,
   children,
   style,
   padded = true,
@@ -28,7 +30,14 @@ export function Card({
     <View
       style={[styles.card, styles[variant], padded && styles.padded, { elevation: elev }, style]}
     >
-      {title ? <Text style={styles.title}>{title}</Text> : null}
+      {title && headerAction ? (
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleInRow]}>{title}</Text>
+          <View style={styles.headerAction}>{headerAction}</View>
+        </View>
+      ) : title ? (
+        <Text style={styles.title}>{title}</Text>
+      ) : null}
       {subtitle ? (
         <Text style={styles.subtitle} numberOfLines={2} ellipsizeMode="tail">
           {subtitle}
@@ -73,12 +82,25 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.md,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   title: {
     fontFamily: typography.fontFamily.displayMedium,
     fontSize: typography.size.lg,
     color: colors.text.primary,
     letterSpacing: typography.letterSpacing.tight,
     marginBottom: spacing.xs,
+  },
+  titleInRow: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  headerAction: {
+    flexShrink: 0,
   },
   subtitle: {
     fontFamily: typography.fontFamily.sans,

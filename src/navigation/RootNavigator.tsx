@@ -92,6 +92,7 @@ export function RootNavigator() {
         }}
       >
         <Stack.Navigator
+          key={isAuthenticated ? 'authenticated' : 'guest'}
           screenOptions={{
             headerShown: false,
             contentStyle: {
@@ -101,11 +102,13 @@ export function RootNavigator() {
         >
           {!isAuthenticated ? (
             <Stack.Screen name="Auth" component={AuthNavigator} />
-          ) : canAccessPilot ? (
-            <Stack.Screen name="Main" component={TabNavigator} />
           ) : (
-            <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
-          )}
+            <>
+              {canAccessPilot ? (
+                <Stack.Screen name="Main" component={TabNavigator} />
+              ) : (
+                <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
+              )}
         <Stack.Screen
           name="EditProfile"
           component={EditProfileScreen}
@@ -249,7 +252,9 @@ export function RootNavigator() {
               ...theme.typography.headline.sm,
             },
           }}
-/>
+        />
+            </>
+          )}
         </Stack.Navigator>
       </NavigationContainer>
     </Suspense>

@@ -220,24 +220,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
 
       setSession(nextSession);
       setAnalyticsUserId(nextSession?.user.id ?? null);
 
-      if (nextSession?.user.id) {
-        setIsLoading(true);
-        await loadMe(nextSession.user.id);
-      } else {
+      if (!nextSession?.user.id) {
         setProfile(null);
         setOrganization(null);
         setPilotAccess(null);
+        setIsLoading(false);
+        return;
       }
 
-      if (mounted) {
-        setIsLoading(false);
-      }
+      setIsLoading(true);
+      // Defer profile loading so it does not call getSession while the auth
+      // client still holds its lock. That deadlock kept sign-out from finishing.
+      setTimeout(() => {
+        if (!mounted) return;
+        void loadMe(nextSession.user.id).finally(() => {
+          if (mounted) {
+            setIsLoading(false);
+          }
+        });
+      }, 0);
     });
 
     return () => {
