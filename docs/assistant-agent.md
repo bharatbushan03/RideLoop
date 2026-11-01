@@ -10,7 +10,7 @@ All tools run in the API process as the signed-in member. The model cannot send 
 | --- | --- |
 | `get_user_context` | Name, organization, and transport hub. No phone or email. |
 | `get_current_location` | A location the member explicitly shared for this message. |
-| `geocode_location` | Amazon Location geocode for a place the member named. |
+| `geocode_location` | Azure Maps geocode for a place the member named. |
 | `search_available_rides` | `search_rides` for the member’s organization, then ranked. |
 | `get_ride_details` | Refreshes one numbered result. |
 | `check_ride_eligibility` | Re-checks seats, status, ownership, and an existing request. |
@@ -30,13 +30,13 @@ Default weights, normalized if overridden:
 - Seat availability 10%
 - Price, verification, and other preferences 10%
 
-Cancelled, completed, in-progress, full, past, and other-organization rides are removed. When Amazon Location routing is configured, the top matches are re-scored with a driving-route detour. Otherwise the reply says the match uses endpoint proximity.
+Cancelled, completed, in-progress, full, past, and other-organization rides are removed. When Azure Maps routing is configured, the top matches are re-scored with a driving-route detour. Otherwise the reply says the match uses endpoint proximity.
 
 Override weights with `organization_mobility_config.matching_weights.assistant` or, if that is absent, `ASSISTANT_MATCH_WEIGHTS` in `api/.env`.
 
 ## Location and time
 
-“Tomorrow morning” and similar phrases use the time zone sent by the phone. A missing destination, pickup, date, or time is asked for. The current location is not used as the pickup unless the member taps **Use current location** for that search. There is no continuous tracking. If permission is denied, the member types a place. Typed places are geocoded on the phone when the app has Amazon Location configured, and on the server when `AWS_LOCATION_API_KEY` and `AWS_LOCATION_REGION` are set in `api/.env`.
+“Tomorrow morning” and similar phrases use the time zone sent by the phone. A missing destination, pickup, date, or time is asked for. The current location is not used as the pickup unless the member taps **Use current location** for that search. There is no continuous tracking. If permission is denied, the member types a place. Typed places are geocoded on the phone when the app has Azure Maps configured, and on the server when `AZURE_MAPS_SUBSCRIPTION_KEY` is set in `api/.env`.
 
 ## What did not change in the database
 

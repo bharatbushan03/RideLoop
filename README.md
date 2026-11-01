@@ -8,10 +8,10 @@ The phone never talks to Postgres with a service-role key. Ride search, booking,
 
 | Path | What it is |
 | --- | --- |
-| `src/` | React Native 0.88 app. Auth, rides, maps, notifications, and the assistant live here. |
-| `android/` | Android project. `npm run android` builds and installs a debug app. |
+| `src/` | React Native 0.88 Android app. Auth, rides, maps, notifications, and the assistant live here. |
+| `android/` | Android project. There is no `ios/` project. `npm run android` builds and installs a debug app. |
 | `api/` | Express API on Node 20+. Mobile routes, admin routes, assistant, translator, and matching. |
-| `frontend/` | Vite admin console. It calls the API; it does not hold the service-role key. |
+| `frontend/` | Vite admin console. It calls the API and draws Azure Maps tiles with MapLibre. It uses the anon key, not the service-role key. |
 | `supabase/` | SQL migrations, local config, and seed data. |
 | `docs/` | Longer notes on the database, maps, matching, verification, realtime, and the assistant. |
 | `render.yaml` | Render blueprint for the API only. The service name is `greencommute-api`, root directory `api`, health check `/api/health`. |
@@ -42,7 +42,7 @@ Other member features:
 
 - Email and phone sign-in, organization join, and pilot allow-list checks.
 - Identity and driver-document verification before a member can publish a ride.
-- Amazon Location maps, place search, and routes. Set `MAPS_USE_MOCK=true` to run without a map key.
+- Azure Maps Search, Route, and Render tiles. MapLibre draws those tiles on the phone. The “TomTom” credit is the basemap supplier named by Azure Maps, not a second map SDK. Set `MAPS_USE_MOCK=true` to run without a map key.
 - In-app notifications and ride realtime updates.
 - Voice translator on an active ride. Speech recognition, translation, and playback stay on the API. The phone only sends audio and plays the result.
 - Safety contacts and blocking.
@@ -80,9 +80,9 @@ Rules that the API enforces:
 - A duplicate request or a ride that lost its last seat is reported as such. The API does not submit a second request.
 - Cancelled, completed, in-progress, full, past, and other-organization rides are dropped before ranking.
 
-Default ranking weights are pickup proximity 30%, destination and route 30%, departure time 20%, seats 10%, and other preferences 10%. An organization can override them in `organization_mobility_config.matching_weights.assistant`. If that is absent, `ASSISTANT_MATCH_WEIGHTS` in `api/.env` is used. Driving-route detour is applied to the top matches only when the API has Amazon Location routes configured. Otherwise the reply says the match is endpoint proximity.
+Default ranking weights are pickup proximity 30%, destination and route 30%, departure time 20%, seats 10%, and other preferences 10%. An organization can override them in `organization_mobility_config.matching_weights.assistant`. If that is absent, `ASSISTANT_MATCH_WEIGHTS` in `api/.env` is used. Driving-route detour is applied to the top matches only when the API has Azure Maps Route configured. Otherwise the reply says the match is endpoint proximity.
 
-Typed places are geocoded on the phone when the app has an Amazon Location key. The API geocodes a named place only when `AWS_LOCATION_API_KEY` and `AWS_LOCATION_REGION` are set on the server. The phone key is not sent to the API for that.
+Typed places are geocoded on the phone when the app has an Azure Maps subscription key. The API geocodes a named place only when `AZURE_MAPS_SUBSCRIPTION_KEY` is set on the server. The phone key is not sent to the API for that.
 
 Chat history is kept for the current app session. Clearing the chat starts a new server session. Server session state expires after 30 minutes and is stored in the API process, not in a new table.
 
@@ -97,11 +97,12 @@ More detail is in [docs/assistant-agent.md](docs/assistant-agent.md).
 - Organization admins have the `moderator` role and use `/org/:orgId`.
 - `/join` accepts an invitation. `/organization/register` is the organization signup path an invitation opens.
 
-Both consoles can review members, invitations, rides, bookings, reports, verifications, and announcements. The platform console also has audit and security pages.
+Both consoles can review members, invitations, rides, bookings, reports, verifications, announcements, system health, and security. The platform console also has the organization list and the audit page. The organization console does not.
 
 ## Security boundaries
 
-- `SUPABASE_SERVICE_ROLE_KEY`, Azure keys, SMTP credentials, and `MURF_API_KEY` belong in `api/.env` or the host’s environment. They do not belong in the root `.env` or `frontend/.env`.
+- `SUPABASE_SERVICE_ROLE_KEY`, `AZURE_OPENAI_API_KEY`, SMTP credentials, and `MURF_API_KEY` belong in `api/.env` or the host’s environment. They do not belong in the root `.env` or `frontend/.env`.
+- The Azure Maps subscription key is a client key. The phone reads it from the root `.env`, and the admin site reads `VITE_AZURE_MAPS_SUBSCRIPTION_KEY` (or the same root value when that Vite variable is empty). The API keeps its own copy for assistant geocoding and route detour.
 - The mobile client uses the anon key plus the member’s access token. Ride tools use that same user token, so `auth.uid()` and existing RLS still apply.
 - The assistant cannot query arbitrary tables. Public driver fields come from `public_profiles`, which exposes name, avatar, role, rating, and verification. Phone, email, and vehicle plate are not returned on ride cards.
 - `ADMIN_OPEN_ACCESS` skips admin auth. It is for local debugging only. Leave it unset on Render.
@@ -113,7 +114,7 @@ Both consoles can review members, invitations, rides, bookings, reports, verific
 - npm.
 - Android Studio, an Android SDK, and a device or emulator, for the phone app.
 - A Supabase project. The Supabase CLI is needed only if you apply migrations from this machine.
-- Optional: an Azure OpenAI deployment for the assistant, Amazon Location for maps and server geocoding, Murf for the voice translator, and SMTP for invitation mail.
+- Optional: an Azure OpenAI deployment for the assistant, an Azure Maps account (Gen2, SKU G2) for maps and server geocoding, Murf for the voice translator, and SMTP for invitation mail. Azure Maps accounts are available in East US, West US 2, West Central US, North Europe, West Europe, and the global region. They are not available in Central India, so the account region can differ from the resource group.
 
 ## Configure
 
@@ -133,10 +134,11 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 | --- | --- |
 | `SUPABASE_URL` | Supabase project URL. |
 | `SUPABASE_ANON_KEY` | Anon key. Safe to ship in the app. |
-| `API_URL` | API origin, with no path. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. |
-| `AWS_LOCATION_API_KEY` | Map, Places, and Routes access from the phone. |
-| `AWS_LOCATION_REGION` | Region for that key. Default in the example is `us-east-1`. |
-| `AWS_MAP_STYLE_ID` | Map style. Default `Standard`. |
+| `API_URL` | API origin, with no path. A trailing slash is removed. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. |
+| `AZURE_MAPS_SUBSCRIPTION_KEY` | Render tiles, Search, and Route from the phone. |
+| `AZURE_MAPS_CLIENT_ID` | Optional Azure Maps account client ID. |
+| `AZURE_MAPS_DOMAIN` | Optional geography host. Default `atlas.microsoft.com`. |
+| `AZURE_MAPS_STYLE` | Map style. Default `road`. |
 | `MAPS_USE_MOCK` | `true` skips live maps. |
 | `APP_ENV` | `development` or `production`. |
 | `PILOT_NAME` | Label for the closed pilot. |
@@ -154,7 +156,7 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional invitation email. Without SMTP, Supabase Auth sends the invite. |
 | `DEFAULT_PHONE_COUNTRY_CODE` | Used when a member types a national phone number. |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Assistant. The voice translator does not use these. |
-| `AWS_LOCATION_API_KEY`, `AWS_LOCATION_REGION` | Optional server geocoding and route detour for the assistant. |
+| `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_MAPS_CLIENT_ID`, `AZURE_MAPS_DOMAIN` | Optional server geocoding and route detour for the assistant. |
 | `ASSISTANT_MATCH_WEIGHTS` | Optional JSON weight override. |
 | `MURF_API_KEY` | Voice translator. Leave empty until it is configured. |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Used only by `npm run bootstrap:superadmin` inside `api/`. |
@@ -162,7 +164,7 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 
 ### `frontend/.env`
 
-`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`. Leave `VITE_API_URL` empty in local development so Vite proxies `/api` to `http://localhost:4000`. In production it must be the same API origin the phone uses, with no trailing slash. `VITE_ADMIN_DEV_OPEN=true` opens the dashboard without a login and is local only. Optional map settings are `VITE_AWS_LOCATION_API_KEY`, `VITE_AWS_LOCATION_REGION`, and `VITE_AWS_MAP_STYLE_ID`. The browser must not receive the service-role key.
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`. If the Vite Supabase variables are empty, the dev server uses `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `frontend/.env` or the root `.env` when that URL contains `.supabase.co`. Leave `VITE_API_URL` empty in local development so Vite proxies `/api` to `http://localhost:4000`. In production it must be the same API origin the phone uses, with no trailing slash. `VITE_ADMIN_DEV_OPEN=true` opens the dashboard without a login and is local only. Optional map settings are `VITE_AZURE_MAPS_SUBSCRIPTION_KEY`, `VITE_AZURE_MAPS_CLIENT_ID`, `VITE_AZURE_MAPS_DOMAIN`, and `VITE_AZURE_MAPS_STYLE`. Empty map settings fall back to the root `.env`. The browser must not receive the service-role key. Map styles are `road` (default), `dark`, `night`, `satellite`, and `hybrid`.
 
 ## Database
 
@@ -215,7 +217,7 @@ Start the API:
 npm run dev:api
 ```
 
-That listens on port 4000. `GET /api/health` returns ok when Supabase env vars are present.
+That listens on port 4000 and does not restart when files change. `npm --prefix api run dev` is the watch mode. `GET /api/health` returns `{ status: 'ok' }` without checking the database. `GET /api/health/ready` returns 200 only when Supabase answers.
 
 Install the app with Android Studio’s Run button, or from a terminal with a device connected:
 
@@ -246,7 +248,7 @@ Vite serves it at `http://localhost:5173`. Point `WEB_APP_URL` at that origin if
 
 ## Deploy
 
-`render.yaml` deploys only `api/`. Render runs `npm ci` and `node index.js`, and checks `/api/health`. Set the API secrets on the Render service. The blueprint does not copy `api/.env`.
+`render.yaml` deploys only `api/`. Render runs `npm ci` and `node index.js`, and checks `/api/health`. Set the API secrets on the Render service, including `AZURE_MAPS_SUBSCRIPTION_KEY`. The blueprint does not copy `api/.env`.
 
 A git push updates the API only after Render builds that branch. It does not update an already installed phone app. Ride cards, the place box, and the phone’s time zone ship inside the app binary. Rebuild and reinstall the app after changing `API_URL` or assistant UI.
 
@@ -256,7 +258,7 @@ If the new app talks to an old API, chat fails because the old API rejects the e
 
 ## Maps, translator, and realtime
 
-- Maps: [docs/maps.md](docs/maps.md). The phone uses Amazon Location. The API uses the same provider only for assistant geocoding and optional route detour.
+- Maps: [docs/maps.md](docs/maps.md). One Azure Maps account serves Render tiles, Search, and Route. MapLibre Native draws the phone map and MapLibre GL JS draws the admin map. The API uses the same account for assistant geocoding and the optional driving-route detour. The pilot account is `rideloopmaps` (Gen2, SKU G2) in resource group `rideloop-rg`. The group is in Central India. The account is in East US, which is one of the regions Azure Maps allows.
 - Voice translator: [docs/voice-translator.md](docs/voice-translator.md). One Murf key on the API covers recognition, translation, and speech.
 - Ride realtime: [docs/ride-realtime-deployment.md](docs/ride-realtime-deployment.md).
 - Impact analytics: [docs/analytics.md](docs/analytics.md).
@@ -268,7 +270,8 @@ If the new app talks to an old API, chat fails because the old API rejects the e
 | `npm start` | Metro bundler. The installed app does not use it. |
 | `npm run android` | Build and install the debug app |
 | `npm run android:release` | Release APK |
-| `npm run dev:api` | API with file watch |
+| `npm run dev:api` | API, no file watch |
+| `npm --prefix api run dev` | API with file watch |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript |
 | `npm --prefix api start` | API without watch |

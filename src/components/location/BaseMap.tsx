@@ -6,6 +6,7 @@ import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import { env } from '@/lib/env';
 import { performanceEvent, performanceNow } from '@/lib/performance';
+import { azureRasterStyle, isUsableAzureKey } from '@/services/maps/azure-maps';
 
 type MapRegion = {
   latitude: number;
@@ -22,19 +23,16 @@ type BaseMapProps = Pick<
   children?: ReactNode;
 };
 
-export function awsMapConfigured(): boolean {
-  return (
-    !!env.awsLocationApiKey &&
-    !env.awsLocationApiKey.startsWith('your-') &&
-    !!env.awsLocationRegion &&
-    !env.awsLocationRegion.startsWith('your-')
-  );
+export function azureMapConfigured(): boolean {
+  return isUsableAzureKey(env.azureMapsSubscriptionKey);
 }
 
-function awsMapStyleUrl(): string {
-  const style = env.awsMapStyleId.startsWith('your-') ? 'Standard' : env.awsMapStyleId || 'Standard';
-  const key = encodeURIComponent(env.awsLocationApiKey);
-  return `https://maps.geo.${env.awsLocationRegion}.amazonaws.com/v2/styles/${encodeURIComponent(style)}/descriptor?key=${key}`;
+function azureMapStyle() {
+  return azureRasterStyle({
+    subscriptionKey: env.azureMapsSubscriptionKey,
+    style: env.azureMapsStyle.startsWith('your-') ? 'road' : env.azureMapsStyle,
+    domain: env.azureMapsDomain,
+  });
 }
 
 export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapComponent(
@@ -60,12 +58,12 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
     setMapError(null);
   };
 
-  if (!awsMapConfigured()) {
+  if (!azureMapConfigured()) {
     return (
       <View style={[style, styles.unavailable]}>
         <Text style={styles.unavailableTitle}>Map preview unavailable</Text>
         <Text style={styles.unavailableText}>
-          Configure AWS_LOCATION_API_KEY to display the AWS map.
+          Configure AZURE_MAPS_SUBSCRIPTION_KEY to display the Azure map.
         </Text>
       </View>
     );
@@ -78,7 +76,7 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
       <Map
         {...props}
         style={StyleSheet.absoluteFill}
-        mapStyle={awsMapStyleUrl()}
+        mapStyle={azureMapStyle()}
         // Hide the MapLibre logo while keeping provider attribution visible.
         attribution
         logo={false}
@@ -87,7 +85,7 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         onDidFailLoadingMap={() => {
           performanceEvent('map.error', { provider: 'maplibre' });
           setMapError(
-            'AWS map tiles could not load. Verify the API key allows geo-maps:* in the configured region.',
+            'Azure Maps tiles could not load. Check the subscription key and that the account allows Render.',
           );
         }}
       >

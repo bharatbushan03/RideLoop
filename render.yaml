@@ -17,3 +17,5 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
+      - key: AZURE_MAPS_SUBSCRIPTION_KEY
+        sync: false

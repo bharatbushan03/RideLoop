@@ -34,7 +34,7 @@ export function VerificationBanner({ contactVerified, accountVerified }: Verific
       </View>
 
       <Text style={styles.disclaimer}>
-        Vehicle/RC and insurance documents are reviewed separately before you can offer a ride.
+        Your vehicle RC is reviewed separately before you can offer a ride.
       </Text>
     </View>
   );

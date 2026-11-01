@@ -1,7 +1,7 @@
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
 import type { RouteEstimate, SelectedLocation } from '@/types/location';
 
-export type MapsProviderKind = 'aws' | 'mock' | 'none';
+export type MapsProviderKind = 'azure' | 'mock' | 'none';
 
 export type MapsService = {
   readonly providerKind: MapsProviderKind;

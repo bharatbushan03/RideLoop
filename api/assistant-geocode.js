@@ -1,31 +1,56 @@
-const INDIA_BIAS = [74.857, 32.7266];
+const INDIA_BIAS = { latitude: 32.7266, longitude: 74.857 };
+const DEFAULT_HOST = 'atlas.microsoft.com';
 
-function coordinatePair(position) {
-  if (!Array.isArray(position) || position.length < 2) return null;
-  const longitude = Number(position[0]);
-  const latitude = Number(position[1]);
-  if (![latitude, longitude].every((value) => Number.isFinite(value))) return null;
-  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
-  if (latitude === 0 && longitude === 0) return null;
-  return { latitude, longitude };
+function azureHost(domain) {
+  const trimmed = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0];
+  if (
+    trimmed === 'atlas.microsoft.com' ||
+    trimmed.endsWith('.atlas.microsoft.com') ||
+    trimmed === 'atlas.azure.us' ||
+    trimmed === 'atlas.azure.cn'
+  ) {
+    return trimmed;
+  }
+  return DEFAULT_HOST;
 }
 
-function placePosition(item) {
-  return coordinatePair(item?.Position || item?.Place?.Position);
+function clientHeaders(clientId) {
+  const trimmed = String(clientId || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(trimmed)) return { Accept: 'application/json' };
+  return { Accept: 'application/json', 'x-ms-client-id': trimmed };
+}
+
+function coordinatePair(latitude, longitude) {
+  const lat = Number(latitude);
+  const lon = Number(longitude);
+  if (![lat, lon].every((value) => Number.isFinite(value))) return null;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  if (lat === 0 && lon === 0) return null;
+  return { latitude: lat, longitude: lon };
 }
 
 export function createGeocoder({ env = process.env, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
-  const apiKey = env.AWS_LOCATION_API_KEY?.trim() || '';
-  const region = env.AWS_LOCATION_REGION?.trim() || '';
-  const configured = Boolean(apiKey && region && !apiKey.startsWith('your-'));
+  const apiKey = env.AZURE_MAPS_SUBSCRIPTION_KEY?.trim() || '';
+  const host = azureHost(env.AZURE_MAPS_DOMAIN);
+  const headers = clientHeaders(env.AZURE_MAPS_CLIENT_ID);
+  const configured = Boolean(apiKey && !apiKey.startsWith('your-'));
 
-  async function post(service, path, body) {
-    const url = `https://${service}.geo.${region}.amazonaws.com${path}?key=${encodeURIComponent(apiKey)}`;
+  async function get(path, params) {
+    const url = new URL(`https://${host}${path}`);
+    url.searchParams.set('api-version', '1.0');
+    for (const [key, value] of Object.entries(params)) {
+      if (value != null && value !== '') url.searchParams.set(key, String(value));
+    }
+    url.searchParams.set('subscription-key', apiKey);
     const response = await fetchImpl(url, {
-      method: 'POST',
+      method: 'GET',
       redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers,
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
@@ -47,30 +72,33 @@ export function createGeocoder({ env = process.env, fetchImpl = fetch, timeoutMs
         error.code = 'GEOCODE_NOT_CONFIGURED';
         throw error;
       }
-      const payload = await post('places', '/v2/geocode', {
-        QueryText: text,
-        MaxResults: 1,
-        BiasPosition: INDIA_BIAS,
-        Filter: { IncludeCountries: ['IND'] },
+      const payload = await get('/search/fuzzy/json', {
+        query: text,
+        limit: 1,
+        countrySet: 'IN',
+        lat: INDIA_BIAS.latitude,
+        lon: INDIA_BIAS.longitude,
+        language: 'en-US',
       });
-      const item = payload?.ResultItems?.[0];
-      const position = placePosition(item);
+      const item = payload?.results?.[0];
+      const position = coordinatePair(item?.position?.lat, item?.position?.lon);
       if (!position) return null;
-      const label = item?.Title || item?.Address?.Label || item?.Place?.Address?.Label || text;
+      const label = item?.address?.freeformAddress || item?.poi?.name || text;
       return { ...position, label: String(label).slice(0, 200) };
     },
     async routeMeters(points) {
       if (!configured || !Array.isArray(points) || points.length < 2) return null;
-      const origin = points[0];
-      const destination = points[points.length - 1];
-      const waypoints = points.slice(1, -1).map((point) => ({ Position: [point.longitude, point.latitude] }));
-      const payload = await post('routes', '/v2/routes', {
-        Origin: [origin.longitude, origin.latitude],
-        Destination: [destination.longitude, destination.latitude],
-        ...(waypoints.length ? { Waypoints: waypoints } : {}),
-        TravelMode: 'Car',
+      const query = points
+        .map((point) => coordinatePair(point?.latitude, point?.longitude))
+        .filter(Boolean)
+        .map((point) => `${point.latitude},${point.longitude}`)
+        .join(':');
+      if (query.split(':').length < 2) return null;
+      const payload = await get('/route/directions/json', {
+        query,
+        travelMode: 'car',
       });
-      const distance = payload?.Routes?.[0]?.Summary?.Distance;
+      const distance = payload?.routes?.[0]?.summary?.lengthInMeters;
       return typeof distance === 'number' && distance > 0 ? distance : null;
     },
   };

@@ -27,7 +27,7 @@ Verified application guide:
   role-gated admin console; members cannot access administrative controls through this assistant.
 - Membership is tied to an active registered organization and pilot access. Accounts are
   invited/provisioned by administrators. Completing registration verifies the account.
-  Offering rides separately requires approval of vehicle/RC and insurance documents.
+  Offering rides separately requires approval of the vehicle RC. Insurance is not required.
 - Find Ride: select pickup, destination, direction and departure window. Results are limited
   to compatible available rides in your organization and honor blocking and verification.
   Matching ranks eligible candidates using route/pickup/destination proximity, time fit,

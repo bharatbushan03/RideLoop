@@ -111,8 +111,8 @@ export function VerificationsPage() {
           {orgId ? 'Organization offer ride document review' : 'Offer ride document review'}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Review vehicle details/RC and insurance documents submitted from the mobile app. Both
-          documents must be approved before a member can publish a ride.
+          Review vehicle details and RC documents submitted from the mobile app. An approved RC is
+          enough for a member to publish a ride. Insurance is not required.
         </p>
       </header>
 

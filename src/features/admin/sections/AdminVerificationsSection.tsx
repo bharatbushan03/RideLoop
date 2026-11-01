@@ -74,9 +74,9 @@ export function AdminVerificationsSection() {
     <View style={styles.container}>
       <Text style={styles.sectionTitle}>Offer Ride Document Review</Text>
       <Text style={styles.subtitle}>
-        Review vehicle details, registration certificates (RC), and insurance policies submitted
-        from the mobile app. Approve each document only after checking the uploaded file and
-        details. Both approved documents are required before the member can offer a ride.
+        Review vehicle details and registration certificates (RC) submitted from the mobile app.
+        Approve a vehicle only after checking the uploaded file and details. An approved RC is
+        enough to offer a ride. Insurance is not required.
       </Text>
 
       {/* Filter Tabs */}

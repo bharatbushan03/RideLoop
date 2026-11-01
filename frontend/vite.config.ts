@@ -27,13 +27,17 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_API_URL': JSON.stringify(local.VITE_API_URL || ''),
       'import.meta.env.VITE_ADMIN_DEV_OPEN': JSON.stringify(local.VITE_ADMIN_DEV_OPEN || ''),
       'import.meta.env.VITE_PERF_LOGGING': JSON.stringify(local.VITE_PERF_LOGGING || ''),
-      'import.meta.env.VITE_AWS_MAP_STYLE_ID': JSON.stringify(local.VITE_AWS_MAP_STYLE_ID || ''),
-      'import.meta.env.VITE_AWS_LOCATION_REGION': JSON.stringify(local.VITE_AWS_LOCATION_REGION || ''),
-      'import.meta.env.VITE_AWS_LOCATION_PLACE_INDEX_NAME': JSON.stringify(
-        local.VITE_AWS_LOCATION_PLACE_INDEX_NAME || '',
+      'import.meta.env.VITE_AZURE_MAPS_SUBSCRIPTION_KEY': JSON.stringify(
+        local.VITE_AZURE_MAPS_SUBSCRIPTION_KEY || shared.AZURE_MAPS_SUBSCRIPTION_KEY || '',
       ),
-      'import.meta.env.VITE_AWS_LOCATION_API_KEY': JSON.stringify(
-        local.VITE_AWS_LOCATION_API_KEY || '',
+      'import.meta.env.VITE_AZURE_MAPS_CLIENT_ID': JSON.stringify(
+        local.VITE_AZURE_MAPS_CLIENT_ID || shared.AZURE_MAPS_CLIENT_ID || '',
+      ),
+      'import.meta.env.VITE_AZURE_MAPS_DOMAIN': JSON.stringify(
+        local.VITE_AZURE_MAPS_DOMAIN || shared.AZURE_MAPS_DOMAIN || '',
+      ),
+      'import.meta.env.VITE_AZURE_MAPS_STYLE': JSON.stringify(
+        local.VITE_AZURE_MAPS_STYLE || shared.AZURE_MAPS_STYLE || '',
       ),
     },
   };

@@ -5,7 +5,7 @@ export type SelectedLocation = {
   latitude: number;
   longitude: number;
   /** How the coordinates were resolved */
-  source: 'places' | 'geocode' | 'aws' | 'mock';
+  source: 'places' | 'geocode' | 'azure' | 'mock';
 };
 
 export type RouteEstimate = {

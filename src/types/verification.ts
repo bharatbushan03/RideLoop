@@ -4,10 +4,7 @@ export type VerificationProvider = 'manual';
 
 export type DriverVerificationItemType = 'vehicle' | 'insurance';
 
-export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = [
-  'vehicle',
-  'insurance',
-];
+export const DRIVER_VERIFICATION_ITEM_TYPES: DriverVerificationItemType[] = ['vehicle'];
 
 /** Item status as shown to the user. Missing DB row = Not Started. */
 export type DriverVerificationItemStatus = 'not_started' | VerificationStatus;
@@ -48,7 +45,7 @@ export type DriverVerificationItem = {
 export type DriverVerificationState = {
   /** Whether admin-approved offer-a-ride documents are required to publish rides. */
   required: boolean;
-  /** Vehicle/RC and insurance documents are both verified and current. */
+  /** At least one vehicle RC is approved. Insurance is not required. */
   complete: boolean;
   items: DriverVerificationItem[];
 };

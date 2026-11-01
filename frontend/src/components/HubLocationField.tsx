@@ -3,6 +3,14 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import {
+  azureHeaders,
+  azureRasterStyle,
+  azureSearchUrl,
+  azureTileTemplate,
+  readAzureMapConfig,
+} from '../lib/azure-maps';
+
 setWorkerUrl(workerUrl);
 
 export type MapPoint = {
@@ -19,53 +27,22 @@ type HubLocationFieldProps = {
 };
 
 const START = { latitude: 32.7266, longitude: 74.857 };
-const awsRegion = String(import.meta.env.VITE_AWS_LOCATION_REGION || '').trim();
-const configuredMapStyle = String(import.meta.env.VITE_AWS_MAP_STYLE_ID || '').trim();
-const awsMapStyle = configuredMapStyle && !configuredMapStyle.startsWith('your-') ? configuredMapStyle : 'Standard';
-const awsApiKey = String(import.meta.env.VITE_AWS_LOCATION_API_KEY || '').trim();
-const awsConfigured = Boolean(
-  awsRegion &&
-    !awsRegion.startsWith('your-') &&
-    awsApiKey &&
-    !awsApiKey.startsWith('your-'),
-);
+const azureMaps = readAzureMapConfig();
 
-type AwsMapStyle = {
-  sources?: Record<string, { tiles?: string[] }>;
-};
-
-type AwsMapAccessError = Error & {
+type AzureMapAccessError = Error & {
   status?: number;
-  resource?: 'style' | 'tile';
 };
 
-function awsMapStyleUrl(): string {
-  return `https://maps.geo.${awsRegion}.amazonaws.com/v2/styles/${encodeURIComponent(awsMapStyle)}/descriptor?key=${encodeURIComponent(awsApiKey)}`;
-}
-
-function createAwsMapAccessError(status: number, resource: 'style' | 'tile'): AwsMapAccessError {
-  const error = new Error(`AWS map ${resource} request failed (${status}).`) as AwsMapAccessError;
+function createAzureMapAccessError(status: number): AzureMapAccessError {
+  const error = new Error(`Azure Maps tile request failed (${status}).`) as AzureMapAccessError;
   error.status = status;
-  error.resource = resource;
   return error;
 }
 
-async function verifyAwsMapAccess(): Promise<void> {
-  const styleResponse = await fetch(awsMapStyleUrl());
-  if (!styleResponse.ok) {
-    throw createAwsMapAccessError(styleResponse.status, 'style');
-  }
-
-  const style = (await styleResponse.json()) as AwsMapStyle;
-  const tileTemplate = Object.values(style.sources ?? {}).find((source) => source.tiles?.[0])?.tiles?.[0];
-  if (!tileTemplate) {
-    return;
-  }
-
-  const tileUrl = tileTemplate.replace('{z}', '0').replace('{x}', '0').replace('{y}', '0');
-  const tileResponse = await fetch(tileUrl);
+async function verifyAzureMapAccess(): Promise<void> {
+  const tileResponse = await fetch(azureTileTemplate(azureMaps, '0', '0', '0'));
   if (!tileResponse.ok) {
-    throw createAwsMapAccessError(tileResponse.status, 'tile');
+    throw createAzureMapAccessError(tileResponse.status);
   }
 }
 
@@ -88,15 +65,15 @@ function mapErrorDetails(error: unknown): { status?: number; message: string } {
 
 function mapLoadErrorMessage(error: unknown): string {
   const { status, message } = mapErrorDetails(error);
-  if (status === 401 || status === 403 || /not authorized|not authenticated|explicit deny/i.test(message)) {
-    return `AWS map access is denied. Allow geo:GetMap* and geo-maps:GetTile for ${awsRegion}, then restart the admin app.`;
+  if (status === 401 || status === 403 || /invalid subscription|not authorized|not authenticated/i.test(message)) {
+    return 'Azure Maps access is denied. Check the subscription key, then restart the admin app.';
   }
 
   if (/cors|failed to fetch|networkerror/i.test(message)) {
-    return 'The browser could not reach AWS map tiles. Check the API key restrictions and allowed web referrer.';
+    return 'The browser could not reach Azure Maps. Allow this admin origin on the Azure Maps account CORS settings.';
   }
 
-  return 'AWS map failed to load. Check the AWS API key and map style access.';
+  return 'Azure Maps failed to load. Check the subscription key and map style.';
 }
 
 function createPin(): HTMLDivElement {
@@ -106,37 +83,31 @@ function createPin(): HTMLDivElement {
   return element;
 }
 
-type AwsPlaceResult = {
-  PlaceId?: string;
-  Title?: string;
-  Place?: { Label?: string; Position?: [number, number] };
-  Position?: [number, number];
+type AzureSearchResult = {
+  poi?: { name?: string };
+  address?: { freeformAddress?: string };
+  position?: { lat?: number; lon?: number };
 };
 
-async function awsPlaces(path: string, body: Record<string, unknown>) {
-  const response = await fetch(
-    `https://places.geo.${awsRegion}.amazonaws.com${path}?key=${encodeURIComponent(awsApiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
+async function azureSearch(path: string, params: Record<string, string>) {
+  const response = await fetch(azureSearchUrl(azureMaps, path, params), {
+    headers: azureHeaders(azureMaps),
+  });
   if (!response.ok) {
     const detail = await response.text();
-    let message = `AWS Location search failed (${response.status}).`;
+    let message = `Azure Maps search failed (${response.status}).`;
     try {
-      const body = JSON.parse(detail) as { message?: unknown; Message?: unknown };
-      const awsMessage = body.message || body.Message;
-      if (typeof awsMessage === 'string' && awsMessage.trim()) {
-        message = `AWS Location search failed (${response.status}): ${awsMessage}`;
+      const body = JSON.parse(detail) as { error?: { message?: unknown }; message?: unknown };
+      const azureMessage = body.error?.message || body.message;
+      if (typeof azureMessage === 'string' && azureMessage.trim()) {
+        message = `Azure Maps search failed (${response.status}): ${azureMessage}`;
       }
     } catch {
-      // Keep the status-only message when AWS does not return JSON.
+      // Keep the status-only message when Azure Maps does not return JSON.
     }
     throw new Error(message);
   }
-  return (await response.json()) as { ResultItems?: AwsPlaceResult[] };
+  return (await response.json()) as { results?: AzureSearchResult[]; addresses?: Array<{ address?: { freeformAddress?: string } }> };
 }
 
 export function HubLocationField({ hub, onHubChange, point, onPointChange }: HubLocationFieldProps) {
@@ -149,27 +120,34 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
   const [mapError, setMapError] = useState<string | null>(null);
 
   async function searchPlaces(query: string, center?: { latitude: number; longitude: number }) {
-    if (!awsConfigured) {
-      setMapError('AWS Location map is not configured. Set the region and API key.');
+    if (!azureMaps.configured) {
+      setMapError('Azure Maps is not configured. Set the subscription key.');
       return;
     }
     setSearching(true);
     setMapError(null);
     try {
-      const data = await awsPlaces('/v2/suggest', {
-        QueryText: query,
-        MaxResults: 5,
-        AdditionalFeatures: ['Core'],
-        BiasPosition: [center?.longitude ?? START.longitude, center?.latitude ?? START.latitude],
+      const data = await azureSearch('/search/fuzzy/json', {
+        query,
+        typeahead: 'true',
+        limit: '5',
+        language: 'en-US',
+        lat: String(center?.latitude ?? START.latitude),
+        lon: String(center?.longitude ?? START.longitude),
       });
-      const places = (data.ResultItems ?? []).flatMap((result) => {
-        const [longitude, latitude] = result.Position ?? result.Place?.Position ?? [];
+      const places = (data.results ?? []).flatMap((result) => {
+        const latitude = result.position?.lat;
+        const longitude = result.position?.lon;
         if (typeof latitude !== 'number' || typeof longitude !== 'number') return [];
+        const name = result.poi?.name?.trim();
+        const address = result.address?.freeformAddress?.trim();
         return [
           {
             latitude,
             longitude,
-            label: result.Title || result.Place?.Label || 'Selected location',
+            label: name && address && !address.toLowerCase().startsWith(name.toLowerCase())
+              ? `${name}, ${address}`
+              : address || name || 'Selected location',
           },
         ];
       });
@@ -184,17 +162,17 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
   }
 
   async function reverseGeocode(latitude: number, longitude: number) {
-    if (!awsConfigured) return { latitude, longitude, label: 'Selected location' };
+    if (!azureMaps.configured) return { latitude, longitude, label: 'Selected location' };
     try {
-      const data = await awsPlaces('/v2/reverse-geocode', {
-        QueryPosition: [longitude, latitude],
-        MaxResults: 1,
+      const data = await azureSearch('/search/address/reverse/json', {
+        query: `${latitude},${longitude}`,
+        language: 'en-US',
       });
-      const result = data.ResultItems?.[0];
+      const result = data.addresses?.[0];
       return {
         latitude,
         longitude,
-        label: result?.Title || result?.Place?.Label || 'Selected location',
+        label: result?.address?.freeformAddress || 'Selected location',
       };
     } catch {
       return { latitude, longitude, label: 'Selected location' };
@@ -222,8 +200,8 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
     const node = mapNode.current;
     if (!node) return undefined;
 
-    if (!awsConfigured) {
-      setMapError('AWS Location map is not configured. Set the region and API key.');
+    if (!azureMaps.configured) {
+      setMapError('Azure Maps is not configured. Set the subscription key.');
       return undefined;
     }
 
@@ -231,13 +209,13 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
     let map: MapLibreMap | null = null;
     let resizeTimer: number | undefined;
 
-    void verifyAwsMapAccess()
+    void verifyAzureMapAccess()
       .then(() => {
         if (disposed) return;
 
         map = new MapLibreMap({
           container: node,
-          style: awsMapStyleUrl(),
+          style: azureRasterStyle(azureMaps),
           center: [START.longitude, START.latitude],
           zoom: 12,
         });

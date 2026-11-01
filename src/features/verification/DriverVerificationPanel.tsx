@@ -55,7 +55,7 @@ export function DriverVerificationPanel() {
       <Card title="Verification Progress">
         <Text style={styles.body} numberOfLines={3} ellipsizeMode="tail">
           {driver.required
-            ? 'To offer rides in GreenCommute, submit your vehicle details and RC plus your insurance document. An admin reviews each submission before you can publish a ride.'
+            ? 'To offer rides in GreenCommute, submit your vehicle details and RC. An admin reviews the RC before you can publish a ride.'
             : 'Offer-a-ride document approval is currently unavailable.'}
         </Text>
 
@@ -77,7 +77,7 @@ export function DriverVerificationPanel() {
       </Card>
 
       {/* Verification Items Card */}
-      <Card title="Vehicle & Insurance Documents">
+      <Card title="Vehicle RC">
         {driver.items.map((item, index) => {
           const itemIndex = index + 1;
           const isVerified = item.status === 'verified';

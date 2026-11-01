@@ -15,7 +15,7 @@ import {
 } from '@maplibre/maplibre-react-native';
 import type { NativeSyntheticEvent } from 'react-native';
 
-import { awsMapConfigured, BaseMap } from '@/components/location/BaseMap';
+import { azureMapConfigured, BaseMap } from '@/components/location/BaseMap';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -60,7 +60,7 @@ export function MapLocationPicker({
   const [isLocating, setIsLocating] = useState(false);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasAwsMap = awsMapConfigured();
+  const hasLiveMap = azureMapConfigured();
 
   const region = start
     ? { ...DEFAULT_REGION, latitude: start.latitude, longitude: start.longitude }
@@ -106,8 +106,8 @@ export function MapLocationPicker({
 
   const handleUseCurrentLocation = async () => {
     setError(null);
-    if (!hasAwsMap) {
-      setError('Configure AWS_LOCATION_API_KEY to use the map.');
+    if (!hasLiveMap) {
+      setError('Configure AZURE_MAPS_SUBSCRIPTION_KEY to use the map.');
       return;
     }
 
@@ -181,7 +181,7 @@ export function MapLocationPicker({
       </View>
       <Pressable
         onPress={() => void handleUseCurrentLocation()}
-        disabled={isLocating || !hasAwsMap}
+        disabled={isLocating || !hasLiveMap}
         accessibilityRole="button"
         accessibilityLabel="Use my current location"
         style={styles.locationButton}
@@ -189,9 +189,9 @@ export function MapLocationPicker({
         <Text style={styles.locationButtonText}>
           {isLocating
             ? 'Finding your location...'
-            : hasAwsMap
+            : hasLiveMap
               ? 'Use my current location'
-              : 'AWS map key required'}
+              : 'Azure Maps key required'}
         </Text>
       </Pressable>
       <View style={styles.mapContainer}>
