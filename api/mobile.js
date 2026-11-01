@@ -14,6 +14,7 @@ import { impactSummaryForRides, unwrapImpactQuery } from './impact-service.js';
 import { leaderboardRows } from './gamification.js';
 import { assertRideId, validateLocationInput } from './realtime.js';
 import { instrumentedFetch } from './performance.js';
+import { safeClientMessage } from './security.js';
 import { registerChatbotRoutes } from './chatbot.js';
 import { TRANSLATOR_LANGUAGES } from './translator-languages.js';
 import { registerTranslatorRoutes } from './translator.js';
@@ -377,7 +378,7 @@ export function errorStatus(error) {
 
 function errorMessage(error) {
   if (error?.code === 'PGRST116') return 'Resource not found.';
-  return error?.message || 'Request failed.';
+  return safeClientMessage(error?.message);
 }
 
 function sendError(res, error) {

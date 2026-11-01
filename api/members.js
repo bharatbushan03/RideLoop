@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { orgAdminRegisterUrl, sendInvitationEmail, sendOrgAdminSetupEmail } from './mail.js';
+import { escapeIlike, safeClientMessage } from './security.js';
 
 const ROLE_HINTS = new Set(['rider', 'driver', 'both']);
 const STAFF_ROLES = new Set(['user', 'moderator', 'admin']);
@@ -91,7 +92,7 @@ async function profileByEmail(supabase, email) {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, email, full_name, account_status, organization_id')
-    .ilike('email', email)
+    .ilike('email', escapeIlike(email))
     .limit(1);
   if (error) throw error;
   return data?.[0] ?? null;
@@ -173,15 +174,32 @@ export async function lookupInvitation(supabase, email) {
   const { data, error } = await supabase
     .from('pilot_invitations')
     .select('status, expires_at, uses, max_uses, email')
-    .ilike('email', email)
+    .ilike('email', escapeIlike(email))
     .eq('status', 'pending');
   if (error) throw error;
   return { invitationRequired: (data ?? []).some((row) => invitationStillOpen(row)) };
 }
 
+/**
+ * A code can start a session only on a still-open invite. Used codes are not a
+ * second password. An unbound code cannot take over an account that already exists.
+ */
+export function assessInvitationRedeem(invite, email, existingProfile) {
+  const invalid = { ok: false, error: 'That invitation code is not valid.', status: 400 };
+  if (!invite || invite.status === 'revoked' || invite.status === 'expired') return invalid;
+  if (invite.email && invite.email.toLowerCase() !== email) return invalid;
+  if (!invitationStillOpen(invite)) return invalid;
+  if (!invite.email && existingProfile) return invalid;
+  if (existingProfile && ['suspended', 'banned'].includes(existingProfile.account_status)) {
+    return { ok: false, error: 'This account cannot sign in.', status: 403 };
+  }
+  return { ok: true };
+}
+
 export async function redeemInvitation(supabase, email, code) {
+  const normalizedEmail = normalizeEmail(email);
   const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
-  if (!validEmail(email) || !normalizedCode) {
+  if (!validEmail(normalizedEmail) || !normalizedCode) {
     return { error: 'Email and invitation code are required.', status: 400 };
   }
   const { data: invite, error } = await supabase
@@ -190,42 +208,55 @@ export async function redeemInvitation(supabase, email, code) {
     .eq('code', normalizedCode)
     .maybeSingle();
   if (error) throw error;
-  if (!invite || invite.status === 'revoked' || invite.status === 'expired') {
+
+  const profile = await profileByEmail(supabase, normalizedEmail);
+  const decision = assessInvitationRedeem(invite, normalizedEmail, profile);
+  if (!decision.ok) return { error: decision.error, status: decision.status };
+
+  const previousUses = Number(invite.uses || 0);
+  const nextUses = previousUses + 1;
+  const maxUses = Number(invite.max_uses || 1);
+  const { data: consumed, error: updateError } = await supabase
+    .from('pilot_invitations')
+    .update({
+      status: nextUses >= maxUses ? 'used' : 'pending',
+      uses: nextUses,
+      used_at: new Date().toISOString(),
+      used_by_user_id: profile?.id ?? null,
+    })
+    .eq('id', invite.id)
+    .eq('status', 'pending')
+    .eq('uses', previousUses)
+    .select('id')
+    .maybeSingle();
+  if (updateError) throw updateError;
+  if (!consumed) {
     return { error: 'That invitation code is not valid.', status: 400 };
   }
-  if (invite.email && invite.email.toLowerCase() !== email) {
-    return { error: 'This code belongs to a different email.', status: 400 };
-  }
 
-  const firstUse = invitationStillOpen(invite);
-  const returningMember = invite.status === 'used';
-  if (!firstUse && !returningMember) {
-    return { error: 'That invitation code is not valid.', status: 400 };
-  }
-
-  const profile = await profileByEmail(supabase, email);
-  if (profile && ['suspended', 'banned'].includes(profile.account_status)) {
-    return { error: 'This account cannot sign in.', status: 403 };
-  }
-
-  const linked = await supabase.auth.admin.generateLink({ type: 'magiclink', email });
+  const linked = await supabase.auth.admin.generateLink({
+    type: 'magiclink',
+    email: normalizedEmail,
+  });
   if (linked.error || !linked.data?.properties?.hashed_token) {
-    return { error: linked.error?.message || 'Could not start the session.', status: 400 };
-  }
-
-  const userId = linked.data.user?.id || profile?.id || (await authUserId(email));
-  if (firstUse) {
-    const { error: updateError } = await supabase
+    await supabase
       .from('pilot_invitations')
       .update({
-        status: 'used',
-        uses: Number(invite.uses || 0) + 1,
-        used_at: new Date().toISOString(),
-        used_by_user_id: userId,
+        status: 'pending',
+        uses: previousUses,
+        used_at: null,
+        used_by_user_id: null,
       })
-      .eq('id', invite.id)
-      .eq('status', 'pending');
-    if (updateError) throw updateError;
+      .eq('id', invite.id);
+    return { error: 'Could not start the session.', status: 400 };
+  }
+
+  const userId = linked.data.user?.id || profile?.id || (await authUserId(normalizedEmail));
+  if (userId && userId !== profile?.id) {
+    await supabase
+      .from('pilot_invitations')
+      .update({ used_by_user_id: userId })
+      .eq('id', invite.id);
   }
 
   if (userId) {
@@ -326,7 +357,7 @@ async function createOrgAdmin(supabase, fields) {
     };
   } catch (err) {
     if (createdThisCall) await supabase.auth.admin.deleteUser(userId);
-    return { error: err.message || 'Could not create the organization admin.', status: 400 };
+    return { error: safeClientMessage(err.message), status: 400 };
   }
 }
 
@@ -379,7 +410,7 @@ export async function completeOrgAdminPassword(supabase, email, token, password)
       password_setup_expires: '',
     },
   });
-  if (updateError) return { error: updateError.message || 'Could not save the password.', status: 400 };
+  if (updateError) return { error: 'Could not save the password.', status: 400 };
 
   const { error: activateError } = await supabase
     .from('profiles')
@@ -555,7 +586,7 @@ export async function createMember(supabase, admin, body) {
   } catch (err) {
     await supabase.from('pilot_invitations').delete().eq('id', invite.id);
     if (userId) await supabase.auth.admin.deleteUser(userId);
-    return { error: err.message || 'Could not create the member.', status: 400 };
+    return { error: safeClientMessage(err.message), status: 400 };
   }
 }
 
@@ -624,7 +655,7 @@ export async function createMembersBulk(supabase, admin, body) {
         full_name: row.full_name,
         email: row.email,
         status: 'failed',
-        message: error instanceof Error ? error.message : 'Could not create the member.',
+        message: safeClientMessage(error instanceof Error ? error.message : ''),
       });
     }
   }

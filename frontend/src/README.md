@@ -4,7 +4,7 @@ Reads the same Supabase project as the mobile app, through the API in `../api`.
 
 ```bash
 cp ../api/.env.example ../api/.env   # API-only: SUPABASE_URL + both Supabase keys + WEB_APP_URL
-cp .env.example .env                 # VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+cp .env.example .env                 # VITE_API_URL only. Supabase and map keys stay in ../api/.env
 npm --prefix ../api install && npm --prefix ../api start
 npm install && npm run dev
 ```

@@ -1,10 +1,5 @@
 import { env } from '@/lib/env';
-import {
-  AZURE_MAPS_INDIA_BIAS,
-  azureClientIdHeader,
-  azureServiceUrl,
-  isUsableAzureKey,
-} from '@/services/maps/azure-maps';
+import { AZURE_MAPS_INDIA_BIAS, mapGatewayUrl } from '@/services/maps/azure-maps';
 import { MapsApiError } from '@/services/maps/errors';
 import type { MapsService } from '@/services/maps/types';
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
@@ -78,23 +73,15 @@ export function azureRouteSummaryToEstimate(summary?: AzureRouteSummary): RouteE
 export class AzureMapsProvider implements MapsService {
   readonly providerKind = 'azure' as const;
   readonly isMock = false;
-  private readonly subscriptionKey = env.azureMapsSubscriptionKey;
-  private readonly domain = env.azureMapsDomain;
-  private readonly headers = {
-    Accept: 'application/json',
-    ...azureClientIdHeader(env.azureMapsClientId),
-  };
+  private readonly headers = { Accept: 'application/json' };
   private readonly places = new Map<string, PlaceDetails>();
 
   isConfigured(): boolean {
-    return isUsableAzureKey(this.subscriptionKey);
+    return env.apiUrl.trim().length > 0;
   }
 
   private url(path: string, params: Record<string, string | number | boolean>): string {
-    return azureServiceUrl(path, params, {
-      subscriptionKey: this.subscriptionKey,
-      domain: this.domain,
-    });
+    return mapGatewayUrl(env.apiUrl, path, params);
   }
 
   private remember(details: PlaceDetails): void {

@@ -7,7 +7,7 @@ import { typography } from '@/constants/typography';
 
 /** Shown in local dev to point developers at Mailpit for email OTP. */
 export function LocalDevAuthHint() {
-  if (!env.isDev || !env.supabaseUrl.includes('127.0.0.1')) {
+  if (!env.isDev || !env.supabaseUrl.includes('127.0.0.1:54321')) {
     return null;
   }
 

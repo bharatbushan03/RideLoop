@@ -107,7 +107,7 @@ export function MapLocationPicker({
   const handleUseCurrentLocation = async () => {
     setError(null);
     if (!hasLiveMap) {
-      setError('Configure AZURE_MAPS_SUBSCRIPTION_KEY to use the map.');
+      setError('Set API_URL so the app can load maps through the API.');
       return;
     }
 
@@ -191,7 +191,7 @@ export function MapLocationPicker({
             ? 'Finding your location...'
             : hasLiveMap
               ? 'Use my current location'
-              : 'Azure Maps key required'}
+              : 'API URL required'}
         </Text>
       </Pressable>
       <View style={styles.mapContainer}>

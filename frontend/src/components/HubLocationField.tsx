@@ -66,14 +66,14 @@ function mapErrorDetails(error: unknown): { status?: number; message: string } {
 function mapLoadErrorMessage(error: unknown): string {
   const { status, message } = mapErrorDetails(error);
   if (status === 401 || status === 403 || /invalid subscription|not authorized|not authenticated/i.test(message)) {
-    return 'Azure Maps access is denied. Check the subscription key, then restart the admin app.';
+    return 'Map access was denied. Check the map configuration on the API.';
   }
 
   if (/cors|failed to fetch|networkerror/i.test(message)) {
-    return 'The browser could not reach Azure Maps. Allow this admin origin on the Azure Maps account CORS settings.';
+    return 'The browser could not reach the map service.';
   }
 
-  return 'Azure Maps failed to load. Check the subscription key and map style.';
+  return 'Maps failed to load. Check that the API is running and maps are configured there.';
 }
 
 function createPin(): HTMLDivElement {
@@ -91,7 +91,7 @@ type AzureSearchResult = {
 
 async function azureSearch(path: string, params: Record<string, string>) {
   const response = await fetch(azureSearchUrl(azureMaps, path, params), {
-    headers: azureHeaders(azureMaps),
+    headers: azureHeaders(),
   });
   if (!response.ok) {
     const detail = await response.text();
@@ -121,7 +121,7 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
 
   async function searchPlaces(query: string, center?: { latitude: number; longitude: number }) {
     if (!azureMaps.configured) {
-      setMapError('Azure Maps is not configured. Set the subscription key.');
+      setMapError('Maps are unavailable until the API is running.');
       return;
     }
     setSearching(true);
@@ -201,7 +201,7 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
     if (!node) return undefined;
 
     if (!azureMaps.configured) {
-      setMapError('Azure Maps is not configured. Set the subscription key.');
+      setMapError('Maps are unavailable until the API is running.');
       return undefined;
     }
 

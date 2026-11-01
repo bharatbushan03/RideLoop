@@ -42,12 +42,12 @@ Other member features:
 
 - Email and phone sign-in, organization join, and pilot allow-list checks.
 - Identity and driver-document verification before a member can publish a ride.
-- Azure Maps Search, Route, and Render tiles. MapLibre draws those tiles on the phone. The “TomTom” credit is the basemap supplier named by Azure Maps, not a second map SDK. Set `MAPS_USE_MOCK=true` to run without a map key.
+- Azure Maps Search, Route, and Render tiles. MapLibre draws those tiles on the phone. The “TomTom” credit is the basemap supplier named by Azure Maps, not a second map SDK. The Azure Maps key stays on the API. Set `MAPS_USE_MOCK=true` to run without it.
 - In-app notifications and ride realtime updates.
 - Voice translator on an active ride. Speech recognition, translation, and playback stay on the API. The phone only sends audio and plays the result.
 - Safety contacts and blocking.
 
-`API_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` are read from the root `.env` and compiled into the app. Changing them requires a new install. The phone loads that bundled script and does not need the laptop after the USB install finishes.
+`API_URL` is read from the root `.env` and compiled into the app. Changing it requires a new install. Supabase and Azure Maps credentials stay in `api/.env`. The phone loads that bundled script and does not need the laptop after the USB install finishes.
 
 ## Assistant
 
@@ -82,7 +82,7 @@ Rules that the API enforces:
 
 Default ranking weights are pickup proximity 30%, destination and route 30%, departure time 20%, seats 10%, and other preferences 10%. An organization can override them in `organization_mobility_config.matching_weights.assistant`. If that is absent, `ASSISTANT_MATCH_WEIGHTS` in `api/.env` is used. Driving-route detour is applied to the top matches only when the API has Azure Maps Route configured. Otherwise the reply says the match is endpoint proximity.
 
-Typed places are geocoded on the phone when the app has an Azure Maps subscription key. The API geocodes a named place only when `AZURE_MAPS_SUBSCRIPTION_KEY` is set on the server. The phone key is not sent to the API for that.
+Typed places are geocoded through the API. The API calls Azure Maps only when `AZURE_MAPS_SUBSCRIPTION_KEY` is set in `api/.env`.
 
 Chat history is kept for the current app session. Clearing the chat starts a new server session. Server session state expires after 30 minutes and is stored in the API process, not in a new table.
 
@@ -101,9 +101,8 @@ Both consoles can review members, invitations, rides, bookings, reports, verific
 
 ## Security boundaries
 
-- `SUPABASE_SERVICE_ROLE_KEY`, `AZURE_OPENAI_API_KEY`, SMTP credentials, and `MURF_API_KEY` belong in `api/.env` or the host’s environment. They do not belong in the root `.env` or `frontend/.env`.
-- The Azure Maps subscription key is a client key. The phone reads it from the root `.env`, and the admin site reads `VITE_AZURE_MAPS_SUBSCRIPTION_KEY` (or the same root value when that Vite variable is empty). The API keeps its own copy for assistant geocoding and route detour.
-- The mobile client uses the anon key plus the member’s access token. Ride tools use that same user token, so `auth.uid()` and existing RLS still apply.
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_OPENAI_API_KEY`, SMTP credentials, and `MURF_API_KEY` belong in `api/.env` or the host’s environment. They do not belong in the root `.env` or `frontend/.env`.
+- The phone and admin app call Supabase and Azure Maps through the API. The API adds the anon key and the Maps key. Clients send the placeholder `rideloop-public`, and the API refuses a service-role credential. Ride tools still use the member’s access token, so `auth.uid()` and row security still apply.
 - The assistant cannot query arbitrary tables. Public driver fields come from `public_profiles`, which exposes name, avatar, role, rating, and verification. Phone, email, and vehicle plate are not returned on ride cards.
 - `ADMIN_OPEN_ACCESS` skips admin auth. It is for local debugging only. Leave it unset on Render.
 - Do not commit `.env` files.
@@ -132,13 +131,8 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_URL` | Supabase project URL. |
-| `SUPABASE_ANON_KEY` | Anon key. Safe to ship in the app. |
-| `API_URL` | API origin, with no path. A trailing slash is removed. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. |
-| `AZURE_MAPS_SUBSCRIPTION_KEY` | Render tiles, Search, and Route from the phone. |
-| `AZURE_MAPS_CLIENT_ID` | Optional Azure Maps account client ID. |
-| `AZURE_MAPS_DOMAIN` | Optional geography host. Default `atlas.microsoft.com`. |
-| `AZURE_MAPS_STYLE` | Map style. Default `road`. |
+| `API_URL` | API origin, with no path. A trailing slash is removed. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. The phone uses this for auth, data, maps, and realtime. |
+| `AZURE_MAPS_STYLE` | Map style sent to the API. Default `road`. The subscription key stays in `api/.env`. |
 | `MAPS_USE_MOCK` | `true` skips live maps. |
 | `APP_ENV` | `development` or `production`. |
 | `PILOT_NAME` | Label for the closed pilot. |
@@ -148,15 +142,15 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 
 | Variable | Purpose |
 | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Same project as the app. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Admin and worker operations. Never send this to a client. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase project. The API adds the anon key when the phone or admin app calls through it. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin and worker operations. Never put this in the phone or admin env. |
 | `PORT` | Defaults to `4000`. |
 | `CORS_ORIGIN` | Comma-separated browser origins. Empty allows any origin. |
 | `WEB_APP_URL` | Admin site origin used in invitation links. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional invitation email. Without SMTP, Supabase Auth sends the invite. |
 | `DEFAULT_PHONE_COUNTRY_CODE` | Used when a member types a national phone number. |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Assistant. The voice translator does not use these. |
-| `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_MAPS_CLIENT_ID`, `AZURE_MAPS_DOMAIN` | Optional server geocoding and route detour for the assistant. |
+| `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_MAPS_CLIENT_ID`, `AZURE_MAPS_DOMAIN` | Tiles, search, and routing for the phone and admin app, plus assistant geocoding. |
 | `ASSISTANT_MATCH_WEIGHTS` | Optional JSON weight override. |
 | `MURF_API_KEY` | Voice translator. Leave empty until it is configured. |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Used only by `npm run bootstrap:superadmin` inside `api/`. |
@@ -164,7 +158,7 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 
 ### `frontend/.env`
 
-`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL`. If the Vite Supabase variables are empty, the dev server uses `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `frontend/.env` or the root `.env` when that URL contains `.supabase.co`. Leave `VITE_API_URL` empty in local development so Vite proxies `/api` to `http://localhost:4000`. In production it must be the same API origin the phone uses, with no trailing slash. `VITE_ADMIN_DEV_OPEN=true` opens the dashboard without a login and is local only. Optional map settings are `VITE_AZURE_MAPS_SUBSCRIPTION_KEY`, `VITE_AZURE_MAPS_CLIENT_ID`, `VITE_AZURE_MAPS_DOMAIN`, and `VITE_AZURE_MAPS_STYLE`. Empty map settings fall back to the root `.env`. The browser must not receive the service-role key. Map styles are `road` (default), `dark`, `night`, `satellite`, and `hybrid`.
+`VITE_API_URL` is the API origin. Leave it empty in local development so Vite proxies API, auth, database, storage, and realtime requests to `http://localhost:4000`. In production it must be the same API origin the phone uses, with no trailing slash. `VITE_ADMIN_DEV_OPEN=true` opens the dashboard without a login and is local only. `VITE_AZURE_MAPS_STYLE` chooses the map style. Supabase keys and the Azure Maps subscription key stay in `api/.env`.
 
 ## Database
 

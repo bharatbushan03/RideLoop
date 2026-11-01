@@ -1,7 +1,6 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
-import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
@@ -47,10 +46,22 @@ import {
   windowMinutes,
 } from './metrics.js';
 import { registerMobileRoutes, validateAuthContact } from './mobile.js';
+import { registerMapGateway } from './maps-gateway.js';
+import { createSupabaseProxy, PROXY_PREFIXES } from './supabase-gateway.js';
 import { aggregateGreenImpact } from './impact.js';
 import { ensureImpactRecords } from './impact-service.js';
 import { createRideNotificationWorker } from './ride-worker.js';
 import { instrumentedFetch, performanceLoggingEnabled } from './performance.js';
+import {
+  adminOpenAccessEnabled,
+  corsOriginDelegate,
+  createRateLimiter,
+  driverDocumentPath,
+  emailFingerprint,
+  logSecurityEvent,
+  securityHeaders,
+  sessionTokens,
+} from './security.js';
 
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '.env') });
 
@@ -102,29 +113,12 @@ if (new URL(supabaseUrl).hostname.endsWith('onrender.com')) {
   process.exit(1);
 }
 
-const PROXY_PREFIXES = ['/rest', '/auth', '/storage', '/realtime', '/functions'];
-
-function proxySupabase(req, res) {
-  const target = new URL(supabaseUrl);
-  const headers = { ...req.headers, host: target.host };
-  const upstream = https.request(
-    {
-      hostname: target.hostname,
-      port: 443,
-      method: req.method,
-      path: req.originalUrl,
-      headers,
-    },
-    (proxied) => {
-      res.writeHead(proxied.statusCode || 502, proxied.headers);
-      proxied.pipe(res);
-    },
-  );
-  upstream.on('error', () => {
-    if (!res.headersSent) res.status(502).json({ error: 'Supabase is unavailable.' });
-  });
-  req.pipe(upstream);
-}
+const supabaseProxy = createSupabaseProxy({
+  supabaseUrl,
+  anonKey,
+  serviceKey,
+  log: logSecurityEvent,
+});
 
 const origins = (process.env.CORS_ORIGIN || '')
   .split(',')
@@ -132,6 +126,8 @@ const origins = (process.env.CORS_ORIGIN || '')
   .filter(Boolean);
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 const collector = createCollector();
 const orgCache = new Map();
 
@@ -217,13 +213,39 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(cors({ origin: origins.length > 0 ? origins : true }));
+app.use(securityHeaders);
+app.use(
+  cors({
+    origin: corsOriginDelegate(origins, { production: process.env.NODE_ENV === 'production' }),
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'Accept',
+      'X-Request-ID',
+      'apikey',
+      'prefer',
+      'accept-profile',
+      'content-profile',
+      'x-client-info',
+      'x-supabase-api-version',
+      'x-upsert',
+      'x-retry-count',
+      'range',
+    ],
+    exposedHeaders: ['content-range', 'x-supabase-api-version'],
+    maxAge: 600,
+  }),
+);
 for (const prefix of PROXY_PREFIXES) {
-  app.use(prefix, proxySupabase);
+  app.use(prefix, supabaseProxy.middleware);
+}
+if (process.env.ADMIN_OPEN_ACCESS === 'true' && !adminOpenAccessEnabled()) {
+  console.warn('ADMIN_OPEN_ACCESS is ignored unless NODE_ENV=development.');
 }
 // Short PCM turns have a narrowly scoped body limit; other API limits are unchanged.
 app.use('/api/mobile/rides/:id/translator', express.json({ limit: '280kb' }));
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 app.use((error, req, res, next) => {
   if (req.path.startsWith('/api/mobile/assistant') || req.path.includes('/translator')) {
     if (error?.type === 'entity.too.large' || error instanceof SyntaxError) {
@@ -253,7 +275,7 @@ const route = (handler) => async (req, res) => {
   } catch (err) {
     console.error(err);
     if (!res.headersSent) {
-      res.status(500).json({ error: err.message || 'Request failed' });
+      res.status(500).json({ error: 'Request failed' });
     }
   }
 };
@@ -268,7 +290,7 @@ async function requireAdmin(req, res, next) {
   try {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-    if (!token && process.env.ADMIN_OPEN_ACCESS === 'true') {
+    if (!token && adminOpenAccessEnabled()) {
       const { data } = await supabase
         .from('user_roles')
         .select('user_id')
@@ -321,7 +343,7 @@ async function requireAdmin(req, res, next) {
     next();
   } catch (err) {
     console.error(err);
-    if (!res.headersSent) res.status(500).json({ error: err.message || 'Request failed' });
+    if (!res.headersSent) res.status(500).json({ error: 'Request failed' });
   }
 }
 
@@ -352,6 +374,12 @@ async function databaseState() {
   return databaseStatePending;
 }
 
+const authRateLimit = createRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  name: 'auth',
+});
+
 app.get('/', health);
 app.get('/health', health);
 app.get('/api/health', health);
@@ -369,6 +397,7 @@ app.get(
 
 app.post(
   '/api/auth/lookup',
+  authRateLimit,
   route(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     if (!validEmail(email)) {
@@ -381,6 +410,7 @@ app.post(
 
 app.post(
   '/api/auth/org-admin/password',
+  authRateLimit,
   route(async (req, res) => {
     const result = await completeOrgAdminPassword(
       supabase,
@@ -398,6 +428,7 @@ app.post(
 
 app.post(
   '/api/auth/redeem',
+  authRateLimit,
   route(async (req, res) => {
     const result = await redeemInvitation(
       supabase,
@@ -437,6 +468,7 @@ function allowedEmailRedirect(value) {
 
 app.post(
   '/api/admin/auth/login',
+  authRateLimit,
   route(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -450,24 +482,31 @@ app.post(
     });
     const { data, error } = await adminAuth.auth.signInWithPassword({ email, password });
     if (error || !data?.user || !data?.session) {
+      logSecurityEvent('auth.login.failure', { email: emailFingerprint(email) });
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
 
     if (!(await adminLoginAllowed(supabase, email))) {
-      await adminAuth.auth.signOut({ scope: 'local' });
-      res.status(403).json({
-        error: 'This account is not authorized for the admin platform.',
-      });
+      await supabase.auth.admin.signOut(data.session.access_token, 'local');
+      logSecurityEvent('auth.login.denied', { email: emailFingerprint(email) });
+      res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
 
-    res.json({ session: data.session, user: data.user });
+    const session = sessionTokens(data.session);
+    if (!session) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+    logSecurityEvent('auth.login.success', { email: emailFingerprint(email) });
+    res.json({ session });
   }),
 );
 
 app.post(
   '/api/auth/otp',
+  authRateLimit,
   route(async (req, res) => {
     const validation = validateAuthContact(req.body?.channel, req.body?.contact);
     if (validation.error) {
@@ -487,17 +526,19 @@ app.post(
       req.body.channel === 'email'
         ? { email: validation.value, options }
         : { phone: validation.value, options };
-    const { data, error } = await publicAuth.auth.signInWithOtp(payload);
+    const { error } = await publicAuth.auth.signInWithOtp(payload);
     if (error) {
-      res.status(400).json({ error: error.message || 'Could not send the verification code.' });
+      logSecurityEvent('auth.otp.failure', { channel: req.body?.channel === 'phone' ? 'phone' : 'email' });
+      res.status(400).json({ error: 'Could not send the verification code.' });
       return;
     }
-    res.json(data ?? {});
+    res.json({ sent: true });
   }),
 );
 
 app.post(
   '/api/auth/verify',
+  authRateLimit,
   route(async (req, res) => {
     const validation = validateAuthContact(req.body?.channel, req.body?.contact);
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
@@ -514,16 +555,19 @@ app.post(
         ? { email: validation.value, token, type: 'email' }
         : { phone: validation.value, token, type: 'sms' };
     const { data, error } = await publicAuth.auth.verifyOtp(payload);
-    if (error || !data?.user || !data?.session) {
-      res.status(400).json({
-        error: error?.message || 'The verification code is invalid or expired.',
+    const session = sessionTokens(data?.session);
+    if (error || !data?.user || !session) {
+      logSecurityEvent('auth.otp.verify_failure', {
+        channel: req.body?.channel === 'phone' ? 'phone' : 'email',
       });
+      res.status(400).json({ error: 'The verification code is invalid or expired.' });
       return;
     }
-    res.json({ session: data.session, user: data.user });
+    res.json({ session });
   }),
 );
 
+registerMapGateway(app, { env: process.env, createRateLimiter });
 registerMobileRoutes(app, { supabase, serviceSupabase: supabase, supabaseUrl, anonKey });
 
 app.use('/api', (req, res, next) => {
@@ -572,7 +616,7 @@ async function sendPage(res, query, mapRow, req) {
   const { limit, offset } = pageWindow(req.query);
   const { data, error, count } = await query.range(offset, offset + limit - 1);
   if (error) throw error;
-  res.json({ rows: (data ?? []).map(mapRow), total: count ?? 0 });
+  res.json({ rows: await Promise.all((data ?? []).map((row) => mapRow(row))), total: count ?? 0 });
 }
 
 async function countRows(query) {
@@ -1066,6 +1110,25 @@ function mapDriverVerification(row) {
   };
 }
 
+async function signedDriverDocumentUrl(value) {
+  const objectPath = driverDocumentPath(value);
+  if (!objectPath) return null;
+  const { data, error } = await supabase.storage
+    .from('driver-documents')
+    .createSignedUrl(objectPath, 900);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+async function mapDriverVerificationSecure(row) {
+  const mapped = mapDriverVerification(row);
+  const [documentUrl, documentUrlBack] = await Promise.all([
+    signedDriverDocumentUrl(mapped.documentUrl),
+    signedDriverDocumentUrl(mapped.documentUrlBack),
+  ]);
+  return { ...mapped, documentUrl, documentUrlBack };
+}
+
 app.get(
   '/api/driver-verifications',
   route(async (req, res) => {
@@ -1080,7 +1143,7 @@ app.get(
       .in('verification_type', OFFER_RIDE_DOCUMENT_TYPES)
       .order('updated_at', { ascending: false });
     if (orgId) query = query.eq('profile.organization_id', orgId);
-    await sendPage(res, query, mapDriverVerification, req);
+    await sendPage(res, query, mapDriverVerificationSecure, req);
   }),
 );
 
@@ -1167,7 +1230,7 @@ app.patch(
       });
       if (auditError) throw auditError;
     }
-    res.json(mapDriverVerification(updated));
+    res.json(await mapDriverVerificationSecure(updated));
   }),
 );
 
@@ -1723,6 +1786,7 @@ const port = Number(process.env.PORT) || 4000;
 const server = app.listen(port, '0.0.0.0', () => {
   console.warn(`GreenCommute API listening on ${port}`);
 });
+supabaseProxy.attach(server);
 const rideNotificationWorker = createRideNotificationWorker({ client: supabase });
 const metricTimer = setInterval(() => {
   flushMetrics().catch(() => {});

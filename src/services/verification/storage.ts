@@ -8,11 +8,34 @@ export type UploadDocumentOptions = {
   side?: 'front' | 'back';
 };
 
-/**
- * Uploads a verification document image to Supabase Storage.
- * Attempts upload to 'driver-documents' bucket first, and falls back to 'avatars' bucket
- * if 'driver-documents' is not yet initialized in the database.
- */
+function matchesDeclaredType(bytes: Uint8Array, contentType: string): boolean {
+  if (bytes.length < 4) return false;
+  if (contentType === 'application/pdf') {
+    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+  }
+  if (contentType === 'image/png') {
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  }
+  if (contentType === 'image/jpeg') {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (contentType === 'image/webp') {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+  return false;
+}
+
+/** Uploads a driver document to the private driver-documents bucket. */
 export async function uploadDriverDocument({
   userId,
   verificationType,
@@ -32,61 +55,49 @@ export async function uploadDriverDocument({
             ? 'application/pdf'
             : 'image/jpeg';
 
+    if (verificationType !== 'vehicle' && verificationType !== 'insurance') {
+      throw new Error('This document type cannot be uploaded.');
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+      throw new Error('User session not found.');
+    }
+
+    const documentSide = side === 'back' ? 'back' : 'front';
     const timestamp = Date.now();
-    const filename = `${verificationType}_${side}_${timestamp}.${ext}`;
+    const filename = `${verificationType}_${documentSide}_${timestamp}.${ext}`;
 
     const response = await fetch(uri);
     if (!response.ok) {
-      throw new Error(`Failed to read file: ${response.statusText}`);
+      throw new Error('Could not read the selected file.');
     }
 
     const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > 10 * 1024 * 1024) {
+      throw new Error('Documents must be smaller than 10 MB.');
+    }
+    if (!matchesDeclaredType(new Uint8Array(arrayBuffer), contentType)) {
+      throw new Error('Upload a JPEG, PNG, WebP, or PDF document.');
+    }
 
-    // 1. Try 'driver-documents' bucket first
     const primaryPath = `${userId}/${filename}`;
     const { error: primaryError } = await supabase.storage
       .from('driver-documents')
       .upload(primaryPath, arrayBuffer, {
         contentType,
-        upsert: true,
+        upsert: false,
       });
 
-    if (!primaryError) {
-      const { data } = supabase.storage.from('driver-documents').getPublicUrl(primaryPath);
-      if (data?.publicUrl) {
-        return data.publicUrl;
-      }
+    if (primaryError) {
+      throw new Error('Could not upload the document.');
     }
 
-    // 2. Fallback to 'avatars' bucket if driver-documents bucket was not found
-    const isBucketNotFound =
-      primaryError?.message?.toLowerCase().includes('bucket') ||
-      primaryError?.message?.toLowerCase().includes('not found') ||
-      (primaryError as any)?.statusCode === '404' ||
-      (primaryError as any)?.error === 'Bucket not found';
-
-    if (isBucketNotFound) {
-      const fallbackPath = `${userId}/driver-docs-${filename}`;
-      const { error: fallbackError } = await supabase.storage
-        .from('avatars')
-        .upload(fallbackPath, arrayBuffer, {
-          contentType,
-          upsert: true,
-        });
-
-      if (!fallbackError) {
-        const { data } = supabase.storage.from('avatars').getPublicUrl(fallbackPath);
-        if (data?.publicUrl) {
-          return data.publicUrl;
-        }
-      }
-
-      throw new Error(
-        `Storage bucket 'driver-documents' not found. Please create the 'driver-documents' bucket in your Supabase Dashboard under Storage -> New Bucket (Public: ON), or run the latest database migration.`,
-      );
+    const { data: signed, error: signError } = await supabase.storage
+      .from('driver-documents')
+      .createSignedUrl(primaryPath, 60 * 60);
+    if (signError || !signed?.signedUrl) {
+      throw new Error('Could not prepare the document for review.');
     }
-
-    throw new Error(primaryError?.message ?? 'Upload failed');
+    return signed.signedUrl;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown upload error';
     console.warn('[uploadDriverDocument] error:', message);

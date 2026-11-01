@@ -3,7 +3,7 @@ import { performanceEvent, performanceNow } from './performance';
 
 export const apiBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const base = apiBase;
-const devOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+const devOpen = import.meta.env.DEV && import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
 let requestSequence = 0;
 let sessionRead: Promise<string | null> | null = null;
 

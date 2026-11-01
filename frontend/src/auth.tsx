@@ -28,8 +28,9 @@ export function useAdmin() {
   return useContext(AdminContext);
 }
 
-/** Local only. Leave unset in production so the dashboard requires a real admin session. */
-export const adminDevOpen = import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+/** Local Vite dev server only. A production build ignores this flag. */
+export const adminDevOpen =
+  import.meta.env.DEV && import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
 
 export type SignInAudience = 'both' | 'platform' | 'organization';
 

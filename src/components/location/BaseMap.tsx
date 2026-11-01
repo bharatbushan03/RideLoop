@@ -6,7 +6,7 @@ import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import { env } from '@/lib/env';
 import { performanceEvent, performanceNow } from '@/lib/performance';
-import { azureRasterStyle, isUsableAzureKey } from '@/services/maps/azure-maps';
+import { azureRasterStyle } from '@/services/maps/azure-maps';
 
 type MapRegion = {
   latitude: number;
@@ -24,14 +24,13 @@ type BaseMapProps = Pick<
 };
 
 export function azureMapConfigured(): boolean {
-  return isUsableAzureKey(env.azureMapsSubscriptionKey);
+  return env.apiUrl.trim().length > 0;
 }
 
 function azureMapStyle() {
   return azureRasterStyle({
-    subscriptionKey: env.azureMapsSubscriptionKey,
+    apiUrl: env.apiUrl,
     style: env.azureMapsStyle.startsWith('your-') ? 'road' : env.azureMapsStyle,
-    domain: env.azureMapsDomain,
   });
 }
 
@@ -63,7 +62,7 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
       <View style={[style, styles.unavailable]}>
         <Text style={styles.unavailableTitle}>Map preview unavailable</Text>
         <Text style={styles.unavailableText}>
-          Configure AZURE_MAPS_SUBSCRIPTION_KEY to display the Azure map.
+          Set API_URL so the app can load maps through the API.
         </Text>
       </View>
     );

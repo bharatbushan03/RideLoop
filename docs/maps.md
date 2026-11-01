@@ -38,31 +38,28 @@ or sovereign host such as `us.atlas.microsoft.com`, `eu.atlas.microsoft.com`, `a
 or `atlas.azure.cn`. Local authentication on the Maps account must stay enabled, because the
 phone, admin site, and API authenticate with the subscription key.
 
-Create the account in the Azure portal, open Authentication, and copy the primary key. The client
-ID on that page is optional. When it is set, Search and Route requests include it. Tile requests
-authenticate with the subscription key in the tile URL, which is how MapLibre loads Render tiles.
+Create the account in the Azure portal, open Authentication, and copy the primary key into `api/.env`.
+The client ID on that page is optional. When it is set on the API, Search and Route requests include it.
+The phone and admin app request tiles from the API. The API adds the subscription key when it calls Azure Maps.
 
 ## Environment variables
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `AZURE_MAPS_SUBSCRIPTION_KEY` | Yes | Primary key for Render, Search, and Route. |
-| `AZURE_MAPS_CLIENT_ID` | No | Azure Maps account client ID (`x-ms-client-id`). |
-| `AZURE_MAPS_DOMAIN` | No | Geography host. Defaults to `atlas.microsoft.com`. |
-| `AZURE_MAPS_STYLE` | No | `road` (default), `dark`, `night`, `satellite`, or `hybrid`. |
+| `AZURE_MAPS_SUBSCRIPTION_KEY` | Yes, in `api/.env` | Primary key for Render, Search, and Route. The phone and admin app do not receive it. |
+| `AZURE_MAPS_CLIENT_ID` | No, in `api/.env` | Azure Maps account client ID (`x-ms-client-id`). |
+| `AZURE_MAPS_DOMAIN` | No, in `api/.env` | Geography host. Defaults to `atlas.microsoft.com`. |
+| `AZURE_MAPS_STYLE` | No, in the root `.env` | `road` (default), `dark`, `night`, `satellite`, or `hybrid`. |
 | `MAPS_USE_MOCK` | No | Set `true` to force the mock provider in local development. |
 | `APP_ENV` | No | `development` or `production`. Leave `MAPS_USE_MOCK` unset in production. |
 
-The mobile app, admin site, and API use different environment files:
+The phone, admin site, and API do not share the Maps key:
 
-- Mobile: set the variables above in the repository root `.env`. Babel inlines them into the app, so restart Metro after a change and reinstall the app.
-- Admin web: set `VITE_AZURE_MAPS_SUBSCRIPTION_KEY`, and optionally `VITE_AZURE_MAPS_CLIENT_ID`, `VITE_AZURE_MAPS_DOMAIN`, and `VITE_AZURE_MAPS_STYLE`, in `frontend/.env`. If those are empty, the Vite dev server falls back to the root `.env` values. Restart Vite after changing them.
-- API: set `AZURE_MAPS_SUBSCRIPTION_KEY` in `api/.env` or on the Render service. The assistant uses it for geocoding and driving-route detour. Leave it empty to require coordinates from the phone.
+- Mobile: set `API_URL` and, optionally, `AZURE_MAPS_STYLE` and `MAPS_USE_MOCK` in the repository root `.env`. Babel inlines `API_URL`, so restart Metro after a change and reinstall the app.
+- Admin web: set `VITE_API_URL` and, optionally, `VITE_AZURE_MAPS_STYLE` in `frontend/.env`. Leave `VITE_API_URL` empty in local development so Vite proxies map and Supabase traffic to the API.
+- API: set `AZURE_MAPS_SUBSCRIPTION_KEY` in `api/.env` or on the Render service. The same key serves tiles, search, routing, and assistant geocoding. Leave it empty to disable live maps.
 
-The phone and admin keys are visible to those clients. Keep a separate key in `api/.env` when the
-server key should not ship in a bundle. Azure Maps primary and secondary keys can be split that way.
-Add the admin site origin to the Azure Maps account CORS allowed origins so the browser can call
-Search and load tiles.
+The subscription key is not compiled into the phone or the admin bundle. Map tile requests are rate-limited on the API because the map renderer cannot attach a user session.
 
 ## Providers
 
@@ -103,11 +100,9 @@ Shows the Azure map, start and destination markers, route line, and distance est
 
 ## Local development
 
-Configure `AZURE_MAPS_SUBSCRIPTION_KEY` in `.env`. Use `AZURE_MAPS_STYLE=road` for the default
-road tiles.
+Configure `AZURE_MAPS_SUBSCRIPTION_KEY` in `api/.env`. Use `AZURE_MAPS_STYLE=road` in the root `.env` for the default road tiles.
 
-For the admin dashboard, configure the corresponding `VITE_AZURE_MAPS_*` values in
-`frontend/.env`, or rely on the root `.env` fallback, and restart the Vite dev server.
+Start the API, then start the admin dashboard. The dashboard reads maps through `VITE_API_URL`.
 
 For offline development, set:
 

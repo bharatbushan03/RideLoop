@@ -23,27 +23,21 @@ function optionalEnv(value: string | undefined, fallback: string): string {
 
 const rawAppEnv = optionalEnv(process.env.APP_ENV, 'development');
 
+/** Placeholder sent by the phone. The API replaces it with the Supabase anon key. */
+export const PUBLIC_SUPABASE_KEY = 'rideloop-public';
+
 export const env = {
-  supabaseUrl: optionalEnv(process.env.SUPABASE_URL, 'http://localhost:4000'),
-  supabaseAnonKey: optionalEnv(process.env.SUPABASE_ANON_KEY, 'your-anon-key'),
+  supabaseUrl: optionalEnv(process.env.API_URL, ''),
+  supabaseAnonKey: PUBLIC_SUPABASE_KEY,
   apiUrl: optionalEnv(process.env.API_URL, ''),
   mapsUseMock: optionalEnv(process.env.MAPS_USE_MOCK, 'false') === 'true',
-  azureMapsSubscriptionKey: optionalEnv(process.env.AZURE_MAPS_SUBSCRIPTION_KEY, ''),
-  azureMapsClientId: optionalEnv(process.env.AZURE_MAPS_CLIENT_ID, ''),
-  azureMapsDomain: optionalEnv(process.env.AZURE_MAPS_DOMAIN, 'atlas.microsoft.com'),
   azureMapsStyle: optionalEnv(process.env.AZURE_MAPS_STYLE, 'road'),
   appEnv: rawAppEnv as AppEnv,
   pilotName: optionalEnv(process.env.PILOT_NAME, 'GreenCommute Closed Pilot'),
   isDev: rawAppEnv === 'development',
   isConfigured: (() => {
-    const url = process.env.SUPABASE_URL ?? '';
-    const key = process.env.SUPABASE_ANON_KEY ?? '';
-    return (
-      url.length > 0 &&
-      !url.includes('your-project-ref') &&
-      key.length > 0 &&
-      key !== 'your-anon-key'
-    );
+    const url = (process.env.API_URL ?? '').trim();
+    return url.length > 0 && !url.includes('your-');
   })(),
   /** Pilot configuration flags (read from Supabase pilot_config table at runtime).
    *  These are the default values applied when the pilot_config table is seeded.
@@ -60,14 +54,11 @@ export const env = {
   enablePublicSignup: optionalEnv(process.env.ENABLE_PUBLIC_SIGNUP, 'false') === 'true',
 } as const;
 
-/** Strict check used when a live Supabase connection is required. */
+/** Strict check used when a live API connection is required. */
 export function assertSupabaseConfigured(): void {
-  requireEnv('SUPABASE_URL', process.env.SUPABASE_URL);
-  requireEnv('SUPABASE_ANON_KEY', process.env.SUPABASE_ANON_KEY);
+  requireEnv('API_URL', process.env.API_URL);
 
   if (!env.isConfigured) {
-    throw new Error(
-      'Supabase is not configured. Update SUPABASE_URL and SUPABASE_ANON_KEY in .env.',
-    );
+    throw new Error('The API is not configured. Set API_URL in .env.');
   }
 }
