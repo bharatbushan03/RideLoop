@@ -199,7 +199,7 @@ describe('security headers', () => {
 
 describe('database migration', () => {
   const sql = readFileSync(
-    new URL('../supabase/migrations/20261101183000_security_hardening.sql', import.meta.url),
+    new URL('../supabase/migrations/20261101161511_security_hardening.sql', import.meta.url),
     'utf8',
   );
 
