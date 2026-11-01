@@ -21,7 +21,8 @@ type TripCardProps = {
    * knows which passenger it refers to. Driver-only, after acceptance.
    */
   onRevealPassengerContact?: (passenger: AcceptedPassenger) => void;
-  revealLoading?: boolean;
+  /** `${rideId}:${passengerId}` of the contact button currently loading. */
+  revealingKey?: string | null;
   /**
    * Extra per-passenger actions (e.g. rate/edit buttons on completed rides),
    * rendered after the contact button in each passenger row.
@@ -42,7 +43,7 @@ export function TripCard({
   ride,
   passengers = [],
   onRevealPassengerContact,
-  revealLoading,
+  revealingKey = null,
   passengerActions,
   pickupPoints = [],
   actions,
@@ -122,7 +123,7 @@ export function TripCard({
                   label="Contact"
                   variant="ghost"
                   size="sm"
-                  loading={revealLoading}
+                  loading={revealingKey === `${ride.id}:${passenger.id ?? 'unknown'}`}
                   onPress={() => onRevealPassengerContact(passenger)}
                 />
               ) : null}

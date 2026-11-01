@@ -42,7 +42,9 @@ export function AdminSafetyEventsSection() {
         <AdminSafetyEventCard
           key={event.eventId}
           event={event}
-          acknowledgeLoading={acknowledge.isPending}
+          acknowledgeLoading={
+            acknowledge.isPending && acknowledge.variables?.eventId === event.eventId
+          }
           error={acknowledge.isError ? errorText(acknowledge.error) : null}
           onAcknowledge={(reason) =>
             void acknowledge.mutateAsync({ eventId: event.eventId, reason })

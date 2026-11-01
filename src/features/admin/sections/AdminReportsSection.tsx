@@ -43,7 +43,11 @@ export function AdminReportsSection() {
         <AdminReportCard
           key={report.reportId}
           report={report}
-          resolveLoading={resolve.isPending}
+          pendingStatus={
+            resolve.isPending && resolve.variables?.reportId === report.reportId
+              ? resolve.variables.status
+              : null
+          }
           onResolve={(status, reason) =>
             resolve.mutateAsync({ reportId: report.reportId, status, reason })
           }
@@ -55,11 +59,11 @@ export function AdminReportsSection() {
 
 type AdminReportCardProps = {
   report: AdminReport;
-  resolveLoading: boolean;
+  pendingStatus: 'dismissed' | 'actioned' | null;
   onResolve: (status: 'dismissed' | 'actioned', reason: string) => Promise<unknown>;
 };
 
-function AdminReportCard({ report, resolveLoading, onResolve }: AdminReportCardProps) {
+function AdminReportCard({ report, pendingStatus, onResolve }: AdminReportCardProps) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const run = (status: 'dismissed' | 'actioned') => (reason: string) => {
@@ -122,14 +126,14 @@ function AdminReportCard({ report, resolveLoading, onResolve }: AdminReportCardP
             label="Dismiss"
             variant="secondary"
             reasonPlaceholder="Reason (optional)"
-            loading={resolveLoading}
+            loading={pendingStatus === 'dismissed'}
             onSubmit={run('dismissed')}
           />
           <AdminReasonAction
             label="Take action"
             variant="danger"
             reasonPlaceholder="Action taken (optional)"
-            loading={resolveLoading}
+            loading={pendingStatus === 'actioned'}
             onSubmit={run('actioned')}
           />
         </View>

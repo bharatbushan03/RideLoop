@@ -129,7 +129,7 @@ export function EmergencyContactsSection() {
                 label="Remove"
                 variant="ghost"
                 size="sm"
-                loading={removeContact.isPending}
+                loading={removeContact.isPending && removeContact.variables === contact.id}
                 onPress={() => handleRemove(contact)}
               />
             </View>

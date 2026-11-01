@@ -48,7 +48,9 @@ export function AdminRidesSection({ isAdmin }: AdminRidesSectionProps) {
           key={ride.rideId}
           ride={ride}
           canDeactivate={isAdmin && ride.status === 'active'}
-          deactivateLoading={deactivate.isPending}
+          deactivateLoading={
+            deactivate.isPending && deactivate.variables?.rideId === ride.rideId
+          }
           onDeactivate={(reason) => deactivate.mutateAsync({ rideId: ride.rideId, reason })}
         />
       ))}

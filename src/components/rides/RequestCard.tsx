@@ -12,12 +12,12 @@ import { firstName, formatDepartureTime, formatRating, formatRideRoute } from '@
 
 type RequestCardProps = {
   request: DriverRequestItem;
-  responding?: boolean;
+  pendingAction?: 'accepted' | 'rejected' | null;
   onAccept?: () => void;
   onReject?: () => void;
 };
 
-export function RequestCard({ request, responding, onAccept, onReject }: RequestCardProps) {
+export function RequestCard({ request, pendingAction = null, onAccept, onReject }: RequestCardProps) {
   const riderName = request.rider?.full_name ?? 'Rider';
   const riderFirstName = firstName(riderName);
   const isPending = request.status === 'pending';
@@ -46,9 +46,10 @@ export function RequestCard({ request, responding, onAccept, onReject }: Request
       {isPending && onAccept && onReject ? (
         <View style={styles.actions}>
           <Button
-            label={responding ? 'Working…' : 'Accept'}
+            label="Accept"
             size="sm"
-            loading={responding}
+            loading={pendingAction === 'accepted'}
+            disabled={pendingAction === 'rejected'}
             onPress={onAccept}
             style={styles.action}
           />
@@ -56,7 +57,8 @@ export function RequestCard({ request, responding, onAccept, onReject }: Request
             label="Decline"
             variant="secondary"
             size="sm"
-            loading={responding}
+            loading={pendingAction === 'rejected'}
+            disabled={pendingAction === 'accepted'}
             onPress={onReject}
             style={styles.action}
           />

@@ -89,14 +89,32 @@ export function AdminRatingReviewsSection() {
                 label="Dismiss"
                 variant="secondary"
                 size="sm"
-                loading={resolve.isPending}
+                loading={
+                  resolve.isPending &&
+                  resolve.variables?.reportId === report.reportId &&
+                  resolve.variables.status === 'dismissed'
+                }
+                disabled={
+                  resolve.isPending &&
+                  resolve.variables?.reportId === report.reportId &&
+                  resolve.variables.status === 'removed'
+                }
                 onPress={() => confirmResolve(report.reportId, 'dismissed')}
               />
               <Button
                 label="Remove rating"
                 variant="danger"
                 size="sm"
-                loading={resolve.isPending}
+                loading={
+                  resolve.isPending &&
+                  resolve.variables?.reportId === report.reportId &&
+                  resolve.variables.status === 'removed'
+                }
+                disabled={
+                  resolve.isPending &&
+                  resolve.variables?.reportId === report.reportId &&
+                  resolve.variables.status === 'dismissed'
+                }
                 onPress={() => confirmResolve(report.reportId, 'removed')}
               />
             </View>

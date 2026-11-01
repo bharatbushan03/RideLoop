@@ -339,7 +339,7 @@ export function MyRidesPanel() {
           label="Start ride"
           variant="success"
           size="sm"
-          loading={startRide.isPending}
+          loading={startRide.isPending && startRide.variables === ride.id}
           onPress={() =>
             startRide.mutate(ride.id, {
               onSuccess: () => navigation.navigate('ActiveRide', { rideId: ride.id }),
@@ -375,7 +375,7 @@ export function MyRidesPanel() {
         label="Cancel ride"
         variant="ghost"
         size="sm"
-        loading={cancelRide.isPending}
+        loading={cancelRide.isPending && cancelRide.variables === ride.id}
         onPress={() => confirmCancelRide(ride)}
       />
     </>
@@ -402,7 +402,7 @@ export function MyRidesPanel() {
         label="Cancel request"
         variant="ghost"
         size="sm"
-        loading={cancelRequest.isPending}
+        loading={cancelRequest.isPending && cancelRequest.variables === item.id}
         onPress={() => confirmCancelRequest(item)}
       />
     </>
@@ -426,7 +426,7 @@ export function MyRidesPanel() {
             'passengers' in item ? item.pickupPoints : item.pickupPoint ? [item.pickupPoint] : []
           }
           onRevealPassengerContact={'passengers' in item ? revealPassenger(item) : undefined}
-          revealLoading={revealingKey !== null}
+          revealingKey={revealingKey}
           actions={
             'passengers' in item ? (
               renderDrivingActions(item)
@@ -470,7 +470,11 @@ export function MyRidesPanel() {
           <View key={request.id} style={styles.item}>
             <RequestCard
               request={request}
-              responding={respond.isPending}
+              pendingAction={
+                respond.isPending && respond.variables?.requestId === request.id
+                  ? respond.variables.decision
+                  : null
+              }
               onAccept={() => handleRespond(request, 'accepted')}
               onReject={() => handleRespond(request, 'rejected')}
             />
@@ -486,7 +490,7 @@ export function MyRidesPanel() {
                   label="Cancel request"
                   variant="ghost"
                   size="sm"
-                  loading={cancelRequest.isPending}
+                  loading={cancelRequest.isPending && cancelRequest.variables === item.id}
                   onPress={() => confirmCancelRequest(item)}
                 />
               }

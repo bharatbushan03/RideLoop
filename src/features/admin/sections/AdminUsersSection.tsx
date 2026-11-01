@@ -68,10 +68,16 @@ export function AdminUsersSection({ isAdmin }: AdminUsersSectionProps) {
           user={user}
           isSelf={user.userId === session?.user.id}
           canAct={isAdmin && user.userId !== session?.user.id}
-          setRoleLoading={setRole.isPending}
-          suspendLoading={suspend.isPending}
-          reactivateLoading={reactivate.isPending}
-          approveLoading={approve.isPending}
+          pendingRole={
+            setRole.isPending && setRole.variables?.userId === user.userId
+              ? setRole.variables.role
+              : null
+          }
+          suspendLoading={suspend.isPending && suspend.variables?.userId === user.userId}
+          reactivateLoading={
+            reactivate.isPending && reactivate.variables?.userId === user.userId
+          }
+          approveLoading={approve.isPending && approve.variables?.userId === user.userId}
           onSetRole={(role) => setRole.mutateAsync({ userId: user.userId, role })}
           onSuspend={(reason) => suspend.mutateAsync({ userId: user.userId, reason })}
           onReactivate={(reason) => reactivate.mutateAsync({ userId: user.userId, reason })}
@@ -86,7 +92,7 @@ type AdminUserCardProps = {
   user: AdminUser;
   isSelf: boolean;
   canAct: boolean;
-  setRoleLoading: boolean;
+  pendingRole: 'moderator' | 'admin' | 'user' | null;
   suspendLoading: boolean;
   reactivateLoading: boolean;
   approveLoading: boolean;
@@ -100,7 +106,7 @@ function AdminUserCard({
   user,
   isSelf,
   canAct,
-  setRoleLoading,
+  pendingRole,
   suspendLoading,
   reactivateLoading,
   approveLoading,
@@ -202,14 +208,16 @@ function AdminUserCard({
                   label="Make moderator"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'moderator'}
+                  disabled={pendingRole != null && pendingRole !== 'moderator'}
                   onPress={() => confirmRoleChange('moderator')}
                 />
                 <Button
                   label="Make admin"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'admin'}
+                  disabled={pendingRole != null && pendingRole !== 'admin'}
                   onPress={() => confirmRoleChange('admin')}
                 />
               </>
@@ -219,14 +227,16 @@ function AdminUserCard({
                   label="Make admin"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'admin'}
+                  disabled={pendingRole != null && pendingRole !== 'admin'}
                   onPress={() => confirmRoleChange('admin')}
                 />
                 <Button
                   label="Demote to user"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'user'}
+                  disabled={pendingRole != null && pendingRole !== 'user'}
                   onPress={() => confirmRoleChange('user')}
                 />
               </>
@@ -236,14 +246,16 @@ function AdminUserCard({
                   label="Demote to moderator"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'moderator'}
+                  disabled={pendingRole != null && pendingRole !== 'moderator'}
                   onPress={() => confirmRoleChange('moderator')}
                 />
                 <Button
                   label="Demote to user"
                   variant="secondary"
                   size="sm"
-                  loading={setRoleLoading}
+                  loading={pendingRole === 'user'}
+                  disabled={pendingRole != null && pendingRole !== 'user'}
                   onPress={() => confirmRoleChange('user')}
                 />
               </>

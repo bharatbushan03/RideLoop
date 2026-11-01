@@ -176,7 +176,9 @@ export function AdminInvitationsSection() {
                       label="Revoke"
                       variant="danger"
                       size="sm"
-                      loading={revoke.isPending}
+                      loading={
+                        revoke.isPending && revoke.variables?.invitationId === invitation.invitationId
+                      }
                       onPress={() => handleRevoke(invitation)}
                     />
                   </View>

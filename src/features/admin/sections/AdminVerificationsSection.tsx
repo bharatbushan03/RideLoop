@@ -122,7 +122,13 @@ export function AdminVerificationsSection() {
             <AdminDriverVerificationCard
               key={`${item.userId}:${item.verificationType}`}
               item={item}
-              loading={setItem.isPending}
+              pendingStatus={
+                setItem.isPending &&
+                setItem.variables?.userId === item.userId &&
+                setItem.variables.verificationType === item.verificationType
+                  ? setItem.variables.status
+                  : null
+              }
               error={setItem.isError ? errorText(setItem.error) : null}
               onApprove={() => void handleApprove(item)}
               onReject={() => {
@@ -186,7 +192,12 @@ export function AdminVerificationsSection() {
               <Button
                 label="Reject Document"
                 variant="danger"
-                loading={setItem.isPending}
+                loading={
+                  setItem.isPending &&
+                  setItem.variables?.status === 'rejected' &&
+                  setItem.variables.userId === rejectingItem?.userId &&
+                  setItem.variables.verificationType === rejectingItem?.verificationType
+                }
                 onPress={handleConfirmReject}
               />
             </View>
@@ -199,7 +210,7 @@ export function AdminVerificationsSection() {
 
 type AdminDriverVerificationCardProps = {
   item: AdminDriverVerificationItem;
-  loading: boolean;
+  pendingStatus: VerificationStatus | null;
   error: string | null;
   onApprove: () => void;
   onReject: () => void;
@@ -208,7 +219,7 @@ type AdminDriverVerificationCardProps = {
 
 function AdminDriverVerificationCard({
   item,
-  loading,
+  pendingStatus,
   error,
   onApprove,
   onReject,
@@ -293,7 +304,8 @@ function AdminDriverVerificationCard({
             label="Approve & Verify (12 Months)"
             variant="primary"
             size="sm"
-            loading={loading}
+            loading={pendingStatus === 'verified'}
+            disabled={pendingStatus != null && pendingStatus !== 'verified'}
             onPress={onApprove}
           />
         ) : (
@@ -301,7 +313,7 @@ function AdminDriverVerificationCard({
             label="Revoke Approval"
             variant="danger"
             size="sm"
-            loading={loading}
+            disabled={pendingStatus != null}
             onPress={onReject}
           />
         )}
@@ -311,7 +323,7 @@ function AdminDriverVerificationCard({
             label="Reject with Feedback"
             variant="danger"
             size="sm"
-            loading={loading}
+            disabled={pendingStatus != null}
             onPress={onReject}
           />
         ) : null}
