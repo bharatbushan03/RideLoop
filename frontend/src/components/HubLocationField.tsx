@@ -40,7 +40,7 @@ function createAzureMapAccessError(status: number): AzureMapAccessError {
 }
 
 async function verifyAzureMapAccess(): Promise<void> {
-  const tileResponse = await fetch(azureTileTemplate(azureMaps, '0', '0', '0'));
+  const tileResponse = await fetch(azureTileTemplate(azureMaps, '12', '2899', '1653'));
   if (!tileResponse.ok) {
     throw createAzureMapAccessError(tileResponse.status);
   }
