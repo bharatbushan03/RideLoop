@@ -50,6 +50,7 @@ import { registerMapGateway } from './maps-gateway.js';
 import { createSupabaseProxy, PROXY_PREFIXES } from './supabase-gateway.js';
 import { aggregateGreenImpact } from './impact.js';
 import { ensureImpactRecords } from './impact-service.js';
+import { buildLeaderboard, LEADERBOARD_SORTS, PETROL_INR_PER_LITRE } from './leaderboard.js';
 import { createRideNotificationWorker } from './ride-worker.js';
 import { instrumentedFetch, performanceLoggingEnabled } from './performance.js';
 import {
@@ -1523,6 +1524,62 @@ app.get(
           name: organization.name,
           ...aggregateGreenImpact(byOrganization.get(organization.id) ?? []),
         })),
+    });
+  }),
+);
+
+app.get(
+  '/api/leaderboard',
+  route(async (req, res) => {
+    const organizationId = scopedOrg(req.admin, queryOrg(req));
+    const requestedSort = Array.isArray(req.query.sort) ? req.query.sort[0] : req.query.sort;
+    const sort = LEADERBOARD_SORTS.includes(requestedSort)
+      ? requestedSort
+      : organizationId
+        ? 'rides'
+        : 'fuel';
+    let rideQuery = supabase
+      .from('rides')
+      .select(
+        'id, driver_id, organization_id, status, start_lat, start_lng, end_lat, end_lng, estimated_distance_km, estimated_detour_km, vehicle_category',
+      )
+      .neq('status', 'cancelled')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    if (organizationId) rideQuery = rideQuery.eq('organization_id', organizationId);
+    const rides = unwrap(await rideQuery) ?? [];
+    const records = await ensureImpactRecords(supabase, rides);
+    const driverIds = [...new Set(rides.map((ride) => ride.driver_id).filter(Boolean))];
+    const profiles = driverIds.length
+      ? (unwrap(
+          await supabase
+            .from('profiles')
+            .select('id, full_name, rating_avg, rating_count, organization_id')
+            .in('id', driverIds),
+        ) ?? [])
+      : [];
+    let organizationsQuery = supabase.from('organizations').select('id, name');
+    if (organizationId) organizationsQuery = organizationsQuery.eq('id', organizationId);
+    const organizations = unwrap(await organizationsQuery) ?? [];
+    const board = buildLeaderboard({
+      rides,
+      impacts: records,
+      profiles,
+      organizations,
+      sort,
+      organizationId,
+    });
+    res.json({
+      scope: { type: organizationId ? 'organization' : 'platform', organizationId },
+      labels: {
+        fuel: 'Estimated fuel saved',
+        co2e: 'Estimated CO2e avoided',
+        cost: 'Estimated cost saved',
+        rides: 'Rides offered',
+        rating: 'Driver rating',
+      },
+      assumptions: `Cost is estimated fuel saved × ₹${PETROL_INR_PER_LITRE}/L. Savings count only completed rides that carried another person. The board uses the latest 1,000 rides in this view.`,
+      ...board,
     });
   }),
 );

@@ -78,21 +78,14 @@ export function validateSearchDraft(draft: SearchDraft): SearchDraftErrors {
   }
 
   if (!isValidDateInput(draft.departureDate)) {
-    errors.date = 'Enter a valid date (YYYY-MM-DD).';
+    errors.date = 'Choose a departure date.';
   } else if (isDateInPast(draft.departureDate)) {
     errors.date = 'Departure date cannot be in the past.';
   }
 
   const time = draft.departureTime.trim();
   if (time !== '' && !isValidTimeInput(time)) {
-    errors.time = 'Enter a valid time (HH:MM, 24-hour) or leave blank for any time that day.';
-  }
-
-  if (Object.keys(errors).length === 0 && time !== '') {
-    const window = buildDepartureWindow(draft.departureDate, time, 1);
-    if (window === null) {
-      errors.time = 'That departure time has already passed — pick a later time or date.';
-    }
+    errors.time = 'Choose a valid time.';
   }
 
   return errors;

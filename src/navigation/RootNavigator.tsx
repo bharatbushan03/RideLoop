@@ -16,6 +16,7 @@ import type {
   EditRideParams,
   RequestSeatParams,
   RideDraftParams,
+  RideSearchResultsParams,
   RideSuccessParams,
 } from '@/types/rides';
 import type { RateRideParams } from '@/types/ratings';
@@ -29,6 +30,7 @@ const TabNavigator = lazy(async () => ({
   default: (await import('./TabNavigator')).TabNavigator,
 }));
 const RidePreviewScreen = lazy(() => import('@/app/rides/preview'));
+const SearchResultsScreen = lazy(() => import('@/app/rides/search-results'));
 const RideSuccessScreen = lazy(() => import('@/app/rides/success'));
 const EditRideScreen = lazy(() => import('@/app/rides/edit'));
 const RequestSeatScreen = lazy(() => import('@/app/rides/request'));
@@ -46,6 +48,7 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<TabParamList> | undefined;
   PilotAccess: undefined;
   RidePreview: RideDraftParams;
+  SearchResults: RideSearchResultsParams;
   RideSuccess: RideSuccessParams;
   EditRide: EditRideParams;
   RequestSeat: RequestSeatParams;
@@ -109,150 +112,166 @@ export function RootNavigator() {
               ) : (
                 <Stack.Screen name="PilotAccess" component={PilotAccessScreen} />
               )}
-        <Stack.Screen
-          name="EditProfile"
-          component={EditProfileScreen}
-          options={{
-            headerShown: true,
-            title: 'Edit profile',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="ActiveRide"
-          component={ActiveRideScreen}
-          options={{
-            headerShown: false,
-            gestureEnabled: false,
-          }}
-        />
-        <Stack.Screen
-          name="Notifications"
-          component={NotificationsScreen}
-          options={{
-            headerShown: false,
-          }}
-        />
-        <Stack.Screen
-          name="RidePreview"
-          component={RidePreviewScreen}
-          options={{
-            headerShown: true,
-            title: 'Preview ride',
-            headerBackTitle: 'Edit',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="RideSuccess"
-          component={RideSuccessScreen}
-          options={{
-            headerShown: true,
-            title: 'Ride published',
-            headerBackVisible: false,
-            gestureEnabled: false,
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="EditRide"
-          component={EditRideScreen}
-          options={{
-            headerShown: true,
-            title: 'Edit ride',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="RequestSeat"
-          component={RequestSeatScreen}
-          options={{
-            headerShown: true,
-            title: 'Request a seat',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="RateRide"
-          component={RateRideScreen}
-          options={{
-            headerShown: true,
-            title: 'Rate your trip',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="SafetyCenter"
-          component={SafetyCenterScreen}
-          options={{
-            headerShown: true,
-            title: 'Safety Center',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
-        <Stack.Screen
-          name="DriverVerification"
-          component={DriverVerificationScreen}
-          options={{
-            headerShown: true,
-            title: 'Offer ride documents',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.primary.DEFAULT,
-            headerStyle: {
-              backgroundColor: theme.colors.surface.containerLowest,
-            },
-            headerTitleStyle: {
-              ...theme.typography.headline.sm,
-            },
-          }}
-        />
+              <Stack.Screen
+                name="EditProfile"
+                component={EditProfileScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Edit profile',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="ActiveRide"
+                component={ActiveRideScreen}
+                options={{
+                  headerShown: false,
+                  gestureEnabled: false,
+                }}
+              />
+              <Stack.Screen
+                name="Notifications"
+                component={NotificationsScreen}
+                options={{
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="SearchResults"
+                component={SearchResultsScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Available rides',
+                  headerBackTitle: 'Search',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="RidePreview"
+                component={RidePreviewScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Preview ride',
+                  headerBackTitle: 'Edit',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="RideSuccess"
+                component={RideSuccessScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Ride published',
+                  headerBackVisible: false,
+                  gestureEnabled: false,
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="EditRide"
+                component={EditRideScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Edit ride',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="RequestSeat"
+                component={RequestSeatScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Request a seat',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="RateRide"
+                component={RateRideScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Rate your trip',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="SafetyCenter"
+                component={SafetyCenterScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Safety Center',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
+              <Stack.Screen
+                name="DriverVerification"
+                component={DriverVerificationScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Offer ride documents',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.colors.primary.DEFAULT,
+                  headerStyle: {
+                    backgroundColor: theme.colors.surface.containerLowest,
+                  },
+                  headerTitleStyle: {
+                    ...theme.typography.headline.sm,
+                  },
+                }}
+              />
             </>
           )}
         </Stack.Navigator>

@@ -115,6 +115,33 @@ export function isValidTimeInput(value: string): boolean {
   return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** Local calendar date as YYYY-MM-DD. */
+export function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/** Local clock time as HH:MM (24-hour). */
+export function formatLocalTime(date: Date): string {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+/** How far ahead a new departure clock starts. */
+export const DEFAULT_DEPARTURE_LEAD_HOURS = 3;
+
+/**
+ * Opening values for a new departure.
+ * The calendar starts on today, and the clock is the current local time plus 3 hours.
+ * If that clock time is after midnight, the date moves with it so the departure stays ahead.
+ */
+export function defaultDepartureSchedule(now = new Date()): { date: string; time: string } {
+  const departure = new Date(now.getTime() + DEFAULT_DEPARTURE_LEAD_HOURS * 60 * 60 * 1000);
+  return { date: formatLocalDate(departure), time: formatLocalTime(departure) };
+}
+
 /**
  * Combines a local date + time into an ISO instant.
  * Returns null when either input is invalid or the instant is not in the future.
@@ -243,13 +270,13 @@ export async function validateRideDraft(
   }
 
   if (!isValidDateInput(draft.departureDate)) {
-    errors.departureDate = 'Enter a valid date (YYYY-MM-DD).';
+    errors.departureDate = 'Choose a departure date.';
   } else if (isDateInPast(draft.departureDate)) {
     errors.departureDate = 'Departure date cannot be in the past.';
   }
 
   if (!isValidTimeInput(draft.departureTime)) {
-    errors.departureTime = 'Enter a valid time (HH:MM, 24-hour).';
+    errors.departureTime = 'Choose a departure time.';
   } else if (
     isValidDateInput(draft.departureDate) &&
     parseDepartureDateTime(draft.departureDate, draft.departureTime) === null
@@ -417,11 +444,7 @@ export async function assertValidRideInput(
 /** Splits an ISO instant into local YYYY-MM-DD and HH:MM for form prefill. */
 export function splitDepartureTime(iso: string): { date: string; time: string } {
   const parsed = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return {
-    date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
-    time: `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`,
-  };
+  return { date: formatLocalDate(parsed), time: formatLocalTime(parsed) };
 }
 
 /** Rebuilds a SelectedLocation from a stored ride for form prefill. */

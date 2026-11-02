@@ -12,6 +12,7 @@ import {
   Shield,
   ShieldCheck,
   Ticket,
+  Trophy,
   Users,
 } from 'lucide-react';
 
@@ -27,6 +28,7 @@ const PLATFORM_NAV = [
   ['/admin/users', 'All members', Users],
   ['/admin/invitations', 'Invitations', Mail],
   ['/admin/rides', 'Rides', Car],
+  ['/admin/leaderboard', 'Leaderboard', Trophy],
   ['/admin/bookings', 'Bookings', Ticket],
   ['/admin/reports', 'Reports', ClipboardList],
   ['/admin/verifications', 'Ride verifications', ShieldCheck],
@@ -53,6 +55,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
         [`${base}/users`, 'Members', Users],
         [`${base}/invitations`, 'Invitations', Mail],
         [`${base}/rides`, 'Rides', Car],
+        [`${base}/leaderboard`, 'Leaderboard', Trophy],
         [`${base}/bookings`, 'Bookings', Ticket],
         [`${base}/reports`, 'Reports', ClipboardList],
         [`${base}/verifications`, 'Ride verifications', ShieldCheck],

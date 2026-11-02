@@ -24,6 +24,9 @@ export const routes = {
   // Request-a-seat flow (root stack screen)
   requestSeat: 'RequestSeat' as const,
 
+  // Find-a-ride results (root stack screen)
+  searchResults: 'SearchResults' as const,
+
   // Rating flow (root stack screen)
   rateRide: 'RateRide' as const,
 

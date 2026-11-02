@@ -42,6 +42,16 @@ export interface SimulatedVehicleData {
   [make: string]: { baseCost: number; avgRating: number | null };
 }
 
+/** Params for the search-results screen. The search itself always covers the whole day. */
+export type RideSearchResultsParams = {
+  filters: RideSearchFilters;
+  direction: 'to_miet' | 'from_miet';
+  startLabel: string;
+  endLabel: string;
+  /** Local date YYYY-MM-DD shown on the results page. */
+  departureDate: string;
+};
+
 export type RideSearchFilters = {
   /** ISO datetime — earliest acceptable departure (inclusive) */
   departureFrom: string;

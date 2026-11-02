@@ -1,9 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LocationAutocomplete, MapPreview } from '@/components/location';
+import { DepartureSchedulePicker } from '@/components/rides/DepartureSchedulePicker';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -53,10 +54,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [prefilled, setPrefilled] = useState(false);
 
-  useEffect(() => {
-    if (!ride || prefilled) {
-      return;
-    }
+  if (ride && !prefilled) {
     const { date, time } = splitDepartureTime(ride.departure_time);
     setStart(
       locationFromRide(`ride-${ride.id}-start`, ride.start_label, ride.start_lat, ride.start_lng),
@@ -71,7 +69,7 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
     setPriceInput(ride.price_per_km != null ? String(ride.price_per_km) : '');
     setDirection(ride.direction);
     setPrefilled(true);
-  }, [ride, prefilled]);
+  }
 
   if (isLoading) {
     return <LoadingState message="Loading ride…" />;
@@ -177,150 +175,134 @@ export function EditRidePanel({ rideId }: EditRidePanelProps) {
         Update your published ride. Riders with pending requests will see the new details.
       </Text>
 
-        <Card title="Route (A → B)">
+      <Card title="Route (A → B)">
+        <LocationAutocomplete
+          label="Start"
+          placeholder="Where you leave from"
+          variant="start"
+          value={start}
+          onChange={(location) => {
+            setStart(location);
+            clearError('start');
+          }}
+          errorText={errors.start}
+        />
+        <View style={styles.fieldGap}>
           <LocationAutocomplete
-            label="Start"
-            placeholder="Where you leave from"
-            variant="start"
-            value={start}
+            label="Destination"
+            placeholder="Where you are headed"
+            variant="destination"
+            value={destination}
             onChange={(location) => {
-              setStart(location);
-              clearError('start');
+              setDestination(location);
+              clearError('end');
             }}
-            errorText={errors.start}
+            errorText={errors.end}
           />
-          <View style={styles.fieldGap}>
-            <LocationAutocomplete
-              label="Destination"
-              placeholder="Where you are headed"
-              variant="destination"
-              value={destination}
-              onChange={(location) => {
-                setDestination(location);
-                clearError('end');
-              }}
-              errorText={errors.end}
-            />
-          </View>
+        </View>
 
-          {start && destination ? <MapPreview start={start} end={destination} /> : null}
-        </Card>
+        {start && destination ? <MapPreview start={start} end={destination} /> : null}
+      </Card>
 
-        <Card title="Departure">
+      <Card title="Departure">
+        <DepartureSchedulePicker
+          date={departureDate}
+          time={departureTime}
+          onDateChange={(value) => {
+            setDepartureDate(value);
+            clearError('departureDate');
+          }}
+          onTimeChange={(value) => {
+            setDepartureTime(value);
+            clearError('departureTime');
+          }}
+          dateError={errors.departureDate}
+          timeError={errors.departureTime}
+          helperText="Use the calendar and clock to change the departure. Past days and times are unavailable."
+        />
+      </Card>
+
+      <Card title="Seats & price">
+        <Text style={styles.fieldLabel}>Seats available</Text>
+        <View style={styles.seatsRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Decrease seats"
+            onPress={() => adjustSeats(-1)}
+            style={styles.seatButton}
+          >
+            <Text style={styles.seatButtonLabel}>−</Text>
+          </Pressable>
           <Input
-            label="Date"
-            placeholder="YYYY-MM-DD"
-            value={departureDate}
+            label=""
+            value={seatsInput}
             onChangeText={(value) => {
-              setDepartureDate(value);
-              clearError('departureDate');
+              setSeatsInput(value.replace(/[^0-9]/g, ''));
+              clearError('seats');
             }}
-            helperText="Local departure date, e.g. 2026-08-20."
-            errorText={errors.departureDate}
-            autoCapitalize="none"
-            keyboardType="numbers-and-punctuation"
-            maxLength={10}
+            keyboardType="number-pad"
+            maxLength={2}
+            errorText={errors.seats}
+            containerStyle={styles.seatsInput}
+            textAlign="center"
           />
-          <Input
-            label="Time"
-            placeholder="HH:MM"
-            value={departureTime}
-            onChangeText={(value) => {
-              setDepartureTime(value);
-              clearError('departureTime');
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Increase seats"
+            onPress={() => adjustSeats(1)}
+            style={styles.seatButton}
+          >
+            <Text style={styles.seatButtonLabel}>+</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.toggleRow}>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isFree }}
+            onPress={() => {
+              setIsFree((value) => !value);
+              clearError('price');
             }}
-            helperText="24-hour local time, e.g. 08:30."
-            errorText={errors.departureTime}
-            autoCapitalize="none"
-            keyboardType="numbers-and-punctuation"
-            maxLength={5}
+            style={[styles.toggle, isFree && styles.toggleActive]}
+          >
+            <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>Free ride</Text>
+          </Pressable>
+        </View>
+
+        {!isFree ? (
+          <Input
+            label="Price per km (₹)"
+            placeholder="12.00"
+            value={priceInput}
+            onChangeText={(value) => {
+              setPriceInput(value.replace(',', '.'));
+              clearError('price');
+            }}
+            keyboardType="decimal-pad"
+            helperText="Total fare is paid by the rider to the driver — no in-app payments."
+            errorText={errors.price}
             containerStyle={styles.fieldGap}
           />
-        </Card>
+        ) : null}
+      </Card>
 
-        <Card title="Seats & price">
-          <Text style={styles.fieldLabel}>Seats available</Text>
-          <View style={styles.seatsRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Decrease seats"
-              onPress={() => adjustSeats(-1)}
-              style={styles.seatButton}
-            >
-              <Text style={styles.seatButtonLabel}>−</Text>
-            </Pressable>
-            <Input
-              label=""
-              value={seatsInput}
-              onChangeText={(value) => {
-                setSeatsInput(value.replace(/[^0-9]/g, ''));
-                clearError('seats');
-              }}
-              keyboardType="number-pad"
-              maxLength={2}
-              errorText={errors.seats}
-              containerStyle={styles.seatsInput}
-              textAlign="center"
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Increase seats"
-              onPress={() => adjustSeats(1)}
-              style={styles.seatButton}
-            >
-              <Text style={styles.seatButtonLabel}>+</Text>
-            </Pressable>
-          </View>
+      {formError ? <Text style={styles.error}>{formError}</Text> : null}
 
-          <View style={styles.toggleRow}>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: isFree }}
-              onPress={() => {
-                setIsFree((value) => !value);
-                clearError('price');
-              }}
-              style={[styles.toggle, isFree && styles.toggleActive]}
-            >
-              <Text style={[styles.toggleLabel, isFree && styles.toggleLabelActive]}>
-                Free ride
-              </Text>
-            </Pressable>
-          </View>
-
-          {!isFree ? (
-            <Input
-              label="Price per km (₹)"
-              placeholder="12.00"
-              value={priceInput}
-              onChangeText={(value) => {
-                setPriceInput(value.replace(',', '.'));
-                clearError('price');
-              }}
-              keyboardType="decimal-pad"
-              helperText="Total fare is paid by the rider to the driver — no in-app payments."
-              errorText={errors.price}
-              containerStyle={styles.fieldGap}
-            />
-          ) : null}
-        </Card>
-
-        {formError ? <Text style={styles.error}>{formError}</Text> : null}
-
-        <Button
-          label="Save changes"
-          fullWidth
-          loading={updateRide.isPending}
-          onPress={() => void handleSave()}
-        />
-        <Button
-          label="Cancel"
-          variant="ghost"
-          fullWidth
-          disabled={updateRide.isPending}
-          onPress={() => navigation.goBack()}
-        />
-      </View>
+      <Button
+        label="Save changes"
+        fullWidth
+        loading={updateRide.isPending}
+        onPress={() => void handleSave()}
+      />
+      <Button
+        label="Cancel"
+        variant="ghost"
+        fullWidth
+        disabled={updateRide.isPending}
+        onPress={() => navigation.goBack()}
+      />
+    </View>
   );
 }
 

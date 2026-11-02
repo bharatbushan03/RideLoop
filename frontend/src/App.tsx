@@ -42,6 +42,9 @@ const SystemHealthPage = lazy(async () => ({
 const SecurityPage = lazy(async () => ({
   default: (await import('./pages/system-health')).SecurityPage,
 }));
+const LeaderboardPage = lazy(async () => ({
+  default: (await import('./pages/leaderboard')).LeaderboardPage,
+}));
 
 function RootRedirect() {
   return <Navigate to="/admin" replace />;
@@ -75,6 +78,7 @@ export default function App() {
                   <Route path="users" element={<MembersPage />} />
                   <Route path="invitations" element={<InvitationsPage />} />
                   <Route path="rides" element={<RidesPage />} />
+                  <Route path="leaderboard" element={<LeaderboardPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
                   <Route path="verifications" element={<VerificationsPage />} />
@@ -88,6 +92,7 @@ export default function App() {
                   <Route path="users" element={<MembersPage />} />
                   <Route path="invitations" element={<InvitationsPage />} />
                   <Route path="rides" element={<RidesPage />} />
+                  <Route path="leaderboard" element={<LeaderboardPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
                   <Route path="verifications" element={<VerificationsPage />} />
