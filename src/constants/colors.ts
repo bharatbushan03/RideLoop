@@ -1,103 +1,84 @@
 /**
- * GreenCommute Design System - Natural & Professional
+ * GreenCommute color system.
  *
- * A clean, professional design system with natural, sophisticated colors.
- * Emphasizes trust, safety, and community coordination with a refined aesthetic.
+ * Warm paper surfaces, forest green for actions, and teal for highlights.
+ * Status colors stay distinct: green success, blue info, amber warning, red error.
  */
 
 export const colors = {
   brand: {
-    primary: '#1E3A5F', // Deep Navy Blue
-    primarySoft: '#E8EDF3', // Soft Blue-Gray
-    primaryMuted: '#5A6B7C', // Muted Blue-Gray
-    accent: '#2D6A4F', // Forest Green
-    accentSoft: '#E8F0EC', // Soft Green
+    primary: '#0C6B4C',
+    primarySoft: '#E5F4EC',
+    primaryMuted: '#4E675C',
+    accent: '#0F5F66',
+    accentSoft: '#E5F3F3',
   },
 
-  // Primary - Deep Navy Blue
-  // Anchors primary CTAs, headers, and high-emphasis elements
   primary: {
-    DEFAULT: '#1E3A5F',
+    DEFAULT: '#0C6B4C',
   },
 
-  // Secondary - Forest Green
-  // Trust mechanics: verification badges, confirmations, checkpoints
   secondary: {
-    DEFAULT: '#2D6A4F',
+    DEFAULT: '#0F5F66',
   },
 
-  // Tertiary - Warm Amber
-  // Non-punitive alerts: seat warnings, detour notices
   tertiary: {
-    DEFAULT: '#C17C3D',
+    DEFAULT: '#A15C12',
   },
 
-  // Surface colors - Natural whites and grays
   surface: {
-    background: '#F5F7F9',
+    background: '#F7F6F2',
     backgroundElevated: '#FFFFFF',
     card: '#FFFFFF',
-    border: '#D1D5DB',
-    borderStrong: '#8A8E93',
+    border: '#E4E2DC',
+    borderStrong: '#CBC8C0',
     containerLowest: '#FFFFFF',
-    containerLow: '#EBEEF1',
-    container: '#E0E4E8',
+    containerLow: '#EEECE6',
+    container: '#E3E1DA',
   },
 
-  // Text colors
   text: {
-    primary: '#1A1F23',
-    secondary: '#4A4F55',
-    tertiary: '#6A6F75',
+    primary: '#121C18',
+    secondary: '#3A4F46',
+    tertiary: '#5C6F66',
     inverse: '#FFFFFF',
     onPrimary: '#FFFFFF',
   },
 
-  // Borders and outlines
   outline: {
-    light: '#EBEEF1',
-    strong: '#C0C4C9',
+    light: '#EEECE7',
+    strong: '#D5D3CC',
   },
 
-  // State colors - Natural and professional
   state: {
-    // Success - Forest Green
-    success: '#2D6A4F',
-    successSoft: '#E8F0EC',
+    success: '#0C6B4C',
+    successSoft: '#E5F4EC',
 
-    // Warning - Warm Amber
-    warning: '#C17C3D',
-    warningSoft: '#F5EDE4',
+    warning: '#A15C12',
+    warningSoft: '#FBF3E6',
 
-    // Error - Muted Red
-    error: '#C53030',
-    errorSoft: '#F5E8E8',
+    error: '#B42318',
+    errorSoft: '#FDECEC',
 
-    // Info - Muted Blue
-    info: '#3D5A80',
-    infoSoft: '#E8EDF3',
+    info: '#1A5F99',
+    infoSoft: '#E7F1FA',
   },
 
-  // Special purpose - Natural accents
   special: {
-    // Gender/Community preferences
-    communityBg: '#F0E8F0',
-    communityText: '#6B5B7C',
+    communityBg: '#F3EEF6',
+    communityText: '#5E4D72',
 
-    // Verified badges
-    verifiedBg: '#E8F0EC',
-    verifiedText: '#2D6A4F',
+    verifiedBg: '#E5F4EC',
+    verifiedText: '#0C6B4C',
 
-    // Seat availability
-    seatBg: '#F5F7F9',
-    seatText: '#1A1F23',
-    seatLowBg: '#F5EDE4',
-    seatLowText: '#5A3A1A',
+    seatBg: '#F7F6F2',
+    seatText: '#121C18',
+    seatLowBg: '#FBF3E6',
+    seatLowText: '#6A3E10',
   },
 
-  // Background
   background: {
-    DEFAULT: '#F5F7F9',
+    DEFAULT: '#F7F6F2',
   },
 } as const;
 

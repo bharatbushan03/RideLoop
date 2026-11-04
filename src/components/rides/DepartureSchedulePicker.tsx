@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -21,10 +27,18 @@ const MONTHS = [
   'November',
   'December',
 ] as const;
-const HOUR_NUMBERS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
-const MINUTE_STEPS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
-const CLOCK_SIZE = 148;
-const HOUR_HIT = 28;
+const ALARM_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+const ALARM_MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
+const ALARM_HOUR_LABELS = ALARM_HOURS.map((hour) => pad2(hour));
+const ALARM_MINUTE_LABELS = ALARM_MINUTES.map((minute) => pad2(minute));
+const ALARM_PERIODS = ['AM', 'PM'] as const;
+const WHEEL_ROW = 48;
+const WHEEL_VISIBLE = 3;
+const LOOP_COPIES = 5;
+const ALARM_BG = colors.surface.background;
+const ALARM_LINE = colors.outline.strong;
+const ALARM_SELECTED = colors.text.primary;
+const ALARM_IDLE = colors.text.tertiary;
 
 type DepartureSchedulePickerProps = {
   date: string;
@@ -124,7 +138,6 @@ export function DepartureSchedulePicker({
     const initial = selectedDate ?? new Date();
     return { year: initial.getFullYear(), month: initial.getMonth() };
   });
-
   useEffect(() => {
     const parsed = parseLocalDate(date);
     if (!parsed) {
@@ -144,11 +157,8 @@ export function DepartureSchedulePicker({
     (cursor.year === today.getFullYear() && cursor.month > today.getMonth());
   const cells = useMemo(() => monthCells(cursor.year, cursor.month), [cursor.year, cursor.month]);
   const isPm = (clock?.hours ?? 0) >= 12;
-  const meridiemHour = (clock?.hours ?? 0) % 12;
   const timeIsUnavailable = (hours: number, minutes: number) =>
     !allowPastTime && slotIsPast(date, hours, minutes);
-  const amDisabled = timeIsUnavailable(meridiemHour, clock?.minutes ?? 0);
-  const pmDisabled = timeIsUnavailable(meridiemHour + 12, clock?.minutes ?? 0);
   const pastSelection =
     clock != null && selectedDate != null && timeIsUnavailable(clock.hours, clock.minutes);
   const shownTimeError =
@@ -156,26 +166,41 @@ export function DepartureSchedulePicker({
 
   const commitTime = (hours: number, minutes: number) => {
     if (timeIsUnavailable(hours, minutes)) {
-      return;
+      return false;
     }
     onTimeChange(formatClock(hours, minutes));
+    return true;
   };
 
-  const summary = selectedDate
+  const commitHour = (hour: number, minute: number) => {
+    if (commitTime(hour, minute)) {
+      return true;
+    }
+    for (let next = minute + 1; next < 60; next += 1) {
+      if (commitTime(hour, next)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const dateCaption = selectedDate
     ? selectedDate.toLocaleDateString('en-IN', {
-        weekday: 'short',
+        weekday: 'long',
         day: 'numeric',
-        month: 'short',
+        month: 'long',
       })
     : 'Choose a date';
+  const displayHour = clock ? clock.hours % 12 || 12 : 12;
+  const hourIndex = Math.max(0, ALARM_HOURS.indexOf(displayHour as (typeof ALARM_HOURS)[number]));
+  const minuteIndex = clock?.minutes ?? 0;
 
   return (
     <View style={styles.container}>
-      <Text style={styles.summary}>
-        {summary}
-        {clock ? ` · ${formatClock(clock.hours, clock.minutes)}` : ''}
-      </Text>
-      {helperText ? <Text style={styles.helper}>{helperText}</Text> : null}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Date</Text>
+        <Text style={styles.caption}>{dateCaption}</Text>
+        {helperText ? <Text style={styles.helper}>{helperText}</Text> : null}
 
       <View style={styles.calendar}>
         <View style={styles.monthRow}>
@@ -263,164 +288,252 @@ export function DepartureSchedulePicker({
         </View>
       </View>
       {dateError ? <Text style={styles.error}>{dateError}</Text> : null}
-
-      <View style={styles.clockBlock}>
-        <View style={styles.clockRow}>
-          <View style={styles.clockFace}>
-            {HOUR_NUMBERS.map((hour12, index) => {
-              const angle = (index / 12) * Math.PI * 2 - Math.PI / 2;
-              const reach = CLOCK_SIZE / 2 - HOUR_HIT / 2 - 6;
-              const hour = hourFromFace(hour12, isPm);
-              const selected = clock != null && hour === clock.hours;
-              const disabled = timeIsUnavailable(hour, 59);
-              return (
-                <Pressable
-                  key={hour12}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Set hour to ${hour12} ${isPm ? 'PM' : 'AM'}`}
-                  accessibilityState={{ selected, disabled }}
-                  disabled={disabled}
-                  onPress={() => commitTime(hour, clock?.minutes ?? 0)}
-                  style={[
-                    styles.hourHit,
-                    {
-                      left: CLOCK_SIZE / 2 + reach * Math.cos(angle) - HOUR_HIT / 2,
-                      top: CLOCK_SIZE / 2 + reach * Math.sin(angle) - HOUR_HIT / 2,
-                    },
-                    selected && styles.hourHitSelected,
-                    disabled && styles.hourHitDisabled,
-                  ]}
-                >
-                  <Text style={[styles.hourLabel, selected && styles.hourLabelSelected]}>
-                    {hour12}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {clock ? (
-              <>
-                <ClockHand
-                  angle={((clock.hours % 12) + clock.minutes / 60) * 30}
-                  length={28}
-                  thickness={3}
-                />
-                <ClockHand angle={clock.minutes * 6} length={36} thickness={2} />
-              </>
-            ) : null}
-            <View pointerEvents="none" style={styles.clockHub} />
-          </View>
-
-          <View style={styles.meridiem}>
-            <Text style={styles.digital}>
-              {clock ? formatClock(clock.hours, clock.minutes) : '--:--'}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: !isPm, disabled: amDisabled }}
-              disabled={amDisabled}
-              onPress={() => commitTime((clock?.hours ?? 0) % 12, clock?.minutes ?? 0)}
-              style={[
-                styles.meridiemButton,
-                !isPm && styles.meridiemButtonSelected,
-                amDisabled && styles.meridiemButtonDisabled,
-              ]}
-            >
-              <Text style={[styles.meridiemLabel, !isPm && styles.meridiemLabelSelected]}>AM</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: isPm, disabled: pmDisabled }}
-              disabled={pmDisabled}
-              onPress={() => commitTime(((clock?.hours ?? 0) % 12) + 12, clock?.minutes ?? 0)}
-              style={[
-                styles.meridiemButton,
-                isPm && styles.meridiemButtonSelected,
-                pmDisabled && styles.meridiemButtonDisabled,
-              ]}
-            >
-              <Text style={[styles.meridiemLabel, isPm && styles.meridiemLabelSelected]}>PM</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.minuteRow}>
-          {MINUTE_STEPS.map((minute) => {
-            const selected = clock?.minutes === minute;
-            const disabled = clock != null && timeIsUnavailable(clock.hours, minute);
-            return (
-              <Pressable
-                key={minute}
-                accessibilityRole="button"
-                accessibilityLabel={`Set minutes to ${pad2(minute)}`}
-                accessibilityState={{ selected, disabled }}
-                disabled={disabled || clock == null}
-                onPress={() => {
-                  if (clock) {
-                    commitTime(clock.hours, minute);
-                  }
-                }}
-                style={[
-                  styles.minuteChip,
-                  selected && styles.minuteChipSelected,
-                  (disabled || clock == null) && styles.minuteChipDisabled,
-                ]}
-              >
-                <Text style={[styles.minuteLabel, selected && styles.minuteLabelSelected]}>
-                  {pad2(minute)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
-      {shownTimeError ? <Text style={styles.error}>{shownTimeError}</Text> : null}
+
+      <View style={styles.divider} />
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Time</Text>
+        <Text style={styles.caption}>Scroll the wheels, like an alarm.</Text>
+
+        <View style={styles.alarm}>
+          <View pointerEvents="none" style={[styles.selectionLine, styles.selectionLineTop]} />
+          <View pointerEvents="none" style={[styles.selectionLine, styles.selectionLineBottom]} />
+          <AlarmWheel
+            labels={ALARM_HOUR_LABELS}
+            selectedIndex={hourIndex}
+            accessibilityLabel="Hour"
+            wide
+            isDisabled={(index) => {
+              const hour = hourFromFace(ALARM_HOURS[index] ?? 12, isPm);
+              return ALARM_MINUTES.every((minute) => timeIsUnavailable(hour, minute));
+            }}
+            onSelect={(index) =>
+              commitHour(hourFromFace(ALARM_HOURS[index] ?? 12, isPm), clock?.minutes ?? 0)
+            }
+          />
+          <AlarmWheel
+            labels={ALARM_MINUTE_LABELS}
+            selectedIndex={minuteIndex}
+            accessibilityLabel="Minute"
+            wide
+            isDisabled={(index) => clock != null && timeIsUnavailable(clock.hours, index)}
+            onSelect={(index) => (clock ? commitTime(clock.hours, index) : false)}
+          />
+          <AlarmWheel
+            labels={ALARM_PERIODS}
+            selectedIndex={isPm ? 1 : 0}
+            loop={false}
+            accessibilityLabel="AM or PM"
+            isDisabled={(index) => {
+              const hour = hourFromFace(displayHour, index === 1);
+              return ALARM_MINUTES.every((minute) => timeIsUnavailable(hour, minute));
+            }}
+            onSelect={(index) => commitHour(hourFromFace(displayHour, index === 1), clock?.minutes ?? 0)}
+          />
+        </View>
+        {shownTimeError ? <Text style={styles.error}>{shownTimeError}</Text> : null}
+      </View>
     </View>
   );
 }
 
-function ClockHand({
-  angle,
-  length,
-  thickness,
+type WheelItem = { absolute: number; logical: number; label: string };
+
+function WheelLabel({
+  label,
+  absolute,
+  dim,
+  scrollY,
 }: {
-  angle: number;
-  length: number;
-  thickness: number;
+  label: string;
+  absolute: number;
+  dim: boolean;
+  scrollY: SharedValue<number>;
 }) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const centered = Math.round(scrollY.value / WHEEL_ROW) + 1;
+    const distance = Math.abs(absolute - centered);
+    const selected = distance === 0;
+    return {
+      opacity: dim ? 0.28 : distance > 1 ? 0 : 1,
+      color: selected ? ALARM_SELECTED : ALARM_IDLE,
+      transform: [{ scale: selected ? 1 : 0.66 }],
+    };
+  });
+
+  if (!label) {
+    return <View style={styles.wheelRow} />;
+  }
+
   return (
-    <View
-      pointerEvents="none"
-      style={[styles.handLayer, { transform: [{ rotate: `${angle}deg` }] }]}
-    >
-      <View
-        style={[
-          styles.hand,
-          {
-            left: CLOCK_SIZE / 2 - thickness / 2,
-            top: CLOCK_SIZE / 2 - length,
-            width: thickness,
-            height: length,
-            borderRadius: thickness,
-          },
-        ]}
-      />
+    <View style={styles.wheelRow}>
+      <Animated.Text style={[styles.wheelLabel, animatedStyle]}>{label}</Animated.Text>
     </View>
+  );
+}
+
+function AlarmWheel({
+  labels,
+  selectedIndex,
+  onSelect,
+  isDisabled,
+  accessibilityLabel,
+  wide = false,
+  loop = true,
+}: {
+  labels: readonly string[];
+  selectedIndex: number;
+  onSelect: (index: number) => boolean;
+  isDisabled?: (index: number) => boolean;
+  accessibilityLabel: string;
+  wide?: boolean;
+  loop?: boolean;
+}) {
+  const cycle = labels.length;
+  const anchor = loop ? Math.floor(LOOP_COPIES / 2) * cycle : 0;
+  const listRef = useRef<FlatList<WheelItem>>(null);
+  const dragging = useRef(false);
+  const settling = useRef(false);
+  const scrollY = useSharedValue((loop ? anchor + selectedIndex - 1 : selectedIndex) * WHEEL_ROW);
+  const rows = useMemo(() => {
+    if (!loop) {
+      return [
+        { absolute: 0, logical: -1, label: '' },
+        ...labels.map((label, logical) => ({ absolute: logical + 1, logical, label })),
+        { absolute: labels.length + 1, logical: -1, label: '' },
+      ];
+    }
+    return Array.from({ length: cycle * LOOP_COPIES }, (_, absolute) => ({
+      absolute,
+      logical: absolute % cycle,
+      label: labels[absolute % cycle] ?? '',
+    }));
+  }, [cycle, labels, loop]);
+
+  const scrollToLogical = useCallback(
+    (logical: number, animated: boolean) => {
+      const offset = (loop ? anchor + logical - 1 : logical) * WHEEL_ROW;
+      listRef.current?.scrollToOffset({ offset, animated });
+      scrollY.value = offset;
+    },
+    [anchor, loop, scrollY],
+  );
+
+  useEffect(() => {
+    if (dragging.current) {
+      return;
+    }
+    scrollToLogical(selectedIndex, false);
+  }, [scrollToLogical, selectedIndex]);
+
+  const settle = useCallback(
+    (offsetY: number) => {
+      if (settling.current) {
+        return;
+      }
+      settling.current = true;
+      dragging.current = false;
+      const centered = Math.round(offsetY / WHEEL_ROW) + 1;
+      const logical = loop
+        ? ((centered % cycle) + cycle) % cycle
+        : Math.max(0, Math.min(cycle - 1, centered - 1));
+      const accepted = logical >= 0 && onSelect(logical);
+      const nearEdge = loop && (centered < cycle || centered >= cycle * (LOOP_COPIES - 1));
+      if (!loop || !accepted || nearEdge) {
+        scrollToLogical(accepted ? logical : selectedIndex, !accepted);
+      }
+      requestAnimationFrame(() => {
+        settling.current = false;
+      });
+    },
+    [cycle, loop, onSelect, scrollToLogical, selectedIndex],
+  );
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<WheelItem> | null | undefined, index: number) => ({
+      length: WHEEL_ROW,
+      offset: WHEEL_ROW * index,
+      index,
+    }),
+    [],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: WheelItem }) => (
+      <WheelLabel
+        label={item.label}
+        absolute={item.absolute}
+        dim={isDisabled?.(item.logical) ?? false}
+        scrollY={scrollY}
+      />
+    ),
+    [isDisabled, scrollY],
+  );
+
+  return (
+    <Animated.FlatList
+      ref={listRef}
+      data={rows}
+      keyExtractor={(item) => String(item.absolute)}
+      renderItem={renderItem}
+      getItemLayout={getItemLayout}
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.wheel, wide && styles.wheelWide]}
+      initialScrollIndex={Math.max(0, loop ? anchor + selectedIndex - 1 : selectedIndex)}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+      snapToInterval={WHEEL_ROW}
+      decelerationRate="fast"
+      scrollEventThrottle={1}
+      initialNumToRender={9}
+      maxToRenderPerBatch={12}
+      windowSize={3}
+      onScroll={onScroll}
+      onScrollBeginDrag={() => {
+        dragging.current = true;
+      }}
+      onMomentumScrollEnd={(event) => settle(event.nativeEvent.contentOffset.y)}
+      onScrollEndDrag={(event) => {
+        const velocity = event.nativeEvent.velocity?.y ?? 0;
+        if (Math.abs(velocity) < 0.05) {
+          settle(event.nativeEvent.contentOffset.y);
+        }
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    gap: spacing.lg,
+  },
+  section: {
     gap: spacing.sm,
   },
-  summary: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.md,
+  sectionTitle: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size.lg,
+    fontWeight: '700',
     color: colors.text.primary,
   },
+  caption: {
+    ...typography.caption,
+    color: colors.text.secondary,
+  },
   helper: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
+    ...typography.caption,
     color: colors.text.tertiary,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.outline.light,
   },
   calendar: {
     marginTop: spacing.xs,
@@ -506,123 +619,51 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.state.error,
   },
-  clockBlock: {
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  clockRow: {
+  alarm: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    justifyContent: 'center',
+    height: WHEEL_ROW * WHEEL_VISIBLE,
+    marginTop: spacing.xs,
+    borderRadius: radius.lg,
+    backgroundColor: ALARM_BG,
+    overflow: 'hidden',
+    gap: spacing.lg,
   },
-  clockFace: {
-    width: CLOCK_SIZE,
-    height: CLOCK_SIZE,
-    borderRadius: CLOCK_SIZE / 2,
-    borderWidth: 1,
-    borderColor: colors.surface.border,
-    backgroundColor: colors.surface.backgroundElevated,
-  },
-  hourHit: {
+  selectionLine: {
     position: 'absolute',
-    width: HOUR_HIT,
-    height: HOUR_HIT,
-    borderRadius: HOUR_HIT / 2,
+    left: spacing.lg,
+    right: spacing.lg,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: ALARM_LINE,
+  },
+  selectionLineTop: {
+    top: WHEEL_ROW,
+  },
+  selectionLineBottom: {
+    top: WHEEL_ROW * 2,
+  },
+  wheel: {
+    width: 64,
+    height: WHEEL_ROW * WHEEL_VISIBLE,
+    backgroundColor: 'transparent',
+  },
+  wheelWide: {
+    width: 84,
+  },
+  wheelContent: {
+    paddingVertical: WHEEL_ROW,
+  },
+  wheelRow: {
+    height: WHEEL_ROW,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hourHitSelected: {
-    backgroundColor: colors.brand.primary,
-  },
-  hourHitDisabled: {
-    opacity: 0.3,
-  },
-  hourLabel: {
+  wheelLabel: {
     fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.text.primary,
-  },
-  hourLabelSelected: {
-    color: colors.text.inverse,
-  },
-  handLayer: {
-    position: 'absolute',
-    width: CLOCK_SIZE,
-    height: CLOCK_SIZE,
-  },
-  hand: {
-    position: 'absolute',
-    backgroundColor: colors.brand.primary,
-  },
-  clockHub: {
-    position: 'absolute',
-    left: CLOCK_SIZE / 2 - 4,
-    top: CLOCK_SIZE / 2 - 4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.brand.accent,
-  },
-  meridiem: {
-    gap: spacing.xs,
-  },
-  digital: {
-    fontFamily: typography.fontFamily.sansBold,
-    fontSize: typography.size.xl,
-    color: colors.text.primary,
+    fontSize: 30,
+    color: ALARM_SELECTED,
     fontVariant: ['tabular-nums'],
-  },
-  meridiemButton: {
-    minWidth: 52,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.surface.border,
-    alignItems: 'center',
-  },
-  meridiemButtonSelected: {
-    backgroundColor: colors.brand.primary,
-    borderColor: colors.brand.primary,
-  },
-  meridiemButtonDisabled: {
-    opacity: 0.35,
-  },
-  meridiemLabel: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.text.secondary,
-  },
-  meridiemLabelSelected: {
-    color: colors.text.inverse,
-  },
-  minuteRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  minuteChip: {
-    minWidth: 40,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.surface.border,
-    alignItems: 'center',
-  },
-  minuteChipSelected: {
-    backgroundColor: colors.brand.primarySoft,
-    borderColor: colors.brand.primary,
-  },
-  minuteChipDisabled: {
-    opacity: 0.35,
-  },
-  minuteLabel: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.xs,
-    color: colors.text.secondary,
-  },
-  minuteLabelSelected: {
-    color: colors.brand.primary,
   },
 });

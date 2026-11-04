@@ -12,7 +12,7 @@ import { colors } from '@/constants/colors';
 import { directionDescription, directionLabel } from '@/constants/miet';
 import { RIDE_SEARCH } from '@/constants/ride-search';
 import { routes } from '@/constants/routes';
-import { radius, spacing } from '@/constants/spacing';
+import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import type { RideFlowTabNavigationProp } from '@/navigation';
@@ -154,36 +154,25 @@ export function FindRidePanel() {
       >
         {step === 0 ? (
           <Card variant="elevated">
-            <Text style={styles.subtitle}>
-              {organizationHub
-                ? `Connect with drivers traveling to or from ${organizationHub.label}.`
-                : 'Your organization has no transportation hub configured yet.'}
-            </Text>
+            {!organizationHub ? (
+              <Text style={styles.subtitle}>
+                Your organization has no transportation hub configured yet.
+              </Text>
+            ) : null}
             <View style={styles.directionRow}>
               <Button
                 label={directionLabel('to_miet', organizationName)}
                 variant={direction === 'to_miet' ? 'primary' : 'secondary'}
-                wrapLabel
                 onPress={() => chooseDirection('to_miet')}
                 style={styles.directionButton}
               />
               <Button
                 label={directionLabel('from_miet', organizationName)}
                 variant={direction === 'from_miet' ? 'primary' : 'secondary'}
-                wrapLabel
                 onPress={() => chooseDirection('from_miet')}
                 style={styles.directionButton}
               />
             </View>
-            {direction && organizationHub ? (
-              <View style={styles.directionNoteContainer}>
-                <Text style={styles.directionNote} numberOfLines={3}>
-                  {direction === 'to_miet'
-                    ? directionDescription('to_miet', organizationName)
-                    : directionDescription('from_miet', organizationName)}
-                </Text>
-              </View>
-            ) : null}
             {errors.start && !organizationHub ? (
               <Text style={styles.error}>{errors.start}</Text>
             ) : null}
@@ -245,7 +234,7 @@ export function FindRidePanel() {
                     label="Destination"
                     value={hubLabel}
                     editable={false}
-                    helperText={`Fixed destination for ${directionLabel('to_miet', organizationName)}.`}
+                    helperText="Set by your organization. You can’t change it."
                   />
                 </View>
               </>
@@ -255,7 +244,7 @@ export function FindRidePanel() {
                   label="Starting Point"
                   value={hubLabel}
                   editable={false}
-                  helperText={`Fixed starting point for ${directionLabel('from_miet', organizationName)}.`}
+                  helperText="Set by your organization. You can’t change it."
                 />
                 <View style={styles.fieldGap}>
                   <LocationAutocomplete
@@ -273,7 +262,7 @@ export function FindRidePanel() {
               </>
             )}
             <Button
-              label="Continue"
+              label="Choose a time"
               fullWidth
               onPress={continueRoute}
               style={styles.searchButton}
@@ -297,7 +286,7 @@ export function FindRidePanel() {
               dateError={errors.date}
               timeError={errors.time}
               allowPastTime
-              helperText="The calendar opens on today. The clock starts 3 hours ahead. Search covers any time that day."
+              helperText="Pick a day. The search includes rides at any time that day."
             />
             <Button
               label="Search rides"
@@ -332,18 +321,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: spacing.md,
-    marginTop: spacing.md,
   },
   directionButton: {
     flex: 1,
     flexShrink: 1,
     minWidth: 0,
-  },
-  directionNoteContainer: {
-    marginTop: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.brand.primarySoft,
-    borderRadius: radius.lg,
   },
   directionNote: {
     fontFamily: typography.fontFamily.sansMedium,

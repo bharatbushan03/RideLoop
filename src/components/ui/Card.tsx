@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { StyleSheet, Text, View, StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '@/constants/colors';
-import { radius, spacing } from '@/constants/spacing';
+import { elevation, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
 export type CardProps = {
@@ -12,7 +12,6 @@ export type CardProps = {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
-  elevation?: number;
   variant?: 'default' | 'elevated' | 'bordered';
 };
 
@@ -23,13 +22,10 @@ export function Card({
   children,
   style,
   padded = true,
-  elevation: elev = 2,
   variant = 'default',
 }: CardProps) {
   return (
-    <View
-      style={[styles.card, styles[variant], padded && styles.padded, { elevation: elev }, style]}
-    >
+    <View style={[styles.card, styles[variant], padded && styles.padded, style]}>
       {title && headerAction ? (
         <View style={styles.titleRow}>
           <Text style={[styles.title, styles.titleInRow]}>{title}</Text>
@@ -53,25 +49,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.card,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.surface.border,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    borderColor: colors.outline.light,
+    ...elevation.level1,
   },
   default: {
     backgroundColor: colors.surface.card,
-    borderColor: colors.surface.border,
+    borderColor: colors.outline.light,
   },
   elevated: {
     backgroundColor: colors.surface.backgroundElevated,
-    borderColor: colors.surface.borderStrong,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: colors.outline.light,
+    ...elevation.level2,
   },
   bordered: {
     backgroundColor: colors.surface.background,
@@ -79,8 +67,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   padded: {
-    padding: spacing.xl,
-    gap: spacing.md,
+    padding: spacing.lg,
+    gap: spacing.sm,
   },
   titleRow: {
     flexDirection: 'row',
@@ -89,10 +77,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    fontFamily: typography.fontFamily.displayMedium,
-    fontSize: typography.size.lg,
+    ...typography.headline.sm,
+    fontWeight: '700',
     color: colors.text.primary,
-    letterSpacing: typography.letterSpacing.tight,
     marginBottom: spacing.xs,
   },
   titleInRow: {
@@ -103,9 +90,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   subtitle: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.sm,
+    ...typography.caption,
     color: colors.text.secondary,
-    lineHeight: typography.size.sm * typography.lineHeight.normal,
   },
 });

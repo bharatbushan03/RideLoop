@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { colors } from '@/constants/colors';
-import { radius, spacing } from '@/constants/spacing';
+import { elevation, radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link' | 'success';
@@ -123,33 +123,19 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
   },
   primary: {
     backgroundColor: colors.brand.primary,
     borderColor: colors.brand.primary,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    ...elevation.level1,
   },
   secondary: {
-    backgroundColor: colors.surface.containerLow,
-    borderColor: colors.surface.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    backgroundColor: colors.surface.backgroundElevated,
+    borderColor: colors.outline.strong,
   },
   ghost: {
     backgroundColor: 'transparent',
@@ -161,20 +147,12 @@ const styles = StyleSheet.create({
   danger: {
     backgroundColor: colors.state.error,
     borderColor: colors.state.error,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    ...elevation.level1,
   },
   success: {
     backgroundColor: colors.state.success,
     borderColor: colors.state.success,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    ...elevation.level1,
   },
   link: {
     backgroundColor: 'transparent',
@@ -214,8 +192,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.97 }],
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
   },
   disabled: {
     opacity: 0.5,
@@ -224,8 +202,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: typography.fontFamily.sansSemiBold,
-    textTransform: 'uppercase',
-    letterSpacing: typography.letterSpacing.wide,
+    letterSpacing: 0,
   },
   labelWrap: {
     width: '100%',
@@ -254,10 +231,12 @@ const styles = StyleSheet.create({
     color: colors.brand.primary,
   },
   labelSize_sm: {
-    fontSize: typography.size.xs,
+    fontSize: typography.size.sm,
+    lineHeight: typography.label.lg.lineHeight,
   },
   labelSize_md: {
-    fontSize: typography.size.sm,
+    fontSize: typography.size.md,
+    lineHeight: typography.body.lg.lineHeight,
   },
   labelSize_lg: {
     fontSize: typography.size.md,

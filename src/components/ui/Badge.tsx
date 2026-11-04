@@ -6,7 +6,7 @@ import { typography } from '@/constants/typography';
 
 export type BadgeProps = {
   label: string;
-  tone?: 'neutral' | 'accent' | 'success' | 'warning' | 'error';
+  tone?: 'neutral' | 'accent' | 'success' | 'warning' | 'error' | 'info';
 };
 
 export function Badge({ label, tone = 'neutral' }: BadgeProps) {
@@ -20,9 +20,9 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
 const styles = StyleSheet.create({
   base: {
     alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
   },
   neutral: {
     backgroundColor: colors.brand.primarySoft,
@@ -39,9 +39,13 @@ const styles = StyleSheet.create({
   error: {
     backgroundColor: colors.state.errorSoft,
   },
+  info: {
+    backgroundColor: colors.state.infoSoft,
+  },
   text: {
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.xs,
+    lineHeight: typography.label.sm.lineHeight,
     letterSpacing: typography.letterSpacing.wide,
     textTransform: 'uppercase',
   },
@@ -59,5 +63,8 @@ const styles = StyleSheet.create({
   },
   text_error: {
     color: colors.state.error,
+  },
+  text_info: {
+    color: colors.state.info,
   },
 });

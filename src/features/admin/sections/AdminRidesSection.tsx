@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
+import { Figure } from '@/components/ui/Figure';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -110,9 +111,16 @@ function AdminRideCard({
         {ride.isFree ? rowBadge('accent', 'Free') : null}
       </View>
       <Text style={styles.meta}>
-        {ride.seatsAvailable} seat(s) available · {ride.acceptedCount} accepted ·{' '}
-        {ride.pricePerKm != null ? `$${ride.pricePerKm.toFixed(2)}/km` : 'no price'} · created{' '}
-        {new Date(ride.createdAt).toLocaleDateString()}
+        <Figure>{ride.seatsAvailable}</Figure> seat(s) available · <Figure>{ride.acceptedCount}</Figure>{' '}
+        accepted ·{' '}
+        {ride.pricePerKm != null ? (
+          <>
+            $<Figure>{ride.pricePerKm.toFixed(2)}</Figure>/km
+          </>
+        ) : (
+          'no price'
+        )}{' '}
+        · created {new Date(ride.createdAt).toLocaleDateString()}
       </Text>
 
       {canDeactivate ? (

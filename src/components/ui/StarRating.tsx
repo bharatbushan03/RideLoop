@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sans,
   },
   filled: {
-    color: colors.brand.accent,
+    color: colors.tertiary.DEFAULT,
   },
   empty: {
     color: colors.surface.borderStrong,

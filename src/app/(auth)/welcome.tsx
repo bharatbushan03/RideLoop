@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { BrandMark } from '@/components/layout/BrandMark';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/Button';
 import { PILOT_COPY } from '@/constants/app';
@@ -26,7 +27,10 @@ export default function WelcomeScreen() {
             <View style={styles.pilotDot} />
             <Text style={styles.pilotLabel}>Closed pilot</Text>
           </View>
-          <Text style={styles.brand}>GreenCommute</Text>
+          <View style={styles.brandRow}>
+            <BrandMark size={44} />
+            <Text style={styles.brand}>GreenCommute</Text>
+          </View>
           <Text style={styles.title}>{PILOT_COPY.welcomeTitle}</Text>
           <Text style={styles.subtitle}>{PILOT_COPY.welcomeBody}</Text>
         </View>
@@ -96,11 +100,16 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.wide,
     textTransform: 'uppercase',
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
   brand: {
-    marginTop: spacing.sm,
     fontFamily: typography.fontFamily.display,
     fontSize: typography.size['2xl'],
-    color: colors.brand.primary,
+    color: colors.text.primary,
   },
   title: {
     fontFamily: typography.fontFamily.displayMedium,
@@ -117,9 +126,10 @@ const styles = StyleSheet.create({
   accessNote: {
     gap: spacing.xs,
     padding: spacing.md,
+    borderRadius: 18,
     borderLeftWidth: 3,
     borderLeftColor: colors.brand.accent,
-    backgroundColor: colors.surface.containerLow,
+    backgroundColor: colors.surface.backgroundElevated,
   },
   accessTitle: {
     fontFamily: typography.fontFamily.sansSemiBold,

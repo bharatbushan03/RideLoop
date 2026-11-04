@@ -6,6 +6,7 @@ import { NoRidesAnimation } from '@/components/rides/NoRidesAnimation';
 import { RideCard } from '@/components/rides/RideCard';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FadeIn } from '@/components/ui/FadeIn';
+import { Figure } from '@/components/ui/Figure';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { sortOptionLabel } from '@/constants/ride-search';
@@ -83,7 +84,7 @@ export function SearchResultsPanel({ params }: SearchResultsPanelProps) {
       </View>
       <View style={styles.resultsHeader}>
         <Text style={styles.resultsCount}>
-          {rides.length} ride{rides.length === 1 ? '' : 's'} available
+          <Figure size="hero">{rides.length}</Figure> ride{rides.length === 1 ? '' : 's'} available
         </Text>
         <Text style={styles.resultsSort}>
           Sorted by {sortOptionLabel(params.filters.sortBy).toLowerCase()}

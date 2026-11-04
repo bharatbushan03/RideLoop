@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { MapPreview } from '@/components/location';
 import { Button } from '@/components/ui/Button';
+import { Figure } from '@/components/ui/Figure';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
 import { directionLabel } from '@/constants/miet';
@@ -18,7 +19,7 @@ import type { RootStackParamList } from '@/navigation';
 import type { RideDraftParams } from '@/types/rides';
 import type { SelectedLocation } from '@/types/location';
 import { locationFromRide } from '@/utils/ride-validation';
-import { formatDepartureTime, formatPricePerKm } from '@/utils/rides';
+import { formatDepartureTime } from '@/utils/rides';
 
 type RidePreviewPanelProps = {
   params: RideDraftParams;
@@ -109,11 +110,21 @@ export function RidePreviewPanel({ params }: RidePreviewPanelProps) {
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Seats</Text>
-          <Text style={styles.rowValue}>{params.seatsAvailable}</Text>
+          <Text style={styles.rowValue}>
+            <Figure>{params.seatsAvailable}</Figure>
+          </Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Price</Text>
-          <Text style={styles.rowValue}>{formatPricePerKm(params.isFree, params.pricePerKm)}</Text>
+          <Text style={styles.rowValue}>
+            {params.isFree || params.pricePerKm == null ? (
+              'Free ride'
+            ) : (
+              <>
+                ₹<Figure>{params.pricePerKm.toFixed(2)}</Figure>/km
+              </>
+            )}
+          </Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Vehicle</Text>

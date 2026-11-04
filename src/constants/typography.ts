@@ -1,17 +1,14 @@
 /**
- * GreenCommute Typography System
+ * GreenCommute type system.
  *
- * Fonts:
- * - Plus Jakarta Sans: Headlines and structural landmarks (friendly, contemporary)
- * - Inter: Functional data, high-density information
- *
- * All numeric data uses tabular figures for alignment
+ * Plus Jakarta Sans for titles. Inter for labels, buttons, and body copy.
+ * Sizes step up clearly: captions, body, section titles, then page titles.
  */
 
 export const typography = {
   fontFamily: {
     display: 'PlusJakartaSans_700Bold',
-    displayMedium: 'PlusJakartaSans_600SemiBold',
+    displayMedium: 'PlusJakartaSans_700Bold',
     sans: 'Inter_400Regular',
     sansMedium: 'Inter_500Medium',
     sansSemiBold: 'Inter_600SemiBold',
@@ -19,39 +16,59 @@ export const typography = {
   },
 
   size: {
-    xxs: 10,
+    xxs: 11,
     xs: 12,
     sm: 14,
     md: 16,
     lg: 18,
-    xl: 20,
-    '2xl': 24,
-    '3xl': 32,
+    xl: 22,
+    '2xl': 28,
+    '3xl': 36,
   },
 
   lineHeight: {
-    snug: 1.333,
-    normal: 1.5,
-    relaxed: 1.75,
+    snug: 1.2,
+    normal: 1.45,
+    relaxed: 1.6,
   },
 
   letterSpacing: {
-    tight: -0.2,
-    wide: 0.4,
+    tight: -0.6,
+    wide: 0.6,
   },
 
-  // Headlines - Plus Jakarta Sans
+  caption: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.2,
+    fontWeight: '400' as const,
+  },
+
   headline: {
     sm: {
-      fontFamily: 'PlusJakartaSans_600SemiBold',
-      fontSize: 18,
-      lineHeight: 24,
-      fontWeight: '600' as const,
+      fontFamily: 'PlusJakartaSans_700Bold',
+      fontSize: 22,
+      lineHeight: 28,
+      letterSpacing: -0.4,
+      fontWeight: '700' as const,
+    },
+    md: {
+      fontFamily: 'PlusJakartaSans_700Bold',
+      fontSize: 28,
+      lineHeight: 34,
+      letterSpacing: -0.6,
+      fontWeight: '700' as const,
     },
   },
 
-  // Body text - Inter
   body: {
+    sm: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: '400' as const,
+    },
     lg: {
       fontFamily: 'Inter_400Regular',
       fontSize: 16,
@@ -60,7 +77,6 @@ export const typography = {
     },
   },
 
-  // Labels - Inter (medium-weight)
   label: {
     lg: {
       fontFamily: 'Inter_600SemiBold',
@@ -70,8 +86,8 @@ export const typography = {
     },
     sm: {
       fontFamily: 'Inter_500Medium',
-      fontSize: 11,
-      lineHeight: 14,
+      fontSize: 12,
+      lineHeight: 16,
       fontWeight: '500' as const,
     },
   },

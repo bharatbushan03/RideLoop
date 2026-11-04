@@ -1,16 +1,10 @@
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { Profiler, type ReactNode, useContext, useEffect } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
-import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
 import { performanceEvent } from '@/lib/performance';
 import { AssistantClearanceContext } from '@/features/assistant/assistant-layout';
 
@@ -34,38 +28,6 @@ export function Screen({
   const floatingControlsInset = tabBarHeight > 0 && assistantClearance > 0
     ? { paddingBottom: tabBarHeight + assistantClearance }
     : undefined;
-  const lastOffsetY = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      if (tabBarHeight <= 0) {
-        return;
-      }
-
-      const offsetY = event.contentOffset.y;
-      const delta = offsetY - lastOffsetY.value;
-
-      if (offsetY < 12) {
-        lastOffsetY.value = offsetY;
-        if (tabBarHiddenTarget.value !== 0) {
-          tabBarHiddenTarget.value = 0;
-          tabBarHidden.value = withTiming(0, { duration: 220 });
-        }
-        return;
-      }
-
-      if (Math.abs(delta) < 10) {
-        return;
-      }
-
-      lastOffsetY.value = offsetY;
-      const nextHidden = delta > 0 ? 1 : 0;
-      if (tabBarHiddenTarget.value !== nextHidden) {
-        tabBarHiddenTarget.value = nextHidden;
-        tabBarHidden.value = withTiming(nextHidden, { duration: 220 });
-      }
-    },
-  });
-
   useEffect(() => {
     if (!performanceName) return undefined;
     const task = setTimeout(() => {
@@ -92,19 +54,17 @@ export function Screen({
   if (scroll) {
     content = (
       <SafeAreaView style={[styles.safe, style, floatingControlsInset]}>
-        <Animated.ScrollView
+        <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: spacing['4xl'] + tabBarHeight },
             contentStyle,
           ]}
           keyboardShouldPersistTaps="handled"
-          onScroll={onScroll}
-          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
           {children}
-        </Animated.ScrollView>
+        </ScrollView>
       </SafeAreaView>
     );
   } else {

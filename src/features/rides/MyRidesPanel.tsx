@@ -41,15 +41,15 @@ import { isRatingEditable } from '@/utils/ratings';
 
 type MyRidesPanelNavigationProp = RideFlowTabNavigationProp<'MyRides'>;
 
-const TABS: { key: MyRideTab; label: string }[] = [
-  { key: 'upcoming', label: 'Upcoming' },
-  { key: 'requests', label: 'Requests' },
-  { key: 'completed', label: 'Completed' },
-  { key: 'cancelled', label: 'Cancelled' },
+const TABS: { key: MyRideTab; label: string; tone: 'info' | 'warning' | 'success' | 'error' }[] = [
+  { key: 'upcoming', label: 'Upcoming', tone: 'info' },
+  { key: 'requests', label: 'Requests', tone: 'warning' },
+  { key: 'completed', label: 'Completed', tone: 'success' },
+  { key: 'cancelled', label: 'Cancelled', tone: 'error' },
 ];
 
 const CONTACT_POLICY_NOTE =
-  'Pilot safety policy: contact details are shared only between accepted participants on a ride. Do not share them outside the ride.';
+  'This number is only for people on this ride. Don’t share it with anyone else.';
 
 export function MyRidesPanel() {
   const navigation = useNavigation<MyRidesPanelNavigationProp>();
@@ -413,7 +413,9 @@ export function MyRidesPanel() {
       return (
         <EmptyState
           title="Nothing upcoming"
-          description="Rides you drive and seats you have booked will appear here."
+          description="Rides you drive and seats you book will show up here."
+          actionLabel="Find a ride"
+          onAction={() => navigation.navigate(routes.findRide)}
         />
       );
     }
@@ -422,6 +424,7 @@ export function MyRidesPanel() {
         <TripCard
           ride={'passengers' in item ? item : asRideListItem(item)}
           passengers={'passengers' in item ? item.passengers : []}
+          tone="info"
           pickupPoints={
             'passengers' in item ? item.pickupPoints : item.pickupPoint ? [item.pickupPoint] : []
           }
@@ -470,6 +473,7 @@ export function MyRidesPanel() {
           <View key={request.id} style={styles.item}>
             <RequestCard
               request={request}
+              tone="warning"
               pendingAction={
                 respond.isPending && respond.variables?.requestId === request.id
                   ? respond.variables.decision
@@ -484,6 +488,8 @@ export function MyRidesPanel() {
           <View key={item.id} style={styles.item}>
             <TripCard
               ride={asRideListItem(item)}
+              tone="warning"
+              badgeLabel="Pending"
               pickupPoints={item.pickupPoint ? [item.pickupPoint] : []}
               actions={
                 <Button
@@ -515,6 +521,7 @@ export function MyRidesPanel() {
         <View key={item.id} style={styles.item}>
           <TripCard
             ride={item}
+            tone="success"
             passengers={item.passengers}
             passengerActions={(passenger) =>
               passenger.id
@@ -527,6 +534,7 @@ export function MyRidesPanel() {
         <View key={item.id} style={styles.item}>
           <TripCard
             ride={asRideListItem(item)}
+            tone="success"
             actions={renderRateButton(
               asRideListItem(item),
               item.ride.driver_id,
@@ -553,6 +561,14 @@ export function MyRidesPanel() {
         <TripCard
           ride={'passengers' in item ? item : asRideListItem(item)}
           passengers={'passengers' in item ? item.passengers : []}
+          tone="error"
+          badgeLabel={
+            'passengers' in item
+              ? undefined
+              : item.status === 'rejected'
+                ? 'Rejected'
+                : 'Cancelled'
+          }
         />
       </View>
     ));
@@ -581,7 +597,7 @@ export function MyRidesPanel() {
       <SegmentedTabs
         options={TABS.map((option) => ({
           ...option,
-          label: `${option.label} (${counts[option.key]})`,
+          count: counts[option.key],
         }))}
         value={tab}
         onChange={setTab}
@@ -597,15 +613,12 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   title: {
-    fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['2xl'],
+    ...typography.headline.md,
     color: colors.text.primary,
   },
   subtitle: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.md,
+    ...typography.body.lg,
     color: colors.text.secondary,
-    lineHeight: typography.size.md * typography.lineHeight.normal,
   },
   item: {
     gap: spacing.sm,

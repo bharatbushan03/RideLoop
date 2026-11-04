@@ -28,13 +28,12 @@ const styles = StyleSheet.create({
   brand: {
     fontFamily: typography.fontFamily.display,
     fontSize: typography.size['3xl'],
+    lineHeight: 42,
     color: colors.brand.primary,
     letterSpacing: typography.letterSpacing.tight,
   },
   subtitle: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.md,
+    ...typography.body.lg,
     color: colors.text.secondary,
-    lineHeight: typography.size.md * typography.lineHeight.normal,
   },
 });

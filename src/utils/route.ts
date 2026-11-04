@@ -16,15 +16,20 @@ export function haversineDistanceMeters(
   return EARTH_RADIUS_METERS * c;
 }
 
-export function formatDistance(meters: number): string {
+export function distanceParts(meters: number): { value: string; unit: 'm' | 'km' } {
   if (meters < 1000) {
-    return `${Math.round(meters)} m`;
+    return { value: String(Math.round(meters)), unit: 'm' };
   }
   const km = meters / 1000;
   if (km < 10) {
-    return `${km.toFixed(1)} km`;
+    return { value: km.toFixed(1), unit: 'km' };
   }
-  return `${Math.round(km)} km`;
+  return { value: String(Math.round(km)), unit: 'km' };
+}
+
+export function formatDistance(meters: number): string {
+  const { value, unit } = distanceParts(meters);
+  return `${value} ${unit}`;
 }
 
 export function formatDuration(seconds: number): string {

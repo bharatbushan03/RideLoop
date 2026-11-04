@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -31,16 +31,28 @@ export const Input = forwardRef<TextInputInstance, InputProps>(function Input(pr
     inputStyle,
     style,
     editable = true,
+    onFocus,
+    onBlur,
     ...rest
   } = props;
   const hasError = Boolean(errorText);
+  const [focused, setFocused] = useState(false);
 
   const inputProps = {
     ref,
     placeholderTextColor: colors.text.tertiary,
     editable,
+    onFocus: (event: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
+      setFocused(true);
+      onFocus?.(event);
+    },
+    onBlur: (event: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => {
+      setFocused(false);
+      onBlur?.(event);
+    },
     style: [
       styles.input,
+      focused && !hasError && styles.inputFocused,
       hasError && styles.inputError,
       !editable && styles.inputDisabled,
       inputStyle,
@@ -68,21 +80,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   label: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
-    color: colors.text.secondary,
+    ...typography.label.lg,
+    color: colors.text.primary,
   },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
-    borderColor: colors.surface.border,
-    borderRadius: radius.md,
+    borderColor: colors.outline.strong,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface.backgroundElevated,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    ...typography.body.lg,
     color: colors.text.primary,
+  },
+  inputFocused: {
+    borderColor: colors.brand.primary,
   },
   inputError: {
     borderColor: colors.state.error,

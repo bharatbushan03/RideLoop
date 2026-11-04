@@ -12,6 +12,7 @@ import {
 import { BaseMap } from '@/components/location/BaseMap';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Figure } from '@/components/ui/Figure';
 import { Card } from '@/components/ui/Card';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -24,18 +25,31 @@ import { useCompleteRide } from '@/hooks/use-rides';
 import type { RootStackParamList } from '@/navigation';
 import { confirmRidePickup, publishDriverLocation } from '@/services/ride-live';
 import type { RidePickupPoint } from '@/types/live-ride';
-import { formatDistance, haversineDistanceMeters } from '@/utils/route';
+import { distanceParts, haversineDistanceMeters } from '@/utils/route';
 import { TranslatorCard } from '@/features/translator/TranslatorCard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveRide'>;
 
-function formatCountdown(iso: string): string {
+function PickupCountdown({ iso }: { iso: string }) {
   const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  if (seconds <= 0) return 'Pickup time reached';
+  if (seconds <= 0) {
+    return <Text style={styles.countdown}>Pickup time reached</Text>;
+  }
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Pickup in ${minutes} min`;
-  return `Pickup in ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) {
+    return (
+      <Text style={styles.countdown}>
+        Pickup in <Figure>{minutes}</Figure> min
+      </Text>
+    );
+  }
+  const hours = Math.floor(minutes / 60);
+  return (
+    <Text style={styles.countdown}>
+      Pickup in <Figure>{hours}</Figure> h <Figure>{minutes % 60}</Figure> min
+    </Text>
+  );
 }
 
 function nextPickup(points: RidePickupPoint[]) {
@@ -170,6 +184,7 @@ export default function ActiveRideScreen({ route }: Props) {
     : true;
   const remaining =
     currentLocation && target ? haversineDistanceMeters(currentLocation, target) : null;
+  const remainingDistance = remaining != null ? distanceParts(remaining) : null;
   const etaMinutes =
     currentLocation && currentLocation.speed && currentLocation.speed > 1 && remaining != null
       ? Math.max(1, Math.round(remaining / currentLocation.speed / 60))
@@ -345,12 +360,16 @@ export default function ActiveRideScreen({ route }: Props) {
 
       <Card title={pickup ? 'Next pickup' : 'Destination'}>
         <Text style={styles.stopLabel}>{target?.label ?? 'Waiting for a valid location'}</Text>
-        {pickup ? (
-          <Text style={styles.countdown}>{formatCountdown(pickup.scheduled_pickup_at)}</Text>
-        ) : null}
-        {remaining != null ? (
+        {pickup ? <PickupCountdown iso={pickup.scheduled_pickup_at} /> : null}
+        {remainingDistance ? (
           <Text style={styles.eta}>
-            {formatDistance(remaining)} remaining{etaMinutes ? ` · ~${etaMinutes} min` : ''}
+            <Figure>{remainingDistance.value}</Figure> {remainingDistance.unit} remaining
+            {etaMinutes ? (
+              <>
+                {' · ~'}
+                <Figure>{etaMinutes}</Figure> min
+              </>
+            ) : null}
           </Text>
         ) : null}
         <Text style={styles.helper}>

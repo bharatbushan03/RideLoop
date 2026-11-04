@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['2xl'],
+    fontSize: typography.size['3xl'],
     color: colors.text.primary,
   },
   metricLabel: {
@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   funnelValue: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size.xl,
     color: colors.text.primary,
   },
   privacyNote: {

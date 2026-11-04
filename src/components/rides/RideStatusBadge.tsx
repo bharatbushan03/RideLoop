@@ -1,24 +1,27 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from '@/components/ui/Badge';
+import { Badge, type BadgeProps } from '@/components/ui/Badge';
+import { Figure } from '@/components/ui/Figure';
 import { colors } from '@/constants/colors';
 import { typography } from '@/constants/typography';
 import type { RideRequestStatus, RideStatus } from '@/types/database';
-import { formatPricePerKm } from '@/utils/rides';
 
 type RideStatusBadgeProps = {
   status: RideStatus;
+  /** Page color, when the badge should match the My Rides tab it sits on. */
+  tone?: BadgeProps['tone'];
 };
 
-export function RideStatusBadge({ status }: RideStatusBadgeProps) {
+export function RideStatusBadge({ status, tone: toneOverride }: RideStatusBadgeProps) {
   const tone =
-    status === 'active'
+    toneOverride ??
+    (status === 'active'
       ? 'success'
       : status === 'in_progress'
         ? 'warning'
         : status === 'completed'
-          ? 'neutral'
-          : 'accent';
+          ? 'success'
+          : 'error');
 
   const label =
     status === 'active'
@@ -34,11 +37,18 @@ export function RideStatusBadge({ status }: RideStatusBadgeProps) {
 
 type RequestStatusBadgeProps = {
   status: RideRequestStatus;
+  /** Page color, when the badge should match the My Rides tab it sits on. */
+  tone?: BadgeProps['tone'];
 };
 
-export function RequestStatusBadge({ status }: RequestStatusBadgeProps) {
+export function RequestStatusBadge({ status, tone: toneOverride }: RequestStatusBadgeProps) {
   const tone =
-    status === 'accepted' ? 'success' : status === 'pending' ? 'warning' : ('accent' as const);
+    toneOverride ??
+    (status === 'accepted'
+      ? 'success'
+      : status === 'pending'
+        ? 'warning'
+        : 'error');
 
   const label =
     status === 'accepted'
@@ -59,13 +69,22 @@ type RideMetaProps = {
 };
 
 export function RidePricingLine({ seatsAvailable, isFree, pricePerKm }: RideMetaProps) {
+  const priced = !isFree && pricePerKm != null;
   return (
     <View style={styles.metaRow}>
       <Text style={styles.meta}>
-        {seatsAvailable} seat{seatsAvailable === 1 ? '' : 's'}
+        <Figure>{seatsAvailable}</Figure> seat{seatsAvailable === 1 ? '' : 's'}
       </Text>
       <Text style={styles.dot}>·</Text>
-      <Text style={styles.meta}>{formatPricePerKm(isFree, pricePerKm)}</Text>
+      <Text style={styles.meta}>
+        {priced ? (
+          <>
+            ₹<Figure>{pricePerKm.toFixed(2)}</Figure>/km
+          </>
+        ) : (
+          'Free ride'
+        )}
+      </Text>
     </View>
   );
 }

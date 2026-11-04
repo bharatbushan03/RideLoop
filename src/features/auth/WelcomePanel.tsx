@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   },
   heroBand: {
     backgroundColor: colors.brand.primary,
-    borderRadius: 16,
+    borderRadius: 24,
     padding: spacing['2xl'],
     gap: spacing.sm,
     overflow: 'hidden',

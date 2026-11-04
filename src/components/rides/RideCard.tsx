@@ -1,6 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
+import IconFlag from '@tabler/icons-react-native/IconFlag';
+import IconMapPin from '@tabler/icons-react-native/IconMapPin';
+import IconStarFilled from '@tabler/icons-react-native/IconStarFilled';
 
 import { FadeIn } from '@/components/ui/FadeIn';
+import { Figure } from '@/components/ui/Figure';
 import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,7 +14,7 @@ import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useAuth } from '@/lib/auth-provider';
 import type { RideListItem } from '@/types/rides';
-import { formatMatchDistance } from '@/utils/ride-search';
+import { distanceParts } from '@/utils/route';
 import { formatDepartureTime, formatRideRoute } from '@/utils/rides';
 
 type RideMatchDisplay = {
@@ -70,13 +74,11 @@ export function RideCard({
   const { organization } = useAuth();
   const driverName = ride.driver?.full_name ?? 'Driver';
   const driverFirstName = driverName.split(' ')[0] || 'Driver';
-  const rating =
-    ride.driver && (ride.driver.rating_count ?? 0) > 0
-      ? `${(ride.driver.rating_avg ?? 0).toFixed(1)} (${ride.driver.rating_count})`
-      : 'No ratings yet';
-
-  const startDistance = formatMatchDistance(matchInfo?.startKm ?? null);
-  const endDistance = formatMatchDistance(matchInfo?.endKm ?? null);
+  const hasRating = ride.driver != null && (ride.driver.rating_count ?? 0) > 0;
+  const startDistance =
+    matchInfo?.startKm != null ? distanceParts(Math.round(matchInfo.startKm * 1000)) : null;
+  const endDistance =
+    matchInfo?.endKm != null ? distanceParts(Math.round(matchInfo.endKm * 1000)) : null;
   const directionText = ride.direction ? directionLabel(ride.direction, organization?.name) : null;
 
   return (
@@ -117,10 +119,17 @@ export function RideCard({
               ) : null}
             </View>
             <View style={styles.ratingRow}>
-              <Text style={styles.rating}>{rating}</Text>
-              <View style={styles.starIcon}>
-                <Text style={styles.starText}>★</Text>
-              </View>
+              <IconStarFilled color={colors.tertiary.DEFAULT} size={16} />
+              {hasRating ? (
+                <Text style={styles.rating}>
+                  <Figure size="hero">{(ride.driver?.rating_avg ?? 0).toFixed(1)}</Figure>
+                  {' ('}
+                  <Figure>{ride.driver?.rating_count ?? 0}</Figure>
+                  {')'}
+                </Text>
+              ) : (
+                <Text style={styles.rating}>No ratings yet</Text>
+              )}
             </View>
           </View>
         </View>
@@ -128,23 +137,39 @@ export function RideCard({
         {matchInfo ? (
           <View style={styles.matchBlock}>
             <View style={styles.matchIconRow}>
-              <Text style={styles.matchIcon}>📍</Text>
+              <IconMapPin color={colors.text.secondary} size={16} strokeWidth={2} />
               <Text style={styles.matchText}>
-                {startDistance ?? 'Start distance unknown'} from your start
+                {startDistance ? (
+                  <>
+                    ~<Figure>{startDistance.value}</Figure> {startDistance.unit} from your start
+                  </>
+                ) : (
+                  'Start distance unknown'
+                )}
               </Text>
             </View>
             <View style={styles.matchIconRow}>
-              <Text style={styles.matchIcon}>🎯</Text>
+              <IconFlag color={colors.text.secondary} size={16} strokeWidth={2} />
               <Text style={styles.matchText}>
-                {endDistance ?? 'Destination distance unknown'} from your destination
+                {endDistance ? (
+                  <>
+                    ~<Figure>{endDistance.value}</Figure> {endDistance.unit} from your destination
+                  </>
+                ) : (
+                  'Destination distance unknown'
+                )}
               </Text>
             </View>
             {typeof matchInfo.score === 'number' ? (
               <Text style={styles.matchScore}>
-                Match score {Math.round(matchInfo.score * 100)}%
-                {matchInfo.estimatedDetourKm != null
-                  ? ` · ~${matchInfo.estimatedDetourKm.toFixed(1)} km endpoint deviation`
-                  : ''}
+                Match score <Figure>{Math.round(matchInfo.score * 100)}</Figure>%
+                {matchInfo.estimatedDetourKm != null ? (
+                  <>
+                    {' · ~'}
+                    <Figure>{matchInfo.estimatedDetourKm.toFixed(1)}</Figure>
+                    {' km endpoint deviation'}
+                  </>
+                ) : null}
               </Text>
             ) : null}
             {matchInfo.reasons?.slice(0, 2).map((reason) => (
@@ -226,15 +251,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: colors.surface.border,
+    borderColor: colors.outline.light,
   },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: radius.full,
-    backgroundColor: colors.surface.border,
-    borderWidth: 2,
-    borderColor: colors.surface.borderStrong,
+    backgroundColor: colors.surface.containerLow,
   },
   avatarFallback: {
     alignItems: 'center',
@@ -279,22 +302,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   rating: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
-    color: colors.text.secondary,
-  },
-  starIcon: {
-    backgroundColor: colors.tertiary.DEFAULT,
-    borderRadius: radius.full,
-    width: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  starText: {
     fontFamily: typography.fontFamily.sansBold,
-    fontSize: typography.size.xs,
-    color: colors.text.inverse,
+    fontSize: typography.size.lg,
+    color: colors.text.primary,
   },
   matchBlock: {
     marginTop: spacing.md,
@@ -310,12 +320,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  matchIcon: {
-    fontSize: 16,
-  },
   matchText: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
+    ...typography.caption,
     color: colors.text.secondary,
     flex: 1,
   },

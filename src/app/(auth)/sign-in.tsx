@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs,
     padding: spacing.xs,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colors.surface.containerLow,
   },
   switchOption: {
@@ -234,6 +234,11 @@ const styles = StyleSheet.create({
   },
   switchOptionSelected: {
     backgroundColor: colors.surface.backgroundElevated,
+    shadowColor: '#12352A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
   },
   switchLabel: {
     fontFamily: typography.fontFamily.sansMedium,

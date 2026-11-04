@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { Figure } from '@/components/ui/Figure';
 import { Card } from '@/components/ui/Card';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
@@ -10,7 +11,7 @@ import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import type { RootStackParamList } from '@/navigation';
 import type { RideSuccessParams } from '@/types/rides';
-import { formatDepartureTime, formatPricePerKm, formatRideRoute } from '@/utils/rides';
+import { formatDepartureTime, formatRideRoute } from '@/utils/rides';
 
 type RideSuccessPanelProps = {
   params: RideSuccessParams;
@@ -45,11 +46,21 @@ export function RideSuccessPanel({ params }: RideSuccessPanelProps) {
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Seats</Text>
-          <Text style={styles.rowValue}>{ride.seats_available}</Text>
+          <Text style={styles.rowValue}>
+            <Figure>{ride.seats_available}</Figure>
+          </Text>
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Price</Text>
-          <Text style={styles.rowValue}>{formatPricePerKm(ride.is_free, ride.price_per_km)}</Text>
+          <Text style={styles.rowValue}>
+            {ride.is_free || ride.price_per_km == null ? (
+              'Free ride'
+            ) : (
+              <>
+                ₹<Figure>{ride.price_per_km.toFixed(2)}</Figure>/km
+              </>
+            )}
+          </Text>
         </View>
         <Text style={styles.hint}>You can edit or cancel this ride from My Rides at any time.</Text>
       </Card>

@@ -287,35 +287,25 @@ export function OfferRidePanel() {
       >
         {step === 0 ? (
           <Card>
-            <Text style={styles.subtitle}>
-              {organizationHub
-                ? `${hubLabel} is the fixed transportation hub for your organization.`
-                : 'Your organization has no transportation hub configured yet.'}{' '}
-              Choose a direction to publish a ride.
-            </Text>
+            {!organizationHub ? (
+              <Text style={styles.subtitle}>
+                Your organization has no transportation hub configured yet.
+              </Text>
+            ) : null}
             <View style={styles.directionRow}>
               <Button
                 label={directionLabel('to_miet', organizationName)}
                 variant={direction === 'to_miet' ? 'primary' : 'secondary'}
-                wrapLabel
                 onPress={() => chooseDirection('to_miet')}
                 style={styles.directionButton}
               />
               <Button
                 label={directionLabel('from_miet', organizationName)}
                 variant={direction === 'from_miet' ? 'primary' : 'secondary'}
-                wrapLabel
                 onPress={() => chooseDirection('from_miet')}
                 style={styles.directionButton}
               />
             </View>
-            {direction ? (
-              <Text style={styles.directionNote} numberOfLines={3}>
-                {direction === 'to_miet'
-                  ? directionDescription('to_miet', organizationName)
-                  : directionDescription('from_miet', organizationName)}
-              </Text>
-            ) : null}
             {errors.start && !organizationHub ? (
               <Text style={styles.error}>{errors.start}</Text>
             ) : null}
@@ -376,7 +366,7 @@ export function OfferRidePanel() {
                     label="Destination"
                     value={hubLabel}
                     editable={false}
-                    helperText={`Fixed destination for rides ${directionLabel('to_miet', organizationName)}.`}
+                    helperText="Set by your organization. You can’t change it."
                   />
                 </View>
               </>
@@ -386,7 +376,7 @@ export function OfferRidePanel() {
                   label="Starting Point"
                   value={hubLabel}
                   editable={false}
-                  helperText={`Fixed starting point for rides ${directionLabel('from_miet', organizationName)}.`}
+                  helperText="Set by your organization. You can’t change it."
                 />
                 <View style={styles.fieldGap}>
                   <LocationAutocomplete
@@ -405,7 +395,7 @@ export function OfferRidePanel() {
             )}
 
             {start && destination ? <MapPreview start={start} end={destination} /> : null}
-            <Button label="Continue" fullWidth onPress={continueRoute} style={styles.stepButton} />
+            <Button label="Choose a time" fullWidth onPress={continueRoute} style={styles.stepButton} />
           </Card>
         ) : null}
 
@@ -424,10 +414,10 @@ export function OfferRidePanel() {
               }}
               dateError={errors.departureDate}
               timeError={errors.departureTime}
-              helperText="The calendar opens on today. The clock starts 3 hours ahead of now."
+              helperText="Pick a day and a time later than now."
             />
             <Button
-              label="Continue"
+              label="Choose a vehicle"
               fullWidth
               onPress={continueDeparture}
               style={styles.stepButton}
@@ -464,15 +454,15 @@ export function OfferRidePanel() {
             ) : null}
             {verifiedVehicles.length > 0 && rejectedVehicleCount > 0 ? (
               <Text style={styles.noVehicle}>
-                Vehicles with a rejected RC are hidden and cannot be used to offer a ride.
+                A vehicle with a rejected registration certificate is hidden.
               </Text>
             ) : null}
             {verifiedVehicles.length === 0 ? (
               <View style={styles.verifyVehicle}>
                 <Text style={styles.noVehicle}>
                   {rejectedVehicleCount > 0
-                    ? 'A vehicle with a rejected RC cannot be used to offer a ride. Verify another vehicle, or resubmit the RC.'
-                    : 'Verify at least 1 vehicle before offering a ride.'}
+                    ? 'A rejected registration certificate can’t be used. Verify another vehicle, or send the certificate again.'
+                    : 'Verify at least one vehicle before you offer a ride.'}
                 </Text>
                 <Button
                   label="Verify a vehicle"
@@ -483,7 +473,7 @@ export function OfferRidePanel() {
               </View>
             ) : null}
             <Button
-              label="Continue"
+              label="Set seats and price"
               fullWidth
               disabled={!selectedVehicle}
               onPress={() => setStep(4)}
@@ -495,7 +485,7 @@ export function OfferRidePanel() {
         {step === 4 ? (
           <Card>
             {selectedVehicle?.category === '2_wheeler' ? (
-              <Text style={styles.noVehicle}>2-wheelers have 1 seat available by default.</Text>
+              <Text style={styles.noVehicle}>A two-wheeler offers 1 passenger seat.</Text>
             ) : null}
             {selectedVehicle?.category !== '2_wheeler' ? (
               <Text style={styles.fieldLabel}>Seats available</Text>
@@ -612,7 +602,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: spacing.sm,
-    marginTop: spacing.md,
   },
   directionButton: {
     flex: 1,

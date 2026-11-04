@@ -11,7 +11,7 @@ export function organizationDirectionName(organizationName?: string | null): str
 }
 
 export function directionLabel(direction: RideDirection, organizationName?: string | null): string {
-  const name = organizationDirectionName(organizationName);
+  const name = organizationDirectionName(organizationName).toUpperCase();
   return direction === 'from_miet' ? `FROM ${name}` : `TO ${name}`;
 }
 

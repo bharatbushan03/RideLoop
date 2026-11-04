@@ -1,7 +1,15 @@
 import { useNavigation } from '@react-navigation/native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Image, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import IconBuilding from '@tabler/icons-react-native/IconBuilding';
+import IconCar from '@tabler/icons-react-native/IconCar';
+import IconId from '@tabler/icons-react-native/IconId';
+import IconMail from '@tabler/icons-react-native/IconMail';
+import IconPhone from '@tabler/icons-react-native/IconPhone';
+import IconStar from '@tabler/icons-react-native/IconStar';
+import IconUser from '@tabler/icons-react-native/IconUser';
 
+import { Figure } from '@/components/ui/Figure';
 import { StarRating } from '@/components/ui/StarRating';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -58,7 +66,7 @@ function InfoRow({
   badgeColor,
   last = false,
 }: {
-  icon: string;
+  icon: ReactNode;
   label: string;
   value: string;
   badge?: string;
@@ -67,7 +75,7 @@ function InfoRow({
 }) {
   return (
     <View style={[styles.infoRow, last && styles.infoRowLast]}>
-      <Text style={styles.infoIcon}>{icon}</Text>
+      <View style={styles.infoIcon}>{icon}</View>
       <View style={styles.infoBody}>
         <Text style={styles.infoLabel}>{label}</Text>
         <Text style={styles.infoValue} numberOfLines={2}>
@@ -266,12 +274,15 @@ export function ProfilePanel() {
               </Text>
               <Text style={styles.verifiedDot}>✓</Text>
             </View>
-            <Text style={styles.ratingLine}>
-              ★ {profile?.rating_avg?.toFixed(1) ?? '0.0'}{' '}
-              <Text style={styles.meta}>({profile?.rating_count ?? 0} ratings)</Text>
-            </Text>
+            <View style={styles.ratingLine}>
+              <IconStar color={colors.state.warning} size={18} strokeWidth={2} />
+              <Text style={styles.ratingHeroValue}>{profile?.rating_avg?.toFixed(1) ?? '0.0'}</Text>
+              <Text style={styles.ratingHeroCaption}>
+                (<Figure>{profile?.rating_count ?? 0}</Figure> ratings)
+              </Text>
+            </View>
             <Text style={styles.meta} numberOfLines={1}>
-              {profile?.rating_count ?? 0} completed rides ·{' '}
+              <Figure>{profile?.rating_count ?? 0}</Figure> completed rides ·{' '}
               {profile?.pilot_cohort ?? 'GreenCommute member'}
             </Text>
           </View>
@@ -280,14 +291,31 @@ export function ProfilePanel() {
 
       <SectionHeading title="Personal Information" />
       <Card style={styles.moduleCard}>
-        <InfoRow icon="♙" label="Full Name" value={profile?.full_name ?? 'Not added'} />
-        <InfoRow icon="⌕" label="Mobile Phone" value={profile?.phone ?? 'Not added'} />
-        <InfoRow icon="✉" label="Primary Email" value={profile?.email ?? 'Not added'} />
-        <InfoRow icon="⌂" label="Organization" value={organization?.name ?? 'Not assigned'} last />
+        <InfoRow
+          icon={<IconUser color={colors.text.secondary} size={18} strokeWidth={2} />}
+          label="Full Name"
+          value={profile?.full_name ?? 'Not added'}
+        />
+        <InfoRow
+          icon={<IconPhone color={colors.text.secondary} size={18} strokeWidth={2} />}
+          label="Mobile Phone"
+          value={profile?.phone ?? 'Not added'}
+        />
+        <InfoRow
+          icon={<IconMail color={colors.text.secondary} size={18} strokeWidth={2} />}
+          label="Primary Email"
+          value={profile?.email ?? 'Not added'}
+        />
+        <InfoRow
+          icon={<IconBuilding color={colors.text.secondary} size={18} strokeWidth={2} />}
+          label="Organization"
+          value={organization?.name ?? 'Not assigned'}
+          last
+        />
         <NativeLanguageField />
       </Card>
 
-      <SectionHeading title="Vehicle" badge="No deletion" />
+      <SectionHeading title="Vehicle" badge="Saved" />
       <VehicleManager />
 
       
@@ -297,7 +325,7 @@ export function ProfilePanel() {
           <SectionHeading title="Driver Information" badge="Active driver" />
           <Card style={styles.moduleCard}>
             <InfoRow
-              icon="▣"
+              icon={<IconCar color={colors.text.secondary} size={18} strokeWidth={2} />}
               label="Registered Vehicle"
               value={
                 [profile?.vehicle_make, profile?.vehicle_model].filter(Boolean).join(' ') ||
@@ -307,14 +335,14 @@ export function ProfilePanel() {
               badgeColor={vehicleBadgeColor(registeredStatus)}
             />
             <InfoRow
-              icon="▤"
+              icon={<IconId color={colors.text.secondary} size={18} strokeWidth={2} />}
               label="Vehicle Plate"
               value={profile?.vehicle_plate ?? 'Not added'}
               badge="Private"
               last
             />
             <Button
-              label="Submit offer ride documents"
+              label="Add driving documents"
               variant="secondary"
               fullWidth
               onPress={() => navigation.navigate(routes.driverVerification)}
@@ -391,7 +419,7 @@ export function ProfilePanel() {
           <Text style={styles.hint}>SOS, trusted contacts, and trip sharing</Text>
         </View>
         <Button
-          label="Open"
+          label="Open Safety Center"
           variant="secondary"
           size="sm"
           onPress={() => navigation.navigate(routes.safetyCenter, {})}
@@ -428,8 +456,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   brand: {
-    fontFamily: typography.fontFamily.displayMedium,
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.size.xl,
+    fontWeight: '700',
     color: colors.brand.primary,
     letterSpacing: typography.letterSpacing.tight,
   },
@@ -485,10 +514,20 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
   },
   ratingLine: {
-    fontFamily: typography.fontFamily.sansSemiBold,
-    fontSize: typography.size.sm,
-    color: colors.state.warning,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     marginTop: spacing.xs,
+  },
+  ratingHeroValue: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.size['2xl'],
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  ratingHeroCaption: {
+    ...typography.caption,
+    color: colors.text.secondary,
   },
   iconButton: {
     width: 36,
@@ -542,8 +581,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     flex: 1,
-    fontFamily: typography.fontFamily.displayMedium,
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.size.lg,
+    fontWeight: '700',
     color: colors.text.primary,
   },
   sectionAction: {
@@ -584,9 +624,9 @@ const styles = StyleSheet.create({
   },
   infoIcon: {
     width: 28,
-    textAlign: 'center',
-    color: colors.text.secondary,
-    fontSize: typography.size.lg,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   infoBody: {
     flex: 1,
@@ -594,13 +634,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   infoLabel: {
-    fontFamily: typography.fontFamily.sans,
-    fontSize: typography.size.xs,
+    ...typography.caption,
     color: colors.text.tertiary,
   },
   infoValue: {
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.sansBold,
+    fontSize: typography.size.lg,
     color: colors.text.primary,
     marginTop: spacing.xxs,
   },
@@ -645,7 +684,8 @@ const styles = StyleSheet.create({
   },
   ratingValue: {
     fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['3xl'],
+    fontSize: 44,
+    lineHeight: 52,
     color: colors.brand.primary,
   },
   preferenceRow: {
@@ -728,8 +768,9 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
   },
   name: {
-    fontFamily: typography.fontFamily.displayMedium,
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.size.xl,
+    fontWeight: '700',
     color: colors.text.primary,
     maxWidth: '80%',
   },

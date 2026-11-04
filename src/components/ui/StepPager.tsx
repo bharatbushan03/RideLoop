@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import IconChevronLeft from '@tabler/icons-react-native/IconChevronLeft';
 
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
@@ -33,11 +34,14 @@ export function StepPager({ step, titles, onBack, children }: StepPagerProps) {
         {step > 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Previous question"
+            accessibilityLabel={`Back to ${titles[step - 1]}`}
             onPress={onBack}
             style={styles.back}
           >
-            <Text style={styles.backLabel}>Back</Text>
+            <IconChevronLeft color={colors.brand.primary} size={20} strokeWidth={2.25} />
+            <Text style={styles.backLabel} numberOfLines={1}>
+              {titles[step - 1]}
+            </Text>
           </Pressable>
         ) : (
           <View style={styles.backSpacer} />
@@ -92,7 +96,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    height: 4,
+    height: 6,
     borderRadius: radius.full,
     backgroundColor: colors.surface.container,
   },
@@ -105,13 +109,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   back: {
+    flex: 1,
+    minWidth: 0,
     minHeight: 32,
-    justifyContent: 'center',
+    marginRight: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
   },
   backSpacer: {
     minHeight: 32,
+    flex: 1,
   },
   backLabel: {
+    flexShrink: 1,
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.sm,
     color: colors.brand.primary,
@@ -122,8 +133,7 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
   },
   question: {
-    fontFamily: typography.fontFamily.display,
-    fontSize: typography.size['2xl'],
+    ...typography.headline.md,
     color: colors.text.primary,
   },
 });

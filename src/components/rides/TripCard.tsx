@@ -4,7 +4,9 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { DriverAvatar } from '@/components/rides/RideCard';
 import { RidePricingLine, RideStatusBadge } from '@/components/rides/RideStatusBadge';
+import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { TAB_TONES, type TabTone } from '@/components/ui/SegmentedTabs';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -30,6 +32,10 @@ type TripCardProps = {
   passengerActions?: (passenger: AcceptedPassenger) => ReactNode;
   pickupPoints?: RidePickupPoint[];
   actions?: ReactNode;
+  /** My Rides tab color. The card and status badge use this same color. */
+  tone?: TabTone;
+  /** Shown instead of the ride status when the row is a request outcome. */
+  badgeLabel?: string;
 };
 
 /**
@@ -47,6 +53,8 @@ export function TripCard({
   passengerActions,
   pickupPoints = [],
   actions,
+  tone,
+  badgeLabel,
 }: TripCardProps) {
   const [now, refreshClock] = useState(Date.now());
   useEffect(() => {
@@ -61,9 +69,19 @@ export function TripCard({
   const pickupMinutes = nextPickup
     ? Math.max(0, Math.ceil((new Date(nextPickup.scheduled_pickup_at).getTime() - now) / 60_000))
     : null;
+  const pageColor = tone ? TAB_TONES[tone] : null;
+  const badgeTone: BadgeProps['tone'] | undefined = tone;
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        pageColor && {
+          backgroundColor: pageColor.soft,
+          borderColor: pageColor.solid,
+        },
+      ]}
+    >
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>{formatRideRoute(ride.start_label, ride.end_label)}</Text>
@@ -76,7 +94,11 @@ export function TripCard({
             </Text>
           ) : null}
         </View>
-        <RideStatusBadge status={ride.status} />
+        {badgeLabel ? (
+          <Badge label={badgeLabel} tone={badgeTone} />
+        ) : (
+          <RideStatusBadge status={ride.status} tone={badgeTone} />
+        )}
       </View>
 
       <RidePricingLine

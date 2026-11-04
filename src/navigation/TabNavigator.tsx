@@ -1,13 +1,13 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
-import { useState } from 'react';
-import { StyleSheet, Text, type ColorValue } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeGlyph, ListGlyph, PersonGlyph, PlusGlyph, SearchGlyph } from '@/components/ui/Glyph';
 import { colors } from '@/constants/colors';
 import { tabBarItemStyle, tabBarStyle } from '@/constants/tab-bar';
 import { typography } from '@/constants/typography';
 import { ScrollAwareTabBar } from '@/navigation/ScrollAwareTabBar';
-import { tabBarHidden, tabBarHiddenTarget } from '@/navigation/tab-bar-scroll';
 import { RideLoopAssistant } from '@/features/assistant/RideLoopAssistant';
 import { ASSISTANT_CLEARANCE, AssistantClearanceContext, assistantAvailableOnTab } from '@/features/assistant/assistant-layout';
 import { useAuth } from '@/lib/auth-provider';
@@ -31,15 +31,11 @@ export type TabParamList = {
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
-function TabIcon({ glyph, color }: { glyph: string; color: ColorValue }) {
+function TabIcon({ focused, children }: { focused: boolean; children: ReactNode }) {
   return (
-    <Text
-      style={[styles.icon, { color }]}
-      accessibilityElementsHidden
-      importantForAccessibility="no"
-    >
-      {glyph}
-    </Text>
+    <View style={[styles.iconWrap, focused && styles.iconWrapActive]} accessibilityElementsHidden>
+      {children}
+    </View>
   );
 }
 
@@ -61,23 +57,22 @@ export function TabNavigator() {
           />
         </>
       )}
-      screenListeners={{
-        focus: () => {
-          tabBarHidden.value = 0;
-          tabBarHiddenTarget.value = 0;
-        },
-      }}
+      safeAreaInsets={{ bottom: 8 }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand.primary,
         tabBarInactiveTintColor: colors.text.tertiary,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
-          fontFamily: typography.fontFamily.sansMedium,
-          fontSize: typography.size.xxs,
+          fontFamily: typography.fontFamily.sansSemiBold,
+          fontSize: typography.size.xs,
+          letterSpacing: 0.1,
           marginTop: 1,
         },
-        tabBarStyle,
+        tabBarStyle: {
+          ...tabBarStyle,
+          marginBottom: Math.max(insets.bottom, 8),
+        },
         tabBarItemStyle,
         tabBarHideOnKeyboard: true,
       }}
@@ -88,7 +83,11 @@ export function TabNavigator() {
         options={{
           title: 'Home',
           tabBarAccessibilityLabel: 'Home tab',
-          tabBarIcon: ({ color }) => <TabIcon glyph="⌂" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <HomeGlyph color={String(color)} />
+            </TabIcon>
+          ),
         }}
       />
       <Tab.Screen
@@ -98,7 +97,11 @@ export function TabNavigator() {
           title: 'Find Ride',
           tabBarLabel: 'Find',
           tabBarAccessibilityLabel: 'Find Ride tab',
-          tabBarIcon: ({ color }) => <TabIcon glyph="⌕" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <SearchGlyph color={String(color)} />
+            </TabIcon>
+          ),
         }}
       />
       <Tab.Screen
@@ -108,7 +111,11 @@ export function TabNavigator() {
           title: 'Offer Ride',
           tabBarLabel: 'Offer',
           tabBarAccessibilityLabel: 'Offer Ride tab',
-          tabBarIcon: ({ color }) => <TabIcon glyph="▷" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <PlusGlyph color={String(color)} />
+            </TabIcon>
+          ),
         }}
       />
       <Tab.Screen
@@ -118,7 +125,11 @@ export function TabNavigator() {
           title: 'My Rides',
           tabBarLabel: 'Rides',
           tabBarAccessibilityLabel: 'My Rides tab',
-          tabBarIcon: ({ color }) => <TabIcon glyph="☰" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <ListGlyph color={String(color)} />
+            </TabIcon>
+          ),
         }}
       />
       <Tab.Screen
@@ -127,7 +138,11 @@ export function TabNavigator() {
         options={{
           title: 'Profile',
           tabBarAccessibilityLabel: 'Profile tab',
-          tabBarIcon: ({ color }) => <TabIcon glyph="☺" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <PersonGlyph color={String(color)} />
+            </TabIcon>
+          ),
         }}
       />
       <Tab.Screen
@@ -144,8 +159,14 @@ export function TabNavigator() {
 }
 
 const styles = StyleSheet.create({
-  icon: {
-    fontSize: 18,
-    fontFamily: typography.fontFamily.sansSemiBold,
+  iconWrap: {
+    width: 36,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: colors.brand.primarySoft,
   },
 });

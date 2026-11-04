@@ -30,10 +30,10 @@ export const spacing = {
 export const layout = {
   // Border radius
   radius: {
-    sm: 4, // 0.25rem - Small elements
-    md: 12, // 0.75rem - Standard buttons, inputs
-    lg: 16, // 1rem - Cards, containers
-    xl: 24, // 1.5rem - Modal tops
+    sm: 8,
+    md: 14,
+    lg: 18,
+    xl: 24,
     full: 9999, // Pills, badges
   },
 
@@ -65,37 +65,35 @@ export const layout = {
 
 export const radius = layout.radius;
 
+const shadow = '#12352A';
+
 export const elevation = {
-  // Elevation shadows - subtle, tinted ambient occlusion
   level0: {
-    shadowColor: '#0F2942',
+    shadowColor: shadow,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0,
     shadowRadius: 0,
     elevation: 0,
   },
   level1: {
-    // Cards & Modules
-    shadowColor: '#0F2942',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+    shadowColor: shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
   },
   level2: {
-    // Interactive floating trays
-    shadowColor: '#0F2942',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.07,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowColor: shadow,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
   },
   level3: {
-    // Modals & overlays
-    shadowColor: '#0F2942',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.12,
-    shadowRadius: 25,
+    shadowColor: shadow,
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.14,
+    shadowRadius: 28,
     elevation: 8,
   },
 } as const;
