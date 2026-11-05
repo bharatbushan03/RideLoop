@@ -1197,6 +1197,66 @@ export type Database = {
           },
         ];
       };
+      road_potholes: {
+        Row: {
+          id: string;
+          ride_id: string;
+          detected_by: string;
+          latitude: number;
+          longitude: number;
+          heading_deg: number | null;
+          confidence: number;
+          frame_x: number;
+          frame_y: number;
+          frame_width: number;
+          frame_height: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ride_id: string;
+          detected_by: string;
+          latitude: number;
+          longitude: number;
+          heading_deg?: number | null;
+          confidence: number;
+          frame_x: number;
+          frame_y: number;
+          frame_width: number;
+          frame_height: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ride_id?: string;
+          detected_by?: string;
+          latitude?: number;
+          longitude?: number;
+          heading_deg?: number | null;
+          confidence?: number;
+          frame_x?: number;
+          frame_y?: number;
+          frame_width?: number;
+          frame_height?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'road_potholes_ride_id_fkey';
+            columns: ['ride_id'];
+            isOneToOne: false;
+            referencedRelation: 'rides';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'road_potholes_detected_by_fkey';
+            columns: ['detected_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       public_profiles: {
@@ -1688,6 +1748,7 @@ export type EmergencyContactRow = Database['public']['Tables']['emergency_contac
 export type BlockRow = Database['public']['Tables']['blocks']['Row'];
 export type ReportRow = Database['public']['Tables']['reports']['Row'];
 export type SafetyEventRow = Database['public']['Tables']['safety_events']['Row'];
+export type RoadPothole = Database['public']['Tables']['road_potholes']['Row'];
 export type DriverVerification = Database['public']['Tables']['driver_verifications']['Row'];
 export type PilotConfigRow = Database['public']['Tables']['pilot_config']['Row'];
 export type UserRoleRow = Database['public']['Tables']['user_roles']['Row'];

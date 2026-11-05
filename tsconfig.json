@@ -42,6 +42,7 @@
     "metro.config.js",
     "eslint.config.js",
     "supabase/functions",
-    "frontend"
+    "frontend",
+    "**/*.test.ts"
   ]
 }

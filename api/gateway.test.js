@@ -85,6 +85,24 @@ describe('maps gateway', () => {
     assert.equal(JSON.stringify(params).includes('should-not-pass'), false);
   });
 
+  it('keeps route guidance parameters and drops unknown instruction types', () => {
+    const params = sanitizeAzureParams({
+      query: '32.7,74.8:32.8,74.9',
+      travelMode: 'car',
+      instructionsType: 'text',
+      routeRepresentation: 'polyline',
+      'subscription-key': 'should-not-pass',
+    });
+    assert.deepEqual(params, {
+      query: '32.7,74.8:32.8,74.9',
+      travelMode: 'car',
+      instructionsType: 'text',
+      routeRepresentation: 'polyline',
+    });
+    assert.equal(sanitizeAzureParams({ instructionsType: '<script>' }).instructionsType, undefined);
+    assert.equal(sanitizeAzureParams({ routeRepresentation: 'everything' }).routeRepresentation, undefined);
+  });
+
   it('rejects tile coordinates outside the zoom grid', () => {
     assert.equal(validTile(0, 0, 0), true);
     assert.equal(validTile(2, 4, 0), false);

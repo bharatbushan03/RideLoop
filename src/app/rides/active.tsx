@@ -1,15 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
-import {
-  GeoJSONSource,
-  Layer,
-  LocationManager,
-  Marker,
-  type CameraRef,
-} from '@maplibre/maplibre-react-native';
-
-import { BaseMap } from '@/components/location/BaseMap';
+import { LocationManager } from '@maplibre/maplibre-react-native';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Figure } from '@/components/ui/Figure';
@@ -18,7 +10,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { Screen } from '@/components/layout/Screen';
 import { colors } from '@/constants/colors';
-import { radius, spacing } from '@/constants/spacing';
+import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
 import { useActiveRide } from '@/hooks/use-active-ride';
 import { useCompleteRide } from '@/hooks/use-rides';
@@ -27,6 +19,7 @@ import { confirmRidePickup, publishDriverLocation } from '@/services/ride-live';
 import type { RidePickupPoint } from '@/types/live-ride';
 import { distanceParts, haversineDistanceMeters } from '@/utils/route';
 import { TranslatorCard } from '@/features/translator/TranslatorCard';
+import { LiveNavigationStage } from '@/features/navigation/LiveNavigationStage';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveRide'>;
@@ -78,7 +71,6 @@ export default function ActiveRideScreen({ route }: Props) {
   const lastSentRef = useRef<{ timestamp: number; latitude: number; longitude: number } | null>(
     null,
   );
-  const cameraRef = useRef<CameraRef>(null);
   const rideRole = snapshot?.role;
   const rideStatus = snapshot?.ride.status;
 
@@ -287,76 +279,15 @@ export default function ActiveRideScreen({ route }: Props) {
         </Card>
       ) : null}
 
-      <View style={styles.mapWrap}>
-        <BaseMap
-          ref={cameraRef}
-          style={styles.map}
-          initialRegion={initialRegion}
-          accessibilityLabel="Live ride map"
-        >
-          {currentLocation ? (
-            <Marker
-              lngLat={[currentLocation.longitude, currentLocation.latitude]}
-              id="driver-location"
-              anchor="center"
-            >
-              <View
-                style={[
-                  styles.driverMarker,
-                  currentLocation.heading != null
-                    ? { transform: [{ rotate: `${currentLocation.heading}deg` }] }
-                    : null,
-                ]}
-              >
-                <Text style={styles.driverMarkerText}>▲</Text>
-              </View>
-            </Marker>
-          ) : null}
-          {target ? (
-            <Marker lngLat={[target.longitude, target.latitude]} id="next-stop" anchor="center">
-              <View style={styles.targetMarker}>
-                <Text style={styles.targetText}>{pickup ? 'P' : 'B'}</Text>
-              </View>
-            </Marker>
-          ) : null}
-          {currentLocation && target ? (
-            <GeoJSONSource
-              id="live-route-source"
-              data={{
-                type: 'Feature',
-                properties: {},
-                geometry: {
-                  type: 'LineString',
-                  coordinates: [
-                    [currentLocation.longitude, currentLocation.latitude],
-                    [target.longitude, target.latitude],
-                  ],
-                },
-              }}
-            >
-              <Layer
-                id="live-route-line"
-                type="line"
-                source="live-route-source"
-                paint={{ 'line-color': colors.brand.primary, 'line-width': 4 }}
-              />
-            </GeoJSONSource>
-          ) : null}
-        </BaseMap>
-      </View>
-      {currentLocation ? (
-        <Button
-          label="Recenter on vehicle"
-          variant="ghost"
-          size="sm"
-          onPress={() =>
-            cameraRef.current?.flyTo({
-              center: [currentLocation.longitude, currentLocation.latitude],
-              duration: 500,
-            })
-          }
-        />
-      ) : null}
+      <LiveNavigationStage
+        rideId={rideId}
+        role={snapshot.role}
+        rideStatus={snapshot.ride.status}
+        currentLocation={currentLocation}
+        target={target}
+        stopMarker={pickup ? 'P' : 'B'}
+        initialRegion={initialRegion}
+      />
 
       <Card title={pickup ? 'Next pickup' : 'Destination'}>
         <Text style={styles.stopLabel}>{target?.label ?? 'Waiting for a valid location'}</Text>
@@ -373,12 +304,13 @@ export default function ActiveRideScreen({ route }: Props) {
           </Text>
         ) : null}
         <Text style={styles.helper}>
-          The route line is an approximate live view. Turn-by-turn guidance opens in your installed
-          navigation app.
+          {snapshot.role === 'driver'
+            ? 'Map keeps the live position. Camera opens the back camera, draws the next turn on the road, and saves a pothole location when it finds one.'
+            : 'The map shows the live position. Potholes saved by the driver appear on this map.'}
         </Text>
         {snapshot.role === 'driver' ? (
           <Button
-            label="Open turn-by-turn navigation"
+            label="Open in maps app"
             variant="secondary"
             size="sm"
             onPress={openExternalNavigation}
@@ -457,35 +389,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.text.tertiary,
   },
-  mapWrap: {
-    height: 340,
-    overflow: 'hidden',
-    borderRadius: radius.lg,
-    backgroundColor: colors.brand.primarySoft,
-  },
-  map: { ...StyleSheet.absoluteFill },
-  driverMarker: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: colors.surface.background,
-  },
-  driverMarkerText: { color: colors.text.inverse, fontSize: 18 },
-  targetMarker: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.state.error,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.surface.background,
-  },
-  targetText: { color: colors.text.inverse, fontFamily: typography.fontFamily.sansBold },
   stopLabel: {
     fontFamily: typography.fontFamily.sansSemiBold,
     fontSize: typography.size.md,

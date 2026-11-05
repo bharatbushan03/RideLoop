@@ -29,6 +29,8 @@ const ALLOWED_QUERY = new Set([
   'travelMode',
   'routeType',
   'traffic',
+  'instructionsType',
+  'routeRepresentation',
 ]);
 
 function one(value) {
@@ -88,6 +90,13 @@ export function sanitizeAzureParams(query) {
       const limit = Number(trimmed);
       if (!Number.isInteger(limit) || limit < 1 || limit > 10) continue;
       params.limit = String(limit);
+      continue;
+    }
+    if (key === 'instructionsType' && !['text', 'coded', 'tagged'].includes(trimmed)) continue;
+    if (
+      key === 'routeRepresentation' &&
+      !['polyline', 'summaryOnly', 'none'].includes(trimmed)
+    ) {
       continue;
     }
     params[key] = trimmed;
