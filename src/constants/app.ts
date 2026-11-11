@@ -56,6 +56,7 @@ export const QUERY_KEYS = {
     vehicle: (rideId: string) => ['safety', 'vehicle', rideId] as const,
   },
   routeEstimate: (startId: string, endId: string) => ['route-estimate', startId, endId] as const,
+  routeGeometry: (startId: string, endId: string) => ['route-geometry', startId, endId] as const,
 } as const;
 
 export const SECURE_STORAGE_KEYS = {

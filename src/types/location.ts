@@ -16,3 +16,8 @@ export type RouteEstimate = {
   /** straight-line fallback when Directions API unavailable */
   method: 'directions' | 'haversine';
 };
+
+export type RouteGeometry = {
+  coordinates: [number, number][];
+  method: 'directions' | 'straight-line';
+};

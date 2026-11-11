@@ -3,7 +3,7 @@ import { AZURE_MAPS_INDIA_BIAS, mapGatewayUrl } from '@/services/maps/azure-maps
 import { MapsApiError } from '@/services/maps/errors';
 import type { MapsService } from '@/services/maps/types';
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
-import type { RouteEstimate, SelectedLocation } from '@/types/location';
+import type { RouteEstimate, RouteGeometry, SelectedLocation } from '@/types/location';
 import { formatDistance, formatDuration, haversineRouteEstimate } from '@/utils/route';
 
 type AzureSearchResult = {
@@ -25,6 +25,12 @@ type AzureReverseResponse = {
 type AzureRouteSummary = {
   lengthInMeters?: number;
   travelTimeInSeconds?: number;
+};
+
+type AzureRoutePoint = { latitude?: number; longitude?: number };
+type AzureRoute = {
+  summary?: AzureRouteSummary;
+  legs?: { points?: AzureRoutePoint[] }[];
 };
 
 const PLACE_PREFIX = 'azure:';
@@ -251,6 +257,7 @@ export class AzureMapsProvider implements MapsService {
         {
           query: `${start.latitude},${start.longitude}:${end.latitude},${end.longitude}`,
           travelMode: 'car',
+          routeType: 'shortest',
         },
       );
       const estimate = azureRouteSummaryToEstimate(data.routes?.[0]?.summary);
@@ -260,6 +267,45 @@ export class AzureMapsProvider implements MapsService {
     }
 
     return haversineRouteEstimate(start, end);
+  }
+
+  async getRouteGeometry(
+    start: SelectedLocation,
+    end: SelectedLocation,
+  ): Promise<RouteGeometry> {
+    const straightLine: RouteGeometry = {
+      coordinates: [
+        [start.longitude, start.latitude],
+        [end.longitude, end.latitude],
+      ],
+      method: 'straight-line',
+    };
+
+    if (!this.isConfigured()) return straightLine;
+
+    try {
+      const data = await this.azureGet<{ routes?: AzureRoute[] }>('/route/directions/json', {
+        query: `${start.latitude},${start.longitude}:${end.latitude},${end.longitude}`,
+        travelMode: 'car',
+        routeType: 'shortest',
+        routeRepresentation: 'polyline',
+      });
+      const coordinates =
+        data.routes?.[0]?.legs
+          ?.flatMap((leg) => leg.points ?? [])
+          .filter(
+            (point): point is { latitude: number; longitude: number } =>
+              typeof point.latitude === 'number' && typeof point.longitude === 'number',
+          )
+          .map((point) => [point.longitude, point.latitude] as [number, number]) ?? [];
+      if (coordinates.length >= 2) {
+        return { coordinates, method: 'directions' };
+      }
+    } catch {
+      // Keep the map usable when the routing provider is unavailable.
+    }
+
+    return straightLine;
   }
 }
 

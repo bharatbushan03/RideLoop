@@ -82,8 +82,8 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
   }, [canSwitch]);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      <aside className="fixed inset-y-0 left-0 z-20 flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800 md:flex-row">
+      <aside className="relative z-20 flex w-full shrink-0 flex-col border-b border-slate-200 bg-white md:fixed md:inset-y-0 md:left-0 md:w-72 md:border-b-0 md:border-r">
         <div className="px-5 py-5">
           <p className="text-lg font-semibold text-slate-900">GreenCommute</p>
           <p
@@ -161,7 +161,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
           ) : null}
         </div>
       </aside>
-      <main className="ml-72 min-w-0 flex-1 p-6">
+      <main className="ml-0 min-w-0 flex-1 p-4 sm:p-6 md:ml-72">
         <Outlet />
       </main>
     </div>

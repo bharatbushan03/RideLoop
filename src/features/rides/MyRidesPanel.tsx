@@ -41,11 +41,11 @@ import { isRatingEditable } from '@/utils/ratings';
 
 type MyRidesPanelNavigationProp = RideFlowTabNavigationProp<'MyRides'>;
 
-const TABS: { key: MyRideTab; label: string; tone: 'info' | 'warning' | 'success' | 'error' }[] = [
+const TABS: { key: MyRideTab; label: string; tone?: 'info' | 'warning' | 'success' | 'error' }[] = [
   { key: 'upcoming', label: 'Upcoming', tone: 'info' },
   { key: 'requests', label: 'Requests', tone: 'warning' },
   { key: 'completed', label: 'Completed', tone: 'success' },
-  { key: 'cancelled', label: 'Cancelled', tone: 'error' },
+  { key: 'cancelled', label: 'Cancelled' },
 ];
 
 const CONTACT_POLICY_NOTE =

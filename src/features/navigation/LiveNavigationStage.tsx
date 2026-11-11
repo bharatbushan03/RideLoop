@@ -1,26 +1,37 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { DeviceEventEmitter, NativeModules, StyleSheet, Text, View } from 'react-native';
 import { GeoJSONSource, Layer, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 
 import { BaseMap } from '@/components/location/BaseMap';
 import { Button } from '@/components/ui/Button';
 import { Figure } from '@/components/ui/Figure';
-import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import type { RoadCameraProps } from '@/features/navigation/RoadCameraView';
 import { useRidePotholes } from '@/hooks/use-ride-potholes';
+import { useAuth } from '@/lib/auth-provider';
+import { saveRoadPothole } from '@/services/navigation/potholes';
 import type { RoadPothole } from '@/types/database';
 
-type NavigationMode = 'map' | 'camera';
+type RoadFix = {
+  latitude: number;
+  longitude: number;
+  heading: number | null;
+};
+
+type NavigationTarget = {
+  latitude: number;
+  longitude: number;
+  label: string;
+};
+
+const { PotholeSensor } = NativeModules;
 
 type LiveNavigationStageProps = {
   rideId: string;
   role: 'driver' | 'rider';
-  rideStatus: string;
-  currentLocation: RoadCameraProps['location'];
-  target: RoadCameraProps['target'];
+  currentLocation: RoadFix | null;
+  target: NavigationTarget | null;
   stopMarker: 'P' | 'B';
   initialRegion: {
     latitude: number;
@@ -33,53 +44,52 @@ type LiveNavigationStageProps = {
 export function LiveNavigationStage({
   rideId,
   role,
-  rideStatus,
   currentLocation,
   target,
   stopMarker,
   initialRegion,
 }: LiveNavigationStageProps) {
   const cameraRef = useRef<CameraRef>(null);
-  const { height } = useWindowDimensions();
+  const { session } = useAuth();
   const { potholes, addPothole } = useRidePotholes(rideId);
-  const [mode, setMode] = useState<NavigationMode>('map');
-  const [CameraPane, setCameraPane] = useState<ComponentType<RoadCameraProps> | null>(null);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const cameraHeight = Math.max(560, Math.round(height * 0.72));
+  const locationRef = useRef(currentLocation);
+  const sessionRef = useRef(session);
+  locationRef.current = currentLocation;
+  sessionRef.current = session;
 
   useEffect(() => {
-    if (mode !== 'camera' || CameraPane || cameraError) return undefined;
-    let mounted = true;
-    import('@/features/navigation/RoadCameraView')
-      .then((module) => {
-        if (mounted) setCameraPane(() => module.RoadCameraView);
-      })
-      .catch((error: unknown) => {
-        if (!mounted) return;
-        setCameraError(
-          error instanceof Error
-            ? error.message
-            : 'Rebuild the app to open the road camera.',
-        );
-      });
+    if (role !== 'driver' || !PotholeSensor) return undefined;
+    PotholeSensor.start();
+    const subscription = DeviceEventEmitter.addListener('potholeDetected', async ({ impact }) => {
+      const location = locationRef.current;
+      const userId = sessionRef.current?.user?.id;
+      if (!userId || !location) return;
+      try {
+        const row = await saveRoadPothole({
+          rideId,
+          detectedBy: userId,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          headingDeg: location.heading,
+          confidence: Math.min(1, Math.max(0, Number(impact) / 4)),
+          frameX: 0.5,
+          frameY: 0.5,
+          frameWidth: 0.05,
+          frameHeight: 0.05,
+        });
+        if (row !== 'duplicate') addPothole(row);
+      } catch {
+        // Sensor detection must not interrupt live navigation.
+      }
+    });
     return () => {
-      mounted = false;
+      subscription.remove();
+      PotholeSensor.stop();
     };
-  }, [CameraPane, cameraError, mode]);
+  }, [addPothole, rideId, role]);
 
   return (
     <View style={styles.wrap}>
-      {role === 'driver' ? (
-        <SegmentedTabs
-          options={[
-            { key: 'map', label: 'Map' },
-            { key: 'camera', label: 'Camera', count: potholes.length > 0 ? potholes.length : undefined },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
-      ) : null}
-
       <Text style={styles.hazardLine}>
         {potholes.length === 0 ? (
           'No potholes saved on this ride yet.'
@@ -91,25 +101,7 @@ export function LiveNavigationStage({
         )}
       </Text>
 
-      {mode === 'camera' && role === 'driver' ? (
-        <View style={[styles.stage, { height: cameraHeight }]} collapsable={false}>
-          {cameraError ? (
-            <Text style={styles.cameraError}>{cameraError}</Text>
-          ) : CameraPane ? (
-            <CameraPane
-              rideId={rideId}
-              rideStatus={rideStatus}
-              location={currentLocation}
-              target={target}
-              potholes={potholes}
-              onSaved={addPothole}
-            />
-          ) : (
-            <Text style={styles.cameraError}>Opening the back camera…</Text>
-          )}
-        </View>
-      ) : (
-        <View style={styles.mapWrap}>
+      <View style={styles.mapWrap}>
           <BaseMap
             ref={cameraRef}
             style={styles.map}
@@ -168,10 +160,9 @@ export function LiveNavigationStage({
               </GeoJSONSource>
             ) : null}
           </BaseMap>
-        </View>
-      )}
+      </View>
 
-      {mode === 'map' && currentLocation ? (
+      {currentLocation ? (
         <Button
           label="Recenter on vehicle"
           variant="ghost"
@@ -208,18 +199,6 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.sans,
     fontSize: typography.size.sm,
     color: colors.text.secondary,
-  },
-  stage: {
-    overflow: 'hidden',
-    borderRadius: radius.lg,
-    backgroundColor: '#101614',
-  },
-  cameraError: {
-    flex: 1,
-    padding: spacing.md,
-    fontFamily: typography.fontFamily.sansMedium,
-    fontSize: typography.size.sm,
-    color: colors.text.inverse,
   },
   mapWrap: {
     height: 340,

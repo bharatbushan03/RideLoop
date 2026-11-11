@@ -1,5 +1,5 @@
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
-import type { RouteEstimate, SelectedLocation } from '@/types/location';
+import type { RouteEstimate, RouteGeometry, SelectedLocation } from '@/types/location';
 
 export type MapsProviderKind = 'azure' | 'mock' | 'none';
 
@@ -21,4 +21,6 @@ export type MapsService = {
   /** A → B route distance (no multi-stop). */
   estimateRouteDistance(start: SelectedLocation, end: SelectedLocation): Promise<RouteEstimate>;
 
+  /** A → B road geometry for drawing the route on a map. */
+  getRouteGeometry(start: SelectedLocation, end: SelectedLocation): Promise<RouteGeometry>;
 };

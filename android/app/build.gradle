@@ -6,13 +6,15 @@ apply plugin: "com.facebook.react"
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
+// Android Studio and `npm run android:build` leave this unset, so Gradle
+// packages the JavaScript into the APK. `npm run android` passes
+// -PmetroDev=true and the debug app loads that script from Metro instead.
+def metroDev = project.findProperty("metroDev")?.toString() == "true"
+
 react {
     /* Autolinking */
     autolinkLibrariesWithApp()
-    // Android Studio's Run button installs the debug variant. An empty list
-    // puts the JavaScript bundle inside that APK, so the phone does not
-    // look for Metro on the laptop after it is unplugged.
-    debuggableVariants = []
+    debuggableVariants = metroDev ? ["debug"] : []
 }
 
 /**
@@ -77,6 +79,7 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            buildConfigField "boolean", "METRO_DEV", metroDev ? "true" : "false"
         }
         release {
             // Caution! In production, you need to generate your own keystore file.
@@ -84,6 +87,7 @@ android {
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            buildConfigField "boolean", "METRO_DEV", "false"
         }
     }
 }

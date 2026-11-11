@@ -282,7 +282,6 @@ export default function ActiveRideScreen({ route }: Props) {
       <LiveNavigationStage
         rideId={rideId}
         role={snapshot.role}
-        rideStatus={snapshot.ride.status}
         currentLocation={currentLocation}
         target={target}
         stopMarker={pickup ? 'P' : 'B'}
@@ -305,7 +304,7 @@ export default function ActiveRideScreen({ route }: Props) {
         ) : null}
         <Text style={styles.helper}>
           {snapshot.role === 'driver'
-            ? 'Map keeps the live position. Camera opens the back camera, draws the next turn on the road, and saves a pothole location when it finds one.'
+            ? 'The map keeps the live position and the phone accelerometer watches for potholes during the ride.'
             : 'The map shows the live position. Potholes saved by the driver appear on this map.'}
         </Text>
         {snapshot.role === 'driver' ? (

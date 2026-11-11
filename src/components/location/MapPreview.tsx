@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { colors } from '@/constants/colors';
 import { radius, spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
-import { useRouteEstimate } from '@/hooks/use-route-estimate';
+import { useRouteEstimate, useRouteGeometry } from '@/hooks/use-route-estimate';
 import { mapsService } from '@/services/maps';
 import type { SelectedLocation } from '@/types/location';
 import { formatRideRoute } from '@/utils/rides';
@@ -20,6 +20,7 @@ type MapPreviewProps = {
 
 export function MapPreview({ start, end }: MapPreviewProps) {
   const { data: estimate, isLoading, isError } = useRouteEstimate(start, end);
+  const { data: route } = useRouteGeometry(start, end);
 
   if (!start || !end) {
     return null;
@@ -67,7 +68,7 @@ export function MapPreview({ start, end }: MapPreviewProps) {
             properties: {},
             geometry: {
               type: 'LineString',
-              coordinates: [
+              coordinates: route?.coordinates ?? [
                 [start.longitude, start.latitude],
                 [end.longitude, end.latitude],
               ],

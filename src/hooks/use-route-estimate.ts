@@ -16,3 +16,16 @@ export function useRouteEstimate(
     staleTime: 60_000,
   });
 }
+
+export function useRouteGeometry(
+  start: SelectedLocation | null,
+  end: SelectedLocation | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: QUERY_KEYS.routeGeometry(start?.placeId ?? 'none', end?.placeId ?? 'none'),
+    queryFn: () => mapsService.getRouteGeometry(start!, end!),
+    enabled: enabled && Boolean(start && end),
+    staleTime: 60_000,
+  });
+}

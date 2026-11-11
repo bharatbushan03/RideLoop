@@ -3,7 +3,7 @@ import type { MapsService } from '@/services/maps/types';
 import { toSelectedLocation } from '@/utils/location';
 import { haversineRouteEstimate } from '@/utils/route';
 import type { LatLng, PlaceDetails, PlacePrediction } from '@/types';
-import type { RouteEstimate, SelectedLocation } from '@/types/location';
+import type { RouteEstimate, RouteGeometry, SelectedLocation } from '@/types/location';
 
 /**
  * DEVELOPMENT-ONLY mock maps provider.
@@ -217,4 +217,16 @@ export class MockMapsProvider implements MapsService {
     return haversineRouteEstimate(start, end);
   }
 
+  async getRouteGeometry(
+    start: SelectedLocation,
+    end: SelectedLocation,
+  ): Promise<RouteGeometry> {
+    return {
+      coordinates: [
+        [start.longitude, start.latitude],
+        [end.longitude, end.latitude],
+      ],
+      method: 'straight-line',
+    };
+  }
 }
