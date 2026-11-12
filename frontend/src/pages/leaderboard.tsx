@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-
-import { apiJson } from '../lib/api';
 
 type SortKey = 'fuel' | 'co2' | 'cost' | 'rides' | 'rating';
 
@@ -43,6 +41,117 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: 'rating', label: 'Rating' },
 ];
 
+const LABELS: Leaderboard['labels'] = {
+  fuel: 'Estimated fuel saved',
+  co2e: 'Estimated CO2e avoided',
+  cost: 'Estimated cost saved',
+  rides: 'Rides offered',
+  rating: 'Driver rating',
+};
+
+const ASSUMPTIONS =
+  'Sample leaderboard. Cost is estimated fuel saved × ₹105/L. Savings count only completed rides that carried another person.';
+
+/** Sample rows so the board is readable before live rides exist. Cost = fuel × ₹105. */
+const MOCK_ORGANIZATIONS: BoardRow[] = [
+  row('org-north', 'North Campus', 48, 41, 4.6, 86, 126.4, 292.1),
+  row('org-riverside', 'Riverside Institute', 36, 29, 4.4, 54, 98.2, 226.8),
+  row('org-city', 'City Polytechnic', 31, 22, 4.8, 41, 74.5, 172.1),
+  row('org-lakeside', 'Lakeside College', 22, 18, 4.2, 27, 51.8, 119.6),
+  row('org-hillview', 'Hillview Academy', 14, 9, 4.9, 12, 28.3, 65.4),
+];
+
+const MOCK_COMMUTERS: BoardRow[] = [
+  row('commuter-asha', 'Asha Menon', 18, 16, 4.8, 24, 42.6, 98.4, 'North Campus'),
+  row('commuter-rohan', 'Rohan Iyer', 14, 12, 4.6, 18, 36.1, 83.4, 'Riverside Institute'),
+  row('commuter-meera', 'Meera Kapoor', 12, 11, 4.9, 15, 31.4, 72.5, 'City Polytechnic'),
+  row('commuter-kabir', 'Kabir Shah', 11, 9, 4.3, 11, 27.8, 64.2, 'North Campus'),
+  row('commuter-ananya', 'Ananya Rao', 9, 8, 4.7, 9, 22.5, 52, 'Lakeside College'),
+  row('commuter-dev', 'Dev Patel', 8, 6, 5, 7, 18.2, 42, 'Hillview Academy'),
+  row('commuter-priya', 'Priya Sen', 7, 6, 4.5, 8, 16.2, 37.4, 'North Campus'),
+  row('commuter-sara', 'Sara Thomas', 7, 6, 4.4, 6, 15.6, 36, 'Riverside Institute'),
+  row('commuter-vikram', 'Vikram Nair', 6, 4, null, 0, 11.3, 26.1, 'City Polytechnic'),
+  row('commuter-neha', 'Neha Gupta', 5, 5, 4.1, 4, 9.4, 21.7, 'North Campus'),
+  row('commuter-arjun', 'Arjun Das', 4, 2, null, 0, 6.8, 15.7, 'Lakeside College'),
+  row('commuter-omar', 'Omar Ali', 3, 3, 4.2, 3, 7.1, 16.4, 'North Campus'),
+];
+
+function row(
+  id: string,
+  name: string,
+  ridesOffered: number,
+  ridesCompleted: number,
+  ratingAvg: number | null,
+  ratingCount: number,
+  netFuelSavedLitres: number,
+  netAvoidedCo2eKg: number,
+  organizationName?: string,
+): BoardRow {
+  return {
+    rank: 0,
+    id,
+    name,
+    organizationName,
+    ridesOffered,
+    ridesCompleted,
+    ratingAvg,
+    ratingCount,
+    netFuelSavedLitres,
+    netAvoidedCo2eKg,
+    costSavedInr: Math.round(netFuelSavedLitres * 105),
+  };
+}
+
+function sortValue(entry: BoardRow, sort: SortKey) {
+  if (sort === 'co2') return entry.netAvoidedCo2eKg;
+  if (sort === 'cost') return entry.costSavedInr;
+  if (sort === 'rides') return entry.ridesOffered;
+  if (sort === 'rating') return entry.ratingCount > 0 && entry.ratingAvg != null ? entry.ratingAvg : -1;
+  return entry.netFuelSavedLitres;
+}
+
+function rankRows(rows: BoardRow[], sort: SortKey) {
+  return [...rows]
+    .sort((a, b) => sortValue(b, sort) - sortValue(a, sort) || a.name.localeCompare(b.name))
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+}
+
+function summarize(rows: BoardRow[]): Leaderboard['summary'] {
+  return rows.reduce(
+    (total, entry) => {
+      total.ridesOffered += entry.ridesOffered;
+      total.ridesCompleted += entry.ridesCompleted;
+      total.netFuelSavedLitres += entry.netFuelSavedLitres;
+      total.netAvoidedCo2eKg += entry.netAvoidedCo2eKg;
+      total.costSavedInr += entry.costSavedInr;
+      return total;
+    },
+    {
+      ridesOffered: 0,
+      ridesCompleted: 0,
+      netFuelSavedLitres: 0,
+      netAvoidedCo2eKg: 0,
+      costSavedInr: 0,
+    },
+  );
+}
+
+function mockLeaderboard(sort: SortKey, platform: boolean): Leaderboard {
+  const commuters = platform
+    ? MOCK_COMMUTERS
+    : MOCK_COMMUTERS.filter((entry) => entry.organizationName === 'North Campus');
+  const organizations = platform ? MOCK_ORGANIZATIONS : [];
+  return {
+    scope: { type: platform ? 'platform' : 'organization', organizationId: platform ? null : 'org-north' },
+    sort,
+    labels: LABELS,
+    assumptions: ASSUMPTIONS,
+    summary: summarize(platform ? organizations : commuters),
+    organizations: rankRows(organizations, sort),
+    commuters: rankRows(commuters, sort),
+  };
+}
+
 function money(value: number) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -60,44 +169,11 @@ export function LeaderboardPage() {
   const { orgId } = useParams();
   const platform = !orgId;
   const [sort, setSort] = useState<SortKey>(platform ? 'fuel' : 'rides');
-  const [board, setBoard] = useState<Leaderboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [tick, setTick] = useState(0);
+  const board = useMemo(() => mockLeaderboard(sort, platform), [sort, platform]);
 
   useEffect(() => {
     setSort(platform ? 'fuel' : 'rides');
   }, [platform, orgId]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-    setLoading(true);
-    const params = new URLSearchParams({ sort });
-    if (orgId) params.set('org', orgId);
-    apiJson<Leaderboard>(`/api/leaderboard?${params.toString()}`, { signal: controller.signal })
-      .then((data) => {
-        if (cancelled) return;
-        setBoard(data);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (cancelled || controller.signal.aborted) return;
-        setBoard(null);
-        setError(err instanceof Error ? err.message : 'Could not load the leaderboard.');
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [orgId, sort, tick]);
 
   const summary = board?.summary;
   const scopeLabel = platform ? 'All organizations' : 'This organization';
@@ -114,18 +190,6 @@ export function LeaderboardPage() {
               : 'Commuters in this organization, ranked by the rides they offered and the savings those trips created.'}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn self-start"
-          onClick={() => {
-            setRefreshing(true);
-            setTick((value) => value + 1);
-          }}
-          disabled={refreshing}
-          aria-label="Refresh leaderboard"
-        >
-          {refreshing ? 'Refreshing…' : 'Refresh'}
-        </button>
       </header>
 
       <div className="mb-6 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -146,21 +210,6 @@ export function LeaderboardPage() {
           ))}
         </div>
       </div>
-
-      {error ? (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          <p>{error}</p>
-          <button type="button" className="btn mt-3" onClick={() => setTick((value) => value + 1)}>
-            Retry
-          </button>
-        </div>
-      ) : null}
-
-      {loading && !board ? (
-        <p className="mb-4 text-sm text-slate-500" role="status">
-          Loading leaderboard…
-        </p>
-      ) : null}
 
       {summary ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

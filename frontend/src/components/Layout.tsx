@@ -4,6 +4,8 @@ import {
   Activity,
   Building2,
   Car,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   LayoutDashboard,
   Mail,
@@ -21,6 +23,16 @@ import { apiJson } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 type Org = { id: string; name: string; status: string };
+
+const SIDEBAR_KEY = 'greencommute.sidebar';
+
+function readSidebarOpen() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) !== 'closed';
+  } catch {
+    return true;
+  }
+}
 
 const PLATFORM_NAV = [
   ['/admin', 'Overview', LayoutDashboard],
@@ -45,6 +57,16 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
   const canSwitch = Boolean(admin?.devOpen || admin?.role === 'admin');
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [orgError, setOrgError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+
+  function setSidebar(next: boolean) {
+    setSidebarOpen(next);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, next ? 'open' : 'closed');
+    } catch {
+      // Private browsing can block storage; the toggle still works for this visit.
+    }
+  }
   const platform = mode === 'platform';
   const current = orgs.find((org) => org.id === orgId);
   const base = platform ? '' : `/org/${orgId}`;
@@ -83,8 +105,23 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800 md:flex-row">
-      <aside className="relative z-20 flex w-full shrink-0 flex-col border-b border-slate-200 bg-white md:fixed md:inset-y-0 md:left-0 md:w-72 md:border-b-0 md:border-r">
-        <div className="px-5 py-5">
+      <aside
+        id="admin-sidebar"
+        className={`relative z-20 flex w-full shrink-0 flex-col border-b border-slate-200 bg-white md:fixed md:inset-y-0 md:left-0 md:w-72 md:border-b-0 md:border-r ${
+          sidebarOpen ? '' : 'hidden'
+        }`}
+      >
+        <button
+          type="button"
+          className="absolute right-3 top-5 z-30 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 md:right-0 md:top-6 md:translate-x-1/2 md:rounded-full"
+          aria-expanded={sidebarOpen}
+          aria-controls="admin-sidebar"
+          aria-label="Close sidebar"
+          onClick={() => setSidebar(false)}
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <div className="px-5 py-5 pr-14 md:pr-5">
           <p className="text-lg font-semibold text-slate-900">GreenCommute</p>
           <p
             className={`mt-1 text-xs font-medium ${platform ? 'text-indigo-700' : 'text-teal-700'}`}
@@ -161,7 +198,22 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
           ) : null}
         </div>
       </aside>
-      <main className="ml-0 min-w-0 flex-1 p-4 sm:p-6 md:ml-72">
+      {sidebarOpen ? null : (
+        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white px-3 py-2 md:fixed md:left-0 md:top-6 md:border-0 md:bg-transparent md:p-0">
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-600 shadow-sm hover:bg-slate-50 md:w-6 md:justify-center md:rounded-l-none md:rounded-r-lg md:border-l-0 md:px-0"
+            aria-expanded={sidebarOpen}
+            aria-controls="admin-sidebar"
+            aria-label="Open sidebar"
+            onClick={() => setSidebar(true)}
+          >
+            <ChevronRight size={16} />
+            <span className="md:sr-only">Open sidebar</span>
+          </button>
+        </div>
+      )}
+      <main className={`ml-0 min-w-0 flex-1 p-4 sm:p-6 ${sidebarOpen ? 'md:ml-72' : 'md:ml-0'}`}>
         <Outlet />
       </main>
     </div>

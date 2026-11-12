@@ -18,8 +18,8 @@ class MainApplication : Application(), ReactApplication {
           add(RideLoopAudioPackage())
           add(PotholeSensorPackage())
         },
-      // True only for `npm run android`. Android Studio and release builds package the script in the APK.
-      useDevSupport = BuildConfig.METRO_DEV,
+      // Load the script packaged in the APK. The phone does not need the laptop's Metro server.
+      useDevSupport = false,
     )
   }
 

@@ -119,55 +119,6 @@ function mapShortWindowsRoot(targetDir) {
   return `${drive}\\`;
 }
 
-function selectedMode(userArgs) {
-  const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
-  const modeIndex = userArgs.indexOf('--mode');
-  return modeFlag
-    ? modeFlag.slice('--mode='.length)
-    : modeIndex >= 0
-      ? userArgs[modeIndex + 1]
-      : 'debug';
-}
-
-function withMetroDev(userArgs) {
-  if (selectedMode(userArgs) !== 'debug') {
-    return userArgs;
-  }
-
-  const inlineIndex = userArgs.findIndex((arg) => arg.startsWith('--extra-params='));
-  if (inlineIndex >= 0) {
-    if (userArgs[inlineIndex].includes('metroDev')) {
-      return userArgs;
-    }
-    const next = [...userArgs];
-    next[inlineIndex] = `${userArgs[inlineIndex]} -PmetroDev=true`;
-    return next;
-  }
-
-  const flagIndex = userArgs.indexOf('--extra-params');
-  if (flagIndex >= 0 && userArgs[flagIndex + 1]) {
-    if (userArgs[flagIndex + 1].includes('metroDev')) {
-      return userArgs;
-    }
-    const next = [...userArgs];
-    next[flagIndex + 1] = `${userArgs[flagIndex + 1]} -PmetroDev=true`;
-    return next;
-  }
-
-  return [...userArgs, '--extra-params=-PmetroDev=true'];
-}
-
-function clearEmbeddedDebugBundle() {
-  const buildDir = path.join(rootDir, 'android', 'app', 'build');
-  for (const relative of [
-    path.join('generated', 'assets', 'react', 'debug'),
-    path.join('generated', 'res', 'react', 'debug'),
-    path.join('intermediates', 'assets', 'debug'),
-  ]) {
-    fs.rmSync(path.join(buildDir, relative), { recursive: true, force: true });
-  }
-}
-
 function withActiveArchOnly(userArgs) {
   if (userArgs.includes('--active-arch-only')) {
     return userArgs;
@@ -176,7 +127,14 @@ function withActiveArchOnly(userArgs) {
     return userArgs;
   }
 
-  if (selectedMode(userArgs) !== 'debug') {
+  const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
+  const modeIndex = userArgs.indexOf('--mode');
+  const mode = modeFlag
+    ? modeFlag.slice('--mode='.length)
+    : modeIndex >= 0
+      ? userArgs[modeIndex + 1]
+      : 'debug';
+  if (mode && mode !== 'debug') {
     return userArgs;
   }
 
@@ -283,7 +241,14 @@ function installedCertificateSha256(serial) {
 }
 
 function uninstallMismatchedDebugInstalls(userArgs) {
-  if (selectedMode(userArgs) !== 'debug') {
+  const modeFlag = userArgs.find((arg) => arg.startsWith('--mode='));
+  const modeIndex = userArgs.indexOf('--mode');
+  const mode = modeFlag
+    ? modeFlag.slice('--mode='.length)
+    : modeIndex >= 0
+      ? userArgs[modeIndex + 1]
+      : 'debug';
+  if (mode !== 'debug') {
     return;
   }
 
@@ -425,7 +390,7 @@ async function ensurePackager(directory, port) {
   process.exit(1);
 }
 
-const args = withMetroDev(withActiveArchOnly(process.argv.slice(2)));
+const args = withActiveArchOnly(process.argv.slice(2));
 uninstallMismatchedDebugInstalls(args);
 forwardLocalApiPort();
 const buildRoot = mapShortWindowsRoot(rootDir);
@@ -444,10 +409,6 @@ if (!fs.existsSync(reactNativeCli)) {
   console.error(`React Native CLI not found at ${reactNativeCli}`);
   console.error('Run npm install and try again.');
   process.exit(1);
-}
-
-if (selectedMode(args) === 'debug') {
-  clearEmbeddedDebugBundle();
 }
 
 const gradleArgs = args.includes('--no-packager') ? args : ['--no-packager', ...args];

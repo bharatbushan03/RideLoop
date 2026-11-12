@@ -6,15 +6,15 @@ The phone never talks to Postgres with a service-role key. Ride search, booking,
 
 ## What is in this repository
 
-| Path          | What it is                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/`        | React Native 0.88 Android app. Auth, rides, maps, notifications, and the assistant live here.                                  |
-| `android/`    | Android project. There is no `ios/` project. `npm run android` builds and installs a debug app.                                |
-| `api/`        | Express API on Node 20+. Mobile routes, admin routes, assistant, translator, and matching.                                     |
-| `frontend/`   | Vite admin console. It calls the API and draws Azure Maps tiles with MapLibre. It uses the anon key, not the service-role key. |
-| `supabase/`   | SQL migrations, local config, and seed data.                                                                                   |
-| `docs/`       | Longer notes on the database, maps, matching, verification, realtime, and the assistant.                                       |
-| `render.yaml` | Render blueprint for the API only. The service name is `greencommute-api`, root directory `api`, health check `/api/health`.   |
+| Path | What it is |
+| --- | --- |
+| `src/` | React Native 0.88 Android app. Auth, rides, maps, notifications, and the assistant live here. |
+| `android/` | Android project. There is no `ios/` project. `npm run android` builds and installs a debug app. |
+| `api/` | Express API on Node 20+. Mobile routes, admin routes, assistant, translator, and matching. |
+| `frontend/` | Vite admin console. It calls the API and draws Azure Maps tiles with MapLibre. It uses the anon key, not the service-role key. |
+| `supabase/` | SQL migrations, local config, and seed data. |
+| `docs/` | Longer notes on the database, maps, matching, verification, realtime, and the assistant. |
+| `render.yaml` | Render blueprint for the API only. The service name is `greencommute-api`, root directory `api`, health check `/api/health`. |
 
 ## How a ride works
 
@@ -57,17 +57,17 @@ A ride request, such as “Find me a ride to the campus tomorrow morning,” is 
 
 Tools, all running as the signed-in member:
 
-| Tool                     | What it does                                                 |
-| ------------------------ | ------------------------------------------------------------ |
-| `get_user_context`       | Name, organization, and transport hub. No phone or email.    |
-| `get_current_location`   | A location the member explicitly shared on this message.     |
-| `geocode_location`       | Turns a typed place into coordinates.                        |
-| `search_available_rides` | Calls `search_rides`, then ranks the rows.                   |
-| `get_ride_details`       | Refreshes one numbered result from the last search.          |
+| Tool | What it does |
+| --- | --- |
+| `get_user_context` | Name, organization, and transport hub. No phone or email. |
+| `get_current_location` | A location the member explicitly shared on this message. |
+| `geocode_location` | Turns a typed place into coordinates. |
+| `search_available_rides` | Calls `search_rides`, then ranks the rows. |
+| `get_ride_details` | Refreshes one numbered result from the last search. |
 | `check_ride_eligibility` | Re-checks seats, status, ownership, and an existing request. |
-| `create_ride_request`    | Calls `request_ride` only after a later explicit yes.        |
-| `get_booking_status`     | The member’s own requests.                                   |
-| `cancel_ride_request`    | Calls `cancel_ride_request` only after a later explicit yes. |
+| `create_ride_request` | Calls `request_ride` only after a later explicit yes. |
+| `get_booking_status` | The member’s own requests. |
+| `cancel_ride_request` | Calls `cancel_ride_request` only after a later explicit yes. |
 
 Rules that the API enforces:
 
@@ -129,32 +129,32 @@ On Windows PowerShell, use `Copy-Item .env.example .env` and the same pattern fo
 
 ### Root `.env` (compiled into the phone)
 
-| Variable           | Purpose                                                                                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`          | API origin, with no path. A trailing slash is removed. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. The phone uses this for auth, data, maps, and realtime. |
-| `AZURE_MAPS_STYLE` | Map style sent to the API. Default `road`. The subscription key stays in `api/.env`.                                                                                                                                       |
-| `MAPS_USE_MOCK`    | `true` skips live maps.                                                                                                                                                                                                    |
-| `APP_ENV`          | `development` or `production`.                                                                                                                                                                                             |
-| `PILOT_NAME`       | Label for the closed pilot.                                                                                                                                                                                                |
-| `PERF_LOGGING`     | `true` turns on timing logs.                                                                                                                                                                                               |
+| Variable | Purpose |
+| --- | --- |
+| `API_URL` | API origin, with no path. A trailing slash is removed. Local example: `http://localhost:4000`. An Android emulator reaches the computer at `http://10.0.2.2:4000`. The phone uses this for auth, data, maps, and realtime. |
+| `AZURE_MAPS_STYLE` | Map style sent to the API. Default `road`. The subscription key stays in `api/.env`. |
+| `MAPS_USE_MOCK` | `true` skips live maps. |
+| `APP_ENV` | `development` or `production`. |
+| `PILOT_NAME` | Label for the closed pilot. |
+| `PERF_LOGGING` | `true` turns on timing logs. |
 
 ### `api/.env` (server only)
 
-| Variable                                                                                               | Purpose                                                                                   |
-| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`                                                                    | Supabase project. The API adds the anon key when the phone or admin app calls through it. |
-| `SUPABASE_SERVICE_ROLE_KEY`                                                                            | Admin and worker operations. Never put this in the phone or admin env.                    |
-| `PORT`                                                                                                 | Defaults to `4000`.                                                                       |
-| `CORS_ORIGIN`                                                                                          | Comma-separated browser origins. Empty allows any origin.                                 |
-| `WEB_APP_URL`                                                                                          | Admin site origin used in invitation links.                                               |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`                         | Optional invitation email. Without SMTP, Supabase Auth sends the invite.                  |
-| `DEFAULT_PHONE_COUNTRY_CODE`                                                                           | Used when a member types a national phone number.                                         |
-| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Assistant. The voice translator does not use these.                                       |
-| `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_MAPS_CLIENT_ID`, `AZURE_MAPS_DOMAIN`                             | Tiles, search, and routing for the phone and admin app, plus assistant geocoding.         |
-| `ASSISTANT_MATCH_WEIGHTS`                                                                              | Optional JSON weight override.                                                            |
-| `MURF_API_KEY`                                                                                         | Voice translator. Leave empty until it is configured.                                     |
-| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`                                                              | Used only by `npm run bootstrap:superadmin` inside `api/`.                                |
-| `ADMIN_OPEN_ACCESS`                                                                                    | Local only.                                                                               |
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase project. The API adds the anon key when the phone or admin app calls through it. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin and worker operations. Never put this in the phone or admin env. |
+| `PORT` | Defaults to `4000`. |
+| `CORS_ORIGIN` | Comma-separated browser origins. Empty allows any origin. |
+| `WEB_APP_URL` | Admin site origin used in invitation links. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional invitation email. Without SMTP, Supabase Auth sends the invite. |
+| `DEFAULT_PHONE_COUNTRY_CODE` | Used when a member types a national phone number. |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Assistant. The voice translator does not use these. |
+| `AZURE_MAPS_SUBSCRIPTION_KEY`, `AZURE_MAPS_CLIENT_ID`, `AZURE_MAPS_DOMAIN` | Tiles, search, and routing for the phone and admin app, plus assistant geocoding. |
+| `ASSISTANT_MATCH_WEIGHTS` | Optional JSON weight override. |
+| `MURF_API_KEY` | Voice translator. Leave empty until it is configured. |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | Used only by `npm run bootstrap:superadmin` inside `api/`. |
+| `ADMIN_OPEN_ACCESS` | Local only. |
 
 ### `frontend/.env`
 
@@ -177,11 +177,11 @@ supabase db reset
 
 `supabase/seed.sql` runs on `db reset` only. It inserts three local accounts, all with password `password123`:
 
-| Email                       | Person      |
-| --------------------------- | ----------- |
+| Email | Person |
+| --- | --- |
 | `driver@greencommute.local` | Dana Driver |
-| `rider@greencommute.local`  | Riley Rider |
-| `both@greencommute.local`   | Alex Both   |
+| `rider@greencommute.local` | Riley Rider |
+| `both@greencommute.local` | Alex Both |
 
 Those accounts are not created on a hosted project by `db push`. Do not reuse that password outside local development.
 
@@ -213,17 +213,13 @@ npm run dev:api
 
 That listens on port 4000 and does not restart when files change. `npm --prefix api run dev` is the watch mode. `GET /api/health` returns `{ status: 'ok' }` without checking the database. `GET /api/health/ready` returns 200 only when Supabase answers.
 
-Two install paths:
-
-- Android Studio’s Run button, **Build > Build APK(s)**, `npm run android:build`, and `npm run android:release` put the JavaScript inside an APK. USB is only for that install. You can unplug the phone. It needs internet, and it calls whatever `API_URL` was in the root `.env` when that APK was built.
-- Terminal development uses Metro. Start it, then install the debug client:
+Install the app with Android Studio’s Run button, or from a terminal with a device connected:
 
 ```bash
-npm start
 npm run android
 ```
 
-`npm run android` starts Metro itself when port 8081 is free. Leave that terminal open. The phone loads JavaScript from the computer, so saving a file can refresh the app without another Gradle build. Unplugging the phone, or closing Metro, stops that session. The APK commands above are the ones that keep working offline from the laptop.
+USB is only for that install. The JavaScript is inside the APK, so you can unplug the phone. It then needs internet, and it calls whatever `API_URL` was in the root `.env` at build time. The current project `.env` points that at the hosted API, so the laptop does not have to stay on.
 
 A local API is only required when `API_URL` is `http://localhost:4000` or `http://10.0.2.2:4000`. An emulator reaches the computer at `http://10.0.2.2:4000`. A physical phone needs the computer’s LAN address, and the API must be listening on that interface. Changing `.env` does not affect an app that is already installed. Run the build again.
 
@@ -263,17 +259,16 @@ If the new app talks to an old API, chat fails because the old API rejects the e
 
 ## Scripts worth keeping
 
-| Command                                     | Where                                                |
-| ------------------------------------------- | ---------------------------------------------------- |
-| `npm start`                                 | Metro bundler for `npm run android`                  |
-| `npm run android`                           | Install the debug app and load JavaScript from Metro |
-| `npm run android:build`                     | Debug APK with JavaScript inside                     |
-| `npm run android:release`                   | Release APK                                          |
-| `npm run dev:api`                           | API, no file watch                                   |
-| `npm --prefix api run dev`                  | API with file watch                                  |
-| `npm run lint`                              | ESLint                                               |
-| `npm run typecheck`                         | TypeScript                                           |
-| `npm --prefix api start`                    | API without watch                                    |
-| `npm --prefix api run bootstrap:superadmin` | First platform admin                                 |
-| `npm --prefix frontend run dev`             | Admin console                                        |
-| `npm --prefix frontend run build`           | Admin production build                               |
+| Command | Where |
+| --- | --- |
+| `npm start` | Metro bundler. The installed app does not use it. |
+| `npm run android` | Build and install the debug app |
+| `npm run android:release` | Release APK |
+| `npm run dev:api` | API, no file watch |
+| `npm --prefix api run dev` | API with file watch |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript |
+| `npm --prefix api start` | API without watch |
+| `npm --prefix api run bootstrap:superadmin` | First platform admin |
+| `npm --prefix frontend run dev` | Admin console |
+| `npm --prefix frontend run build` | Admin production build |
