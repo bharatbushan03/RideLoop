@@ -84,7 +84,7 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
         onDidFailLoadingMap={() => {
           performanceEvent('map.error', { provider: 'maplibre' });
           setMapError(
-            'Azure Maps tiles could not load. Check the subscription key and that the account allows Render.',
+            'Map tiles could not load. Check that the API is running.',
           );
         }}
       >

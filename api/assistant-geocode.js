@@ -1,3 +1,12 @@
+import {
+  OSM_USER_AGENT,
+  mapsProvider,
+  osrmToAzure,
+  osrmUrl,
+  photonFeaturesToAzure,
+  photonSearchUrl,
+} from './osm-maps.js';
+
 const INDIA_BIAS = { latitude: 32.7266, longitude: 74.857 };
 const DEFAULT_HOST = 'atlas.microsoft.com';
 
@@ -35,6 +44,8 @@ function coordinatePair(latitude, longitude) {
 }
 
 export function createGeocoder({ env = process.env, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+  if (mapsProvider(env) === 'osm') return createOsmGeocoder({ fetchImpl, timeoutMs });
+
   const apiKey = env.AZURE_MAPS_SUBSCRIPTION_KEY?.trim() || '';
   const host = azureHost(env.AZURE_MAPS_DOMAIN);
   const headers = clientHeaders(env.AZURE_MAPS_CLIENT_ID);
@@ -99,6 +110,53 @@ export function createGeocoder({ env = process.env, fetchImpl = fetch, timeoutMs
         travelMode: 'car',
       });
       const distance = payload?.routes?.[0]?.summary?.lengthInMeters;
+      return typeof distance === 'number' && distance > 0 ? distance : null;
+    },
+  };
+}
+
+function createOsmGeocoder({ fetchImpl, timeoutMs }) {
+  async function getJson(url) {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'application/json', 'User-Agent': OSM_USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      await response.body?.cancel?.();
+      const error = new Error('Location provider request failed.');
+      error.code = 'GEOCODE_UNAVAILABLE';
+      throw error;
+    }
+    return response.json();
+  }
+
+  return {
+    isConfigured: () => true,
+    async geocode(query) {
+      const text = typeof query === 'string' ? query.trim() : '';
+      if (text.length < 2 || text.length > 120) return null;
+      const payload = await getJson(
+        photonSearchUrl({
+          query: text,
+          limit: '1',
+          lat: INDIA_BIAS.latitude,
+          lon: INDIA_BIAS.longitude,
+        }),
+      );
+      const item = photonFeaturesToAzure(payload).results[0];
+      const position = coordinatePair(item?.position?.lat, item?.position?.lon);
+      if (!position) return null;
+      const label = item?.address?.freeformAddress || item?.poi?.name || text;
+      return { ...position, label: String(label).slice(0, 200) };
+    },
+    async routeMeters(points) {
+      if (!Array.isArray(points) || points.length < 2) return null;
+      const routePoints = points.map((point) => coordinatePair(point?.latitude, point?.longitude)).filter(Boolean);
+      if (routePoints.length < 2) return null;
+      const payload = await getJson(osrmUrl(routePoints));
+      const distance = osrmToAzure(payload)?.routes?.[0]?.summary?.lengthInMeters;
       return typeof distance === 'number' && distance > 0 ? distance : null;
     },
   };

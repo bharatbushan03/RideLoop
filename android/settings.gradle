@@ -4,3 +4,43 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex -> ex.autol
 rootProject.name = 'GreenCommute'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
+
+// npm run android builds from a subst drive so native paths stay under MAX_PATH.
+// Node realpaths packages back to C:, but Java leaves the subst drive in place.
+// Codegen then crashes because those two paths have different roots.
+def autolinkingJson = new File(settings.settingsDir, "build/generated/autolinking/autolinking.json")
+def drivePrefix = settings.settingsDir.parentFile.absolutePath.replaceAll(/[\\\/]+$/, '')
+if (autolinkingJson.exists()) {
+    def text = autolinkingJson.getText("UTF-8")
+    def rootMatch = text =~ /"root"\s*:\s*"((?:[^"\\]|\\.)*)"/
+    if (rootMatch.find()) {
+        def realPrefix = rootMatch.group(1)
+            .replace("\\\\", "\\")
+            .replace("\\/", "/")
+            .replaceAll(/[\\\/]+$/, '')
+        if (!realPrefix.equalsIgnoreCase(drivePrefix)) {
+            def escapedFrom = realPrefix.replace("\\", "\\\\").replace("/", "\\/")
+            def escapedTo = drivePrefix.replace("\\", "\\\\")
+            text = text.replaceAll(
+                "(?i)" + java.util.regex.Pattern.quote(escapedFrom),
+                java.util.regex.Matcher.quoteReplacement(escapedTo),
+            )
+            text = text.replaceAll(
+                "(?i)" + java.util.regex.Pattern.quote(realPrefix.replace("\\", "/")),
+                java.util.regex.Matcher.quoteReplacement(drivePrefix.replace("\\", "/")),
+            )
+            autolinkingJson.setText(text, "UTF-8")
+
+            def remap
+            remap = { descriptor ->
+                def projectPath = descriptor.projectDir.absolutePath
+                if (projectPath.regionMatches(true, 0, realPrefix, 0, realPrefix.length())) {
+                    def suffix = projectPath.substring(realPrefix.length()).replaceFirst('^[\\\\/]+', '')
+                    descriptor.projectDir = new File(settings.settingsDir.parentFile, suffix)
+                }
+                descriptor.children.each { child -> remap(child) }
+            }
+            remap(settings.rootProject)
+        }
+    }
+}

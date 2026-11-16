@@ -1,3 +1,16 @@
+import {
+  OSM_USER_AGENT,
+  cartoTileUrl,
+  mapsProvider,
+  osrmToAzure,
+  osrmUrl,
+  parseRoutePoints,
+  photonFeaturesToAzure,
+  photonReverseToAzure,
+  photonReverseUrl,
+  photonSearchUrl,
+} from './osm-maps.js';
+
 const DEFAULT_HOST = 'atlas.microsoft.com';
 
 const TILESET_BY_STYLE = {
@@ -117,15 +130,17 @@ function redact(text, secret) {
 }
 
 export function registerMapGateway(app, { env = process.env, fetchImpl = fetch, createRateLimiter }) {
+  const provider = mapsProvider(env);
   const apiKey = String(env.AZURE_MAPS_SUBSCRIPTION_KEY || '').trim();
-  const configured = Boolean(apiKey && !apiKey.startsWith('your-'));
+  const azureReady = Boolean(apiKey && !apiKey.startsWith('your-'));
+  const configured = provider === 'osm' || azureReady;
   const host = azureMapsHost(env.AZURE_MAPS_DOMAIN);
   const headers = clientHeaders(env.AZURE_MAPS_CLIENT_ID);
   const tileLimit = createRateLimiter({ limit: 1200, windowMs: 60_000, name: 'maps-tile' });
   const searchLimit = createRateLimiter({ limit: 60, windowMs: 60_000, name: 'maps-search' });
 
   app.get('/api/maps/status', (_req, res) => {
-    res.json({ configured, style: styleName(env.AZURE_MAPS_STYLE) });
+    res.json({ configured, provider, style: styleName(env.AZURE_MAPS_STYLE) });
   });
 
   app.get('/api/maps/tile', tileLimit, async (req, res) => {
@@ -138,6 +153,10 @@ export function registerMapGateway(app, { env = process.env, fetchImpl = fetch, 
     const y = Number(one(req.query.y));
     if (!validTile(zoom, x, y)) {
       res.status(400).json({ error: 'Invalid tile.' });
+      return;
+    }
+    if (provider === 'osm') {
+      await sendOsmTile(res, fetchImpl, cartoTileUrl(styleName(req.query.style), zoom, x, y));
       return;
     }
     const url = new URL(`https://${host}/map/tile`);
@@ -183,6 +202,10 @@ export function registerMapGateway(app, { env = process.env, fetchImpl = fetch, 
       res.status(404).json({ error: 'Not found.' });
       return;
     }
+    if (provider === 'osm') {
+      await sendOsmQuery(res, fetchImpl, azurePath, sanitizeAzureParams(req.query));
+      return;
+    }
     const url = new URL(`https://${host}${azurePath}`);
     url.searchParams.set('api-version', '1.0');
     for (const [key, value] of Object.entries(sanitizeAzureParams(req.query))) {
@@ -207,4 +230,88 @@ export function registerMapGateway(app, { env = process.env, fetchImpl = fetch, 
       if (!res.headersSent) res.status(502).json({ error: 'Map request failed.' });
     }
   });
+}
+
+async function sendOsmTile(res, fetchImpl, tileUrl) {
+  try {
+    const response = await fetchImpl(tileUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'image/*', 'User-Agent': OSM_USER_AGENT },
+      signal: AbortSignal.timeout(8000),
+    });
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || !type.startsWith('image/')) {
+      await response.body?.cancel?.();
+      res.status(502).json({ error: 'Map tile failed.' });
+      return;
+    }
+    res.setHeader('Content-Type', type.split(';')[0]);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(Buffer.from(await response.arrayBuffer()));
+  } catch {
+    if (!res.headersSent) res.status(502).json({ error: 'Map tile failed.' });
+  }
+}
+
+async function sendOsmQuery(res, fetchImpl, azurePath, params) {
+  let url;
+  if (azurePath === '/search/fuzzy/json') {
+    if (!params.query) {
+      res.status(400).json({ error: 'Enter a location.' });
+      return;
+    }
+    url = photonSearchUrl(params);
+  } else if (azurePath === '/search/address/reverse/json') {
+    const [latText, lonText] = String(params.query || '').split(',');
+    const latitude = Number(latText);
+    const longitude = Number(lonText);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      res.status(400).json({ error: 'Invalid location.' });
+      return;
+    }
+    url = photonReverseUrl(latitude, longitude);
+  } else if (azurePath === '/route/directions/json') {
+    const points = parseRoutePoints(params.query);
+    if (!points) {
+      res.status(400).json({ error: 'Invalid route.' });
+      return;
+    }
+    url = osrmUrl(points);
+  } else {
+    res.status(404).json({ error: 'Not found.' });
+    return;
+  }
+
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'application/json', 'User-Agent': OSM_USER_AGENT },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel?.();
+      res.status(502).json({ error: 'Map request failed.' });
+      return;
+    }
+    const payload = await response.json();
+    const body = osmAzureBody(azurePath, params, payload);
+    if (!body) {
+      res.status(502).json({ error: 'Map request failed.' });
+      return;
+    }
+    res.json(body);
+  } catch {
+    if (!res.headersSent) res.status(502).json({ error: 'Map request failed.' });
+  }
+}
+
+function osmAzureBody(azurePath, params, payload) {
+  if (azurePath === '/search/fuzzy/json') return photonFeaturesToAzure(payload);
+  if (azurePath === '/search/address/reverse/json') {
+    const [latText, lonText] = String(params.query || '').split(',');
+    return photonReverseToAzure(payload, Number(latText), Number(lonText));
+  }
+  return osrmToAzure(payload);
 }

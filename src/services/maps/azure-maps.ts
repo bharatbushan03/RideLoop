@@ -33,7 +33,7 @@ export function azureRasterStyle(options: { apiUrl: string; style?: string }): A
         type: 'raster',
         tiles: [azureTileTemplate(options)],
         tileSize: 256,
-        attribution: '© Azure Maps, © TomTom',
+        attribution: '© OpenStreetMap contributors, © CARTO',
       },
     },
     layers: [{ id: 'azure-maps', type: 'raster', source: 'azure-maps' }],
