@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  cartoTileUrl,
+  osmTileUrl,
   mapsProvider,
   osrmToAzure,
   osrmUrl,
@@ -19,10 +19,10 @@ describe('openstreetmap fallback', () => {
     assert.equal(mapsProvider({ MAPS_PROVIDER: 'OSM' }), 'osm');
   });
 
-  it('builds a CARTO road tile and biases Photon search to India', () => {
+  it('builds an OpenStreetMap tile and biases Photon search to India', () => {
     assert.equal(
-      cartoTileUrl('dark', 12, 2899, 1653),
-      'https://basemaps.cartocdn.com/rastertiles/dark_all/12/2899/1653.png',
+      osmTileUrl('dark', 12, 2899, 1653),
+      'https://tile.openstreetmap.org/12/2899/1653.png',
     );
     const search = photonSearchUrl({ query: 'Jammu', limit: '5', lat: '32.7', lon: '74.8' });
     assert.equal(search.searchParams.get('q'), 'Jammu');

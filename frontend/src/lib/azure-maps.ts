@@ -38,7 +38,7 @@ export function azureRasterStyle(config: AzureMapConfig) {
         type: 'raster' as const,
         tiles: [azureTileTemplate(config)],
         tileSize: 256,
-        attribution: '© OpenStreetMap contributors, © CARTO',
+        attribution: '© OpenStreetMap contributors',
       },
     },
     layers: [{ id: 'azure-maps', type: 'raster' as const, source: 'azure-maps' }],

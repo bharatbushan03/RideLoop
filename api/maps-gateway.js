@@ -1,6 +1,6 @@
 import {
   OSM_USER_AGENT,
-  cartoTileUrl,
+  osmTileUrl,
   mapsProvider,
   osrmToAzure,
   osrmUrl,
@@ -156,7 +156,7 @@ export function registerMapGateway(app, { env = process.env, fetchImpl = fetch, 
       return;
     }
     if (provider === 'osm') {
-      await sendOsmTile(res, fetchImpl, cartoTileUrl(styleName(req.query.style), zoom, x, y));
+      await sendOsmTile(res, fetchImpl, osmTileUrl(styleName(req.query.style), zoom, x, y));
       return;
     }
     const url = new URL(`https://${host}/map/tile`);

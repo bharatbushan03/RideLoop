@@ -1,19 +1,8 @@
-/** Temporary free maps. OpenStreetMap tiles via CARTO, place search via Photon, driving routes via the public OSRM demo. Set MAPS_PROVIDER=azure to use Azure Maps again. */
+/** Temporary free maps. OpenStreetMap tiles, Photon place search, and the public OSRM demo. Set MAPS_PROVIDER=azure to use Azure Maps again. */
 
 export const OSM_USER_AGENT = 'RideLoop/1.0 (campus carpool; temporary OpenStreetMap fallback)';
 
 const INDIA_BBOX = '68.1,6.5,97.4,37.2';
-
-const CARTO_STYLE = {
-  road: 'voyager',
-  standard: 'voyager',
-  dark: 'dark_all',
-  night: 'dark_all',
-  grayscale_dark: 'dark_all',
-  satellite: 'voyager',
-  hybrid: 'voyager',
-  satellite_road_labels: 'voyager',
-};
 
 export function mapsProvider(env = process.env) {
   const value = String(env.MAPS_PROVIDER || 'osm')
@@ -22,9 +11,8 @@ export function mapsProvider(env = process.env) {
   return value === 'azure' ? 'azure' : 'osm';
 }
 
-export function cartoTileUrl(style, zoom, x, y) {
-  const name = CARTO_STYLE[String(style || '').trim().toLowerCase()] || 'voyager';
-  return `https://basemaps.cartocdn.com/rastertiles/${name}/${zoom}/${x}/${y}.png`;
+export function osmTileUrl(_style, zoom, x, y) {
+  return `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
 }
 
 export function photonSearchUrl(params) {
