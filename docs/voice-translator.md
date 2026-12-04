@@ -24,7 +24,7 @@ Set these on the API only. Leave them empty to keep translation locked with a co
 MURF_API_KEY=
 ```
 
-The chatbot's Azure OpenAI settings are separate and are not read by this feature. Translation spends Murf credits. A status check does not make that call.
+The chatbot's Groq settings are separate and are not read by this feature. Translation spends Murf credits. A status check does not make that call.
 
 Murf speech recognition is opened from the API to `wss://in.api.murf.ai/v1/transcription/stream-input`. The runtime WebSocket client cannot set handshake headers, so the documented `api_key` query parameter is used. That URL is not logged or returned to the phone. Speech synthesis uses `POST https://global.api.murf.ai/v1/speech/stream` with an `api-key` header.
 
