@@ -668,6 +668,7 @@ app.get(
         users: Number(row.users ?? 0),
         admins: Number(row.admins ?? 0),
         bookings: Number(row.bookings ?? 0),
+        logoUrl: row.logo_url ?? null,
         created: row.created_at,
         lastActivity: row.updated_at,
       }));
@@ -691,7 +692,13 @@ app.get(
       unwrap(requests) ?? [],
     );
     const visible = orgId ? stats.filter((org) => org.id === orgId) : stats;
-    res.json({ rows: visible.slice(offset, offset + limit), total: visible.length });
+    res.json({
+      rows: visible.slice(offset, offset + limit).map((row) => ({
+        ...row,
+        logoUrl: row.logo_url ?? null,
+      })),
+      total: visible.length,
+    });
   }),
 );
 
@@ -749,9 +756,24 @@ app.post(
   }),
 );
 
+function organizationLogoUrl(value, fallback) {
+  if (value === undefined) return fallback;
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
+  if (typeof value !== 'string' || value.length > 2000) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.toString()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function createOrganization(req, res) {
   if (!adminOnly(req, res)) return;
   const { name, transport_hub } = req.body ?? {};
+  const logoUrl = organizationLogoUrl(req.body?.logo_url, null);
   const status = organizationStatus(req.body?.status, 'active');
   const transportHubLat = parseCoordinate(req.body?.transport_hub_lat, -90, 90);
   const transportHubLng = parseCoordinate(req.body?.transport_hub_lng, -180, 180);
@@ -767,6 +789,10 @@ async function createOrganization(req, res) {
     res.status(400).json({ error: 'Name, location, latitude, and longitude are required.' });
     return;
   }
+  if (logoUrl === undefined) {
+    res.status(400).json({ error: 'Organization logo URL must be a valid http(s) URL.' });
+    return;
+  }
   const data = unwrap(
     await supabase
       .from('organizations')
@@ -776,6 +802,7 @@ async function createOrganization(req, res) {
         transport_hub: transport_hub.trim(),
         transport_hub_lat: transportHubLat,
         transport_hub_lng: transportHubLng,
+        logo_url: logoUrl,
         config: { location: transport_hub.trim() },
       })
       .select()
@@ -787,13 +814,23 @@ async function createOrganization(req, res) {
 app.put(
   '/api/organizations/:id',
   route(async (req, res) => {
-    if (!adminOnly(req, res)) return;
+    if (
+      req.admin?.role !== 'admin' &&
+      req.admin?.role !== 'moderator'
+    ) {
+      res.status(403).json({ error: 'Admin or organization-admin access required.' });
+      return;
+    }
     if (!isUuid(req.params.id)) {
       res.status(400).json({ error: 'Organization id is invalid.' });
       return;
     }
     const patch = {};
-    if (req.body?.status != null) {
+    if (req.admin.role !== 'admin' && req.admin.organizationId !== req.params.id) {
+      res.status(403).json({ error: 'This organization is outside your scope.' });
+      return;
+    }
+    if (req.admin.role === 'admin' && req.body?.status != null) {
       const status = organizationStatus(req.body.status, null);
       if (!status) {
         res.status(400).json({ error: 'Status must be active, inactive, suspended, or banned.' });
@@ -801,9 +838,15 @@ app.put(
       }
       patch.status = status;
     }
-    if (typeof req.body?.name === 'string' && req.body.name.trim())
+    if (req.admin.role === 'admin' && typeof req.body?.name === 'string' && req.body.name.trim())
       patch.name = req.body.name.trim();
-    if (typeof req.body?.transport_hub === 'string' && req.body.transport_hub.trim()) {
+    const logoUrl = organizationLogoUrl(req.body?.logo_url, undefined);
+    if (logoUrl === undefined && req.body?.logo_url !== undefined) {
+      res.status(400).json({ error: 'Organization logo must be a valid image URL.' });
+      return;
+    }
+    if (logoUrl !== undefined) patch.logo_url = logoUrl;
+    if (req.admin.role === 'admin' && typeof req.body?.transport_hub === 'string' && req.body.transport_hub.trim()) {
       patch.transport_hub = req.body.transport_hub.trim();
     }
     if (
@@ -817,6 +860,7 @@ app.put(
       res.status(400).json({ error: 'Nothing to update.' });
       return;
     }
+
     const data = unwrap(
       await supabase.from('organizations').update(patch).eq('id', req.params.id).select().single(),
     );
@@ -1513,8 +1557,7 @@ app.get(
       methodologyVersion: 'greencommute-baseline-2026-01',
       labels: {
         fuel: 'Estimated fuel saved',
-        co2e: 'Estimated CO2e avoided',
-        uncertainty: 'Estimate; not direct measurement',
+        co2e: 'Estimated CO2e avoided'
       },
       summary: aggregateGreenImpact(records),
       organizations: organizations
