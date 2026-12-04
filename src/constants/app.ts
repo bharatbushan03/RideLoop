@@ -1,6 +1,7 @@
 import type { RideSearchFilters } from '@/types/rides';
 
 export const APP_NAME = 'GreenCommute';
+export const APP_CATEGORY = 'CarPooling';
 export const APP_TAGLINE = 'Share the seats you already have.';
 
 export const PILOT_COPY = {

@@ -13,6 +13,7 @@ import { Figure } from '@/components/ui/Figure';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingState } from '@/components/ui/LoadingState';
 
+import { APP_CATEGORY, APP_NAME } from '@/constants/app';
 import { colors } from '@/constants/colors';
 import { routes } from '@/constants/routes';
 import { radius, spacing } from '@/constants/spacing';
@@ -56,7 +57,10 @@ export function HomeOverview() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <BrandMark />
-          <Text style={styles.brandName}>GreenCommute</Text>
+          <View>
+            <Text style={styles.brandName}>{APP_NAME}</Text>
+            <Text style={styles.brandCategory}>{APP_CATEGORY}</Text>
+          </View>
           <View style={styles.topBarActions}>
             <Pressable
               accessibilityRole="button"
@@ -317,6 +321,11 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontFamily: typography.fontFamily.display,
     fontSize: typography.size.xl,
+  },
+  brandCategory: {
+    color: colors.brand.primary,
+    fontFamily: typography.fontFamily.sansSemiBold,
+    fontSize: typography.size.xs,
   },
   topBarActions: {
     marginLeft: 'auto',
