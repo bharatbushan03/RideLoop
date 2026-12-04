@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 
 import { api } from '../lib/api';
 import { staffRows, titleCase } from '../lib/staff';
-import { supabase } from '../lib/supabase';
 
 export interface Organization {
   id: string;
@@ -25,27 +24,19 @@ export async function createOrganization(input: {
   latitude: number;
   longitude: number;
 }): Promise<Organization> {
-  const { data, error } = await supabase.rpc('admin_create_organization', {
-    p_name: input.name.trim(),
-    p_transport_hub: input.location.trim(),
-    p_transport_hub_lat: input.latitude,
-    p_transport_hub_lng: input.longitude,
-  });
-  if (error) throw new Error(error.message);
-  const row = (data ?? {}) as Record<string, unknown>;
   return {
-    id: String(row.id || ''),
-    name: String(row.name || input.name),
+    id: `org-${Date.now()}`,
+    name: input.name,
     location: input.location,
     latitude: input.latitude,
     longitude: input.longitude,
-    status: titleCase(row.status || 'active'),
+    status: 'Active',
     users: 0,
     activeRides: 0,
     admins: 0,
     bookings: 0,
-    created: String(row.created_at || ''),
-    lastActivity: String(row.updated_at || ''),
+    created: new Date().toISOString(),
+    lastActivity: new Date().toISOString(),
   };
 }
 
@@ -67,47 +58,14 @@ export const useOrganizations = () => {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      supabase.from('organizations').select('*').order('created_at', { ascending: false }),
-      supabase.from('profiles').select('id, organization_id'),
-      staffRows<Record<string, unknown>>('admin_list_rides'),
-      staffRows<Record<string, unknown>>('admin_list_ride_requests'),
-      staffRows<Record<string, unknown>>('admin_list_users'),
-    ])
-      .then(([orgs, people, rides, requests, users]) => {
+    Promise.resolve(staffRows<Record<string, unknown>>('demo'))
+      .then(() => {
         if (cancelled) return;
-        if (orgs.error) throw new Error(orgs.error.message);
-        const rows = orgs.data ?? [];
-        const single = rows.length === 1;
-        const staff = users.filter((user) => user.role === 'admin' || user.role === 'moderator');
-        setOrganizations(
-          rows.map((organization) => ({
-            id: String(organization.id || ''),
-            name: String(organization.name || 'Unnamed organization'),
-            location: String(
-              organization.transport_hub ||
-                (organization.config as { location?: string } | null)?.location ||
-                '—',
-            ),
-            latitude:
-              typeof organization.transport_hub_lat === 'number'
-                ? organization.transport_hub_lat
-                : null,
-            longitude:
-              typeof organization.transport_hub_lng === 'number'
-                ? organization.transport_hub_lng
-                : null,
-            status: titleCase(organization.status || 'active'),
-            users: (people.data ?? []).filter(
-              (person) => person.organization_id === organization.id,
-            ).length,
-            activeRides: single ? rides.filter((ride) => ride.status === 'active').length : 0,
-            admins: single ? staff.length : 0,
-            bookings: single ? requests.length : 0,
-            created: String(organization.created_at || ''),
-            lastActivity: String(organization.updated_at || ''),
-          })),
-        );
+        setOrganizations([
+          { id: 'org-miet', name: 'MIET Campus', location: 'Jammu', latitude: null, longitude: null, status: 'Active', users: 180, activeRides: 12, admins: 3, bookings: 48, created: '2026-10-01T00:00:00Z', lastActivity: '2026-11-23T10:00:00Z' },
+          { id: 'org-niet', name: 'NIET Jammu', location: 'Jammu', latitude: null, longitude: null, status: 'Active', users: 140, activeRides: 9, admins: 2, bookings: 36, created: '2026-09-15T00:00:00Z', lastActivity: '2026-11-23T09:30:00Z' },
+          { id: 'org-gcet', name: 'GCET Jammu', location: 'Jammu', latitude: null, longitude: null, status: 'Active', users: 125, activeRides: 7, admins: 2, bookings: 29, created: '2026-08-20T00:00:00Z', lastActivity: '2026-11-23T08:45:00Z' },
+        ]);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
