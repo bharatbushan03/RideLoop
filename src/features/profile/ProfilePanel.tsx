@@ -123,6 +123,7 @@ export function ProfilePanel() {
   const enablePush = useEnablePush();
   const openSettings = useOpenNotificationSettings();
   const { data: receivedRatings = [] } = usePublicRatings(profile?.id, 5);
+  const hasRatings = (profile?.rating_count ?? 0) > 0;
   const reportRating = useReportRating();
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('');
@@ -275,15 +276,22 @@ export function ProfilePanel() {
               <Text style={styles.verifiedDot}>✓</Text>
             </View>
             <View style={styles.ratingLine}>
-              <IconStar color={colors.state.warning} size={18} strokeWidth={2} />
-              <Text style={styles.ratingHeroValue}>{profile?.rating_avg?.toFixed(1) ?? '0.0'}</Text>
-              <Text style={styles.ratingHeroCaption}>
-                (<Figure>{profile?.rating_count ?? 0}</Figure> ratings)
-              </Text>
+              {hasRatings ? (
+                <>
+                  <IconStar color={colors.state.warning} size={18} strokeWidth={2} />
+                  <Text style={styles.ratingHeroValue}>
+                    {profile?.rating_avg?.toFixed(1) ?? '0.0'}
+                  </Text>
+                  <Text style={styles.ratingHeroCaption}>
+                    (<Figure>{profile?.rating_count ?? 0}</Figure> ratings)
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.meta}>No ratings yet</Text>
+              )}
             </View>
             <Text style={styles.meta} numberOfLines={1}>
-              <Figure>{profile?.rating_count ?? 0}</Figure> completed rides ·{' '}
-              {profile?.pilot_cohort ?? 'GreenCommute member'}
+              {organization?.name ?? 'GreenCommute member'}
             </Text>
           </View>
         </View>
@@ -354,19 +362,25 @@ export function ProfilePanel() {
 
       <SectionHeading title="Ratings & Feedback" badge={`${profile?.rating_count ?? 0} ratings`} />
       <Card style={styles.moduleCard}>
-        <View style={styles.ratingSummary}>
-          <Text style={styles.ratingValue}>{profile?.rating_avg?.toFixed(1) ?? '0.0'}</Text>
-          <View>
-            <StarRating value={profile?.rating_avg ?? 0} size={16} readonly />
-            <Text style={styles.meta}>out of 5.0</Text>
+        {hasRatings ? (
+          <View style={styles.ratingSummary}>
+            <Text style={styles.ratingValue}>{profile?.rating_avg?.toFixed(1) ?? '0.0'}</Text>
+            <View>
+              <StarRating value={profile?.rating_avg ?? 0} size={16} readonly />
+              <Text style={styles.meta}>out of 5.0</Text>
+            </View>
           </View>
-        </View>
+        ) : null}
         {receivedRatings.length > 0 ? (
           <View style={styles.ratingList}>
             {receivedRatings.map((rating) => renderRatingSummary(rating))}
           </View>
         ) : (
-          <Text style={styles.hint}>Complete a ride to start building your community rating.</Text>
+          <Text style={styles.hint}>
+            {hasRatings
+              ? 'No recent ratings to show.'
+              : 'No ratings yet. Ratings from completed rides will appear here.'}
+          </Text>
         )}
       </Card>
 
