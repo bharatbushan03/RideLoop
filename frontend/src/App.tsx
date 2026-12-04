@@ -9,6 +9,9 @@ import { performanceEvent } from './lib/performance';
 const OverviewPage = lazy(async () => ({
   default: (await import('./pages/console')).OverviewPage,
 }));
+const ProfilePage = lazy(async () => ({
+  default: (await import('./pages/console')).ProfilePage,
+}));
 const OrganizationsPage = lazy(async () => ({
   default: (await import('./pages/console')).OrganizationsPage,
 }));
@@ -26,6 +29,9 @@ const BookingsPage = lazy(async () => ({
 }));
 const ReportsPage = lazy(async () => ({
   default: (await import('./pages/console')).ReportsPage,
+}));
+const PotholesPage = lazy(async () => ({
+  default: (await import('./pages/console')).PotholesPage,
 }));
 const VerificationsPage = lazy(async () => ({
   default: (await import('./pages/verifications')).VerificationsPage,
@@ -74,6 +80,7 @@ export default function App() {
                 <Route path="/" element={<RootRedirect />} />
                 <Route path="/admin" element={<Layout mode="platform" />}>
                   <Route index element={<OverviewPage />} />
+                  <Route path="profile" element={<ProfilePage />} />
                   <Route path="organizations" element={<OrganizationsPage />} />
                   <Route path="users" element={<MembersPage />} />
                   <Route path="invitations" element={<InvitationsPage />} />
@@ -81,6 +88,7 @@ export default function App() {
                   <Route path="leaderboard" element={<LeaderboardPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="potholes" element={<PotholesPage />} />
                   <Route path="verifications" element={<VerificationsPage />} />
                   <Route path="announcements" element={<AnnouncementsPage />} />
                   <Route path="health" element={<SystemHealthPage />} />
@@ -89,12 +97,14 @@ export default function App() {
                 </Route>
                 <Route path="/org/:orgId" element={<Layout mode="organization" />}>
                   <Route index element={<OverviewPage />} />
+                  <Route path="profile" element={<ProfilePage />} />
                   <Route path="users" element={<MembersPage />} />
                   <Route path="invitations" element={<InvitationsPage />} />
                   <Route path="rides" element={<RidesPage />} />
                   <Route path="leaderboard" element={<LeaderboardPage />} />
                   <Route path="bookings" element={<BookingsPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="potholes" element={<PotholesPage />} />
                   <Route path="verifications" element={<VerificationsPage />} />
                   <Route path="announcements" element={<AnnouncementsPage />} />
                   <Route path="health" element={<SystemHealthPage />} />
