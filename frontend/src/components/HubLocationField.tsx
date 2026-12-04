@@ -4,10 +4,10 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import {
+  attachResilientMapHandlers,
   azureHeaders,
   azureRasterStyle,
   azureSearchUrl,
-  azureTileTemplate,
   readAzureMapConfig,
 } from '../lib/azure-maps';
 
@@ -26,25 +26,8 @@ type HubLocationFieldProps = {
   onPointChange: (point: MapPoint | null) => void;
 };
 
-const START = { latitude: 32.7266, longitude: 74.857 };
+const START = { latitude: 32.77, longitude: 74.84 };
 const azureMaps = readAzureMapConfig();
-
-type AzureMapAccessError = Error & {
-  status?: number;
-};
-
-function createAzureMapAccessError(status: number): AzureMapAccessError {
-  const error = new Error(`Azure Maps tile request failed (${status}).`) as AzureMapAccessError;
-  error.status = status;
-  return error;
-}
-
-async function verifyAzureMapAccess(): Promise<void> {
-  const tileResponse = await fetch(azureTileTemplate(azureMaps, '12', '2899', '1653'));
-  if (!tileResponse.ok) {
-    throw createAzureMapAccessError(tileResponse.status);
-  }
-}
 
 function mapErrorDetails(error: unknown): { status?: number; message: string } {
   if (error instanceof Error) {
@@ -89,25 +72,91 @@ type AzureSearchResult = {
   position?: { lat?: number; lon?: number };
 };
 
-async function azureSearch(path: string, params: Record<string, string>) {
-  const response = await fetch(azureSearchUrl(azureMaps, path, params), {
-    headers: azureHeaders(),
-  });
-  if (!response.ok) {
-    const detail = await response.text();
-    let message = `Azure Maps search failed (${response.status}).`;
+type SearchPayload = {
+  results?: AzureSearchResult[];
+  addresses?: Array<{ address?: { freeformAddress?: string } }>;
+};
+
+type PhotonFeature = {
+  geometry?: { coordinates?: number[] };
+  properties?: {
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    county?: string;
+    district?: string;
+    state?: string;
+    country?: string;
+  };
+};
+
+function photonFeatureToResult(feature: PhotonFeature): AzureSearchResult | null {
+  const pair = feature.geometry?.coordinates;
+  if (!Array.isArray(pair) || pair.length < 2) return null;
+  const longitude = Number(pair[0]);
+  const latitude = Number(pair[1]);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  const props = feature.properties || {};
+  const name = String(props.name || '').trim();
+  const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim();
+  const locality = props.city || props.town || props.village || props.county || props.district || '';
+  const freeformAddress = [street, locality, props.state, props.country].filter(Boolean).join(', ') || name || 'Selected location';
+  return {
+    ...(name ? { poi: { name } } : {}),
+    address: { freeformAddress },
+    position: { lat: latitude, lon: longitude },
+  };
+}
+
+async function photonFallback(path: string, params: Record<string, string>): Promise<SearchPayload> {
+  if (path === '/search/fuzzy/json') {
+    const url = new URL('https://photon.komoot.io/api/');
+    url.searchParams.set('q', params.query || '');
+    url.searchParams.set('limit', params.limit || '5');
+    url.searchParams.set('lang', 'en');
+    url.searchParams.set('bbox', '68.1,6.5,97.4,37.2');
+    if (params.lat && params.lon) {
+      url.searchParams.set('lat', params.lat);
+      url.searchParams.set('lon', params.lon);
+    }
+    const response = await fetch(url.toString(), { headers: azureHeaders() });
+    if (!response.ok) throw new Error(`Map search failed (${response.status}).`);
+    const payload = (await response.json()) as { features?: PhotonFeature[] };
+    return { results: (payload.features ?? []).map(photonFeatureToResult).filter((item): item is AzureSearchResult => Boolean(item)) };
+  }
+
+  const [latText = '', lonText = ''] = String(params.query || '').split(',');
+  const url = new URL('https://photon.komoot.io/reverse');
+  url.searchParams.set('lat', latText.trim());
+  url.searchParams.set('lon', lonText.trim());
+  url.searchParams.set('lang', 'en');
+  const response = await fetch(url.toString(), { headers: azureHeaders() });
+  if (!response.ok) throw new Error(`Map reverse search failed (${response.status}).`);
+  const payload = (await response.json()) as { features?: PhotonFeature[] };
+  const first = payload.features?.[0] ? photonFeatureToResult(payload.features[0]) : null;
+  return {
+    addresses: [{ address: { freeformAddress: first?.address?.freeformAddress || 'Selected location' } }],
+  };
+}
+
+async function azureSearch(path: string, params: Record<string, string>): Promise<SearchPayload> {
+  if (azureMaps.configured) {
     try {
-      const body = JSON.parse(detail) as { error?: { message?: unknown }; message?: unknown };
-      const azureMessage = body.error?.message || body.message;
-      if (typeof azureMessage === 'string' && azureMessage.trim()) {
-        message = `Azure Maps search failed (${response.status}): ${azureMessage}`;
+      const response = await fetch(azureSearchUrl(azureMaps, path, params), {
+        headers: azureHeaders(),
+      });
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (response.ok && contentType.includes('application/json')) {
+        return (await response.json()) as SearchPayload;
       }
     } catch {
-      // Keep the status-only message when Azure Maps does not return JSON.
+      // Fall back to direct Photon search when API proxy is unavailable.
     }
-    throw new Error(message);
   }
-  return (await response.json()) as { results?: AzureSearchResult[]; addresses?: Array<{ address?: { freeformAddress?: string } }> };
+  return photonFallback(path, params);
 }
 
 export function HubLocationField({ hub, onHubChange, point, onPointChange }: HubLocationFieldProps) {
@@ -120,10 +169,6 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
   const [mapError, setMapError] = useState<string | null>(null);
 
   async function searchPlaces(query: string, center?: { latitude: number; longitude: number }) {
-    if (!azureMaps.configured) {
-      setMapError('Maps are unavailable until the API is running.');
-      return;
-    }
     setSearching(true);
     setMapError(null);
     try {
@@ -162,7 +207,6 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
   }
 
   async function reverseGeocode(latitude: number, longitude: number) {
-    if (!azureMaps.configured) return { latitude, longitude, label: 'Selected location' };
     try {
       const data = await azureSearch('/search/address/reverse/json', {
         query: `${latitude},${longitude}`,
@@ -200,50 +244,41 @@ export function HubLocationField({ hub, onHubChange, point, onPointChange }: Hub
     const node = mapNode.current;
     if (!node) return undefined;
 
-    if (!azureMaps.configured) {
-      setMapError('Maps are unavailable until the API is running.');
-      return undefined;
-    }
-
-    let disposed = false;
     let map: MapLibreMap | null = null;
+    let detachHandlers: (() => void) | undefined;
     let resizeTimer: number | undefined;
 
-    void verifyAzureMapAccess()
-      .then(() => {
-        if (disposed) return;
+    try {
+      map = new MapLibreMap({
+        container: node,
+        style: azureRasterStyle(azureMaps),
+        center: [START.longitude, START.latitude],
+        zoom: 12,
+      });
+      mapRef.current = map;
+      map.addControl(new NavigationControl(), 'top-right');
 
-        map = new MapLibreMap({
-          container: node,
-          style: azureRasterStyle(azureMaps),
-          center: [START.longitude, START.latitude],
-          zoom: 12,
-        });
-        mapRef.current = map;
-        map.addControl(new NavigationControl(), 'top-right');
-        map.on('load', () => setMapError(null));
-        map.on('error', (event) => {
-          setMapError(mapLoadErrorMessage(event.error));
-        });
-
-        map.on('click', (event) => {
-          const { lat: latitude, lng: longitude } = event.lngLat;
-          showPin({ latitude, longitude });
-          void reverseGeocode(latitude, longitude).then((next) => choose(next));
-        });
-        resizeTimer = window.setTimeout(() => map?.resize(), 150);
-      })
-      .catch((error) => {
-        if (!disposed) {
-          setMapError(mapLoadErrorMessage(error));
-        }
+      detachHandlers = attachResilientMapHandlers(map, azureMaps, {
+        unavailableMessage: 'Maps failed to load.',
+        onClear: () => setMapError(null),
+        onError: (_message, error) => setMapError(mapLoadErrorMessage(error)),
       });
 
+      map.on('click', (event) => {
+        const { lat: latitude, lng: longitude } = event.lngLat;
+        showPin({ latitude, longitude });
+        void reverseGeocode(latitude, longitude).then((next) => choose(next));
+      });
+      resizeTimer = window.setTimeout(() => map?.resize(), 150);
+    } catch (error) {
+      setMapError(mapLoadErrorMessage(error));
+    }
+
     return () => {
-      disposed = true;
       if (resizeTimer !== undefined) {
         window.clearTimeout(resizeTimer);
       }
+      detachHandlers?.();
       markerRef.current?.remove();
       markerRef.current = null;
       map?.remove();
