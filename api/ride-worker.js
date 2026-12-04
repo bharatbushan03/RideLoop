@@ -75,8 +75,8 @@ export function createRideNotificationWorker({
   intervalMs = 15_000,
   logger = console,
   startImmediately = true,
-  rpcRetryAttempts = 3,
-  rpcRetryBaseDelayMs = 250,
+  rpcRetryAttempts = 5,
+  rpcRetryBaseDelayMs = 500,
 }) {
   let ticking = false;
 
