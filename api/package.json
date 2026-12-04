@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "test": "node --test security.test.js gateway.test.js leaderboard.test.js osm-maps.test.js",
+    "test": "node --test security.test.js gateway.test.js leaderboard.test.js osm-maps.test.js ride-worker.test.js groq.test.js",
     "bootstrap:superadmin": "node scripts/bootstrap-superadmin.mjs"
   },
   "dependencies": {
