@@ -15,6 +15,7 @@
       "bundleIdentifier": "com.greencommute.pilot",
       "infoPlist": {
         "UIBackgroundModes": ["remote-notification"],
+        "NSCameraUsageDescription": "GreenCommute uses the camera during an active ride to detect and mark road potholes.",
         "NSLocationWhenInUseUsageDescription": "GreenCommute uses your location during an active ride to share live progress and detect pickup arrival.",
         "NSUserNotificationUsageDescription": "GreenCommute sends pickup, arrival, and ride status notifications."
       },
