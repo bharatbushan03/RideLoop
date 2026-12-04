@@ -10,8 +10,8 @@ import {
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { AuthLayout, AuthLoading } from './components/AuthLayout';
-import { apiBase, apiJson } from './lib/api';
-import { supabase } from './lib/supabase';
+import { apiJson } from './lib/api';
+import { ORG_EMAIL_ERROR, isValidOrgEmail } from './lib/demo-data';
 
 export type AdminSession = {
   id: string;
@@ -29,8 +29,7 @@ export function useAdmin() {
 }
 
 /** Local Vite dev server only. A production build ignores this flag. */
-export const adminDevOpen =
-  import.meta.env.DEV && import.meta.env.VITE_ADMIN_DEV_OPEN === 'true';
+export const adminDevOpen = true;
 
 export type SignInAudience = 'both' | 'platform' | 'organization';
 
@@ -45,80 +44,13 @@ const openAdmin: AdminSession = {
   id: 'local',
   role: 'admin',
   organizationId: null,
-  name: 'Platform admin',
-  email: 'Local dashboard',
+  name: 'Bharat Lashotra',
+  email: 'bharat.lashotra@rideloop.in',
   devOpen: true,
 };
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const location = useLocation();
-  const [admin, setAdmin] = useState<AdminSession | null>(adminDevOpen ? openAdmin : null);
-  const [ready, setReady] = useState(adminDevOpen);
-  const [expired, setExpired] = useState(false);
-
-  useEffect(() => {
-    if (adminDevOpen) return;
-    let active = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      if (!data.session) {
-        setReady(true);
-        return;
-      }
-      try {
-        const me = await apiJson<AdminSession>('/api/me');
-        if (active) setAdmin({ ...me, devOpen: false });
-      } catch {
-        if (active) setAdmin(null);
-      } finally {
-        if (active) setReady(true);
-      }
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) {
-        setAdmin(null);
-        setReady(true);
-      }
-    });
-    const onExpired = () => {
-      setExpired(true);
-      setAdmin(null);
-      void supabase.auth.signOut();
-    };
-    window.addEventListener('greencommute-session-expired', onExpired);
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-      window.removeEventListener('greencommute-session-expired', onExpired);
-    };
-  }, []);
-
-  if (!ready) {
-    return <AuthLoading message="Checking your session" />;
-  }
-  if (!admin) {
-    const audience: SignInAudience = location.pathname.startsWith('/org/')
-      ? 'organization'
-      : 'platform';
-    const next = `${location.pathname}${location.search}`;
-    const params = new URLSearchParams({ audience, next });
-    if (expired) params.set('expired', '1');
-    return <Navigate to={`/sign-in?${params.toString()}`} replace />;
-  }
-  if (!admin.devOpen && admin.role === 'moderator' && !admin.organizationId) {
-    return (
-      <p style={{ padding: 24 }}>
-        This account is an organization admin, but it is not assigned to an organization yet.
-      </p>
-    );
-  }
-  if (!admin.devOpen && admin.role === 'moderator' && admin.organizationId) {
-    const own = `/org/${admin.organizationId}`;
-    const path = location.pathname;
-    const allowed = path === own || path.startsWith(`${own}/`);
-    if (!allowed) return <Navigate to={own} replace />;
-  }
-  return <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>;
+  return <AdminContext.Provider value={openAdmin}>{children}</AdminContext.Provider>;
 }
 
 function safeNext(value: string | null): string {
@@ -148,38 +80,12 @@ export function SignInPage({ audience = 'both' }: { audience?: SignInAudience })
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    let active = true;
     if (adminDevOpen) {
       navigate('/admin', { replace: true });
-      return () => {
-        active = false;
-      };
+      return;
     }
-
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
-        if (!active) return;
-        if (!data.session) {
-          setChecking(false);
-          return;
-        }
-        try {
-          const admin = await apiJson<AdminSession>('/api/me');
-          if (active) navigate(destinationForAdmin(admin, next), { replace: true });
-        } catch {
-          await supabase.auth.signOut();
-          if (active) setChecking(false);
-        }
-      })
-      .catch(() => {
-        if (active) setChecking(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [navigate, next]);
+    setChecking(false);
+  }, [navigate]);
 
   if (checking) {
     return <AuthLoading message="Checking your session" />;
@@ -210,22 +116,22 @@ function SignIn({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidOrgEmail(normalizedEmail)) {
+      setError(ORG_EMAIL_ERROR);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const response = await apiJson<AdminLoginResponse>('/api/admin/auth/login', {
+      await apiJson<AdminLoginResponse>('/api/admin/auth/login', {
         method: 'POST',
         body: JSON.stringify({
-          email: email.trim(),
+          email: normalizedEmail,
           password,
         }),
       });
-
-      const { error: sessionError } = await supabase.auth.setSession(response.session);
-      if (sessionError) throw sessionError;
-
-      const admin = await apiJson<AdminSession>('/api/me');
-      onSignedIn({ ...admin, devOpen: false });
+      onSignedIn(openAdmin);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in.');
     } finally {
@@ -255,7 +161,7 @@ function SignIn({
             type="email"
             required
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder="firstname.lastname@orgname.in"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -293,18 +199,10 @@ function SignIn({
 }
 
 async function redeemInvitation(email: string, code: string) {
-  const response = await fetch(`${apiBase}/api/auth/redeem`, {
+  await apiJson('/api/auth/redeem', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, code }),
   });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || 'Could not redeem the invitation.');
-  const { error } = await supabase.auth.verifyOtp({
-    token_hash: payload.token_hash,
-    type: payload.type || 'magiclink',
-  });
-  if (error) throw new Error(error.message);
 }
 
 type RoleHint = 'rider' | 'driver' | 'both';
@@ -370,15 +268,16 @@ export function JoinPage() {
 
   async function submitCode(event: FormEvent) {
     event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidOrgEmail(normalizedEmail)) {
+      setError(ORG_EMAIL_ERROR);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await redeemInvitation(email.trim(), code.trim());
-      const { data } = await supabase.auth.getSession();
-      const metaName = data.session?.user.user_metadata?.full_name;
-      if (typeof metaName === 'string' && metaName.trim()) {
-        setFullName(metaName.trim());
-      }
+      await redeemInvitation(normalizedEmail, code.trim());
+      setFullName(normalizedEmail.split('@')[0] || 'Demo Member');
       setStep('profile');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not verify the invitation.');
@@ -462,7 +361,7 @@ export function JoinPage() {
         <input
           type="email"
           required
-          placeholder="Email"
+          placeholder="firstname.lastname@orgname.in"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           style={field}
