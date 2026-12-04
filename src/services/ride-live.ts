@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { createRealtimeChannel, supabase } from '@/lib/supabase';
 import { apiJson } from '@/lib/api';
 import { performanceEvent } from '@/lib/performance';
 import type {
@@ -38,8 +38,7 @@ export function subscribeToRideLiveUpdates(
   onMembershipChange?: () => void,
 ): () => void {
   const subscribedAt = Date.now();
-  const channel = supabase
-    .channel(`ride-live:${rideId}`)
+  const channel = createRealtimeChannel(`ride-live:${rideId}`)
     .on(
       'postgres_changes',
       {

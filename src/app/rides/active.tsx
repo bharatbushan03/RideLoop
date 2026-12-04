@@ -239,7 +239,7 @@ export default function ActiveRideScreen({ route }: Props) {
   };
 
   return (
-      <Screen scroll performanceName="active-ride" contentStyle={styles.content}>
+    <Screen scroll performanceName="active-ride" contentStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>
@@ -282,6 +282,7 @@ export default function ActiveRideScreen({ route }: Props) {
       <LiveNavigationStage
         rideId={rideId}
         role={snapshot.role}
+        rideStatus={snapshot.ride.status}
         currentLocation={currentLocation}
         target={target}
         stopMarker={pickup ? 'P' : 'B'}
@@ -327,10 +328,11 @@ export default function ActiveRideScreen({ route }: Props) {
               <Text style={styles.pickupLabel}>{point.pickup_label}</Text>
               <Text style={styles.pickupStatus}>{point.pickup_status.replace('_', ' ')}</Text>
             </View>
-            {['active', 'in_progress'].includes(snapshot.ride.status) && (
-              !['picked_up', 'cancelled', 'skipped'].includes(point.pickup_status) ||
-              (snapshot.role === 'driver' && point.pickup_status === 'picked_up' && point.confirmed_by !== snapshot.ride.driver_id)
-            ) ? (
+            {['active', 'in_progress'].includes(snapshot.ride.status) &&
+            (!['picked_up', 'cancelled', 'skipped'].includes(point.pickup_status) ||
+              (snapshot.role === 'driver' &&
+                point.pickup_status === 'picked_up' &&
+                point.confirmed_by !== snapshot.ride.driver_id)) ? (
               <Button
                 label="Confirm pickup"
                 variant="success"
