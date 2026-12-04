@@ -67,6 +67,7 @@ export function TabNavigator() {
         safeAreaInsets={{ bottom: 8 }}
         screenOptions={{
           headerShown: false,
+          freezeOnBlur: false,
           tabBarActiveTintColor: colors.brand.primary,
           tabBarInactiveTintColor: colors.text.tertiary,
           tabBarShowLabel: true,

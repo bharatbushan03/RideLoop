@@ -54,7 +54,7 @@ function nextPickup(points: RidePickupPoint[]) {
 export default function ActiveRideScreen({ route }: Props) {
   const navigation = useNavigation();
   const rideId = route.params.rideId;
-  const { data: snapshot, isLoading, isError, error, refetch, connected } = useActiveRide(rideId);
+  const { data: snapshot, isLoading, error, refetch, connected } = useActiveRide(rideId);
   const complete = useCompleteRide();
   const [permissionState, setPermissionState] = useState<'checking' | 'granted' | 'denied'>(
     'checking',
@@ -73,8 +73,18 @@ export default function ActiveRideScreen({ route }: Props) {
   );
   const rideRole = snapshot?.role;
   const rideStatus = snapshot?.ride.status;
+  const openedAt = useRef(Date.now());
+  const loggedGate = useRef(false);
+  if (!loggedGate.current) {
+    loggedGate.current = true;
+    // #region agent log
+    fetch('http://127.0.0.1:7481/ingest/26053023-63b9-4b60-b9de-cb0303756969',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a957be'},body:JSON.stringify({sessionId:'a957be',hypothesisId:'A',location:'active.tsx:first-render',message:'active ride first render',data:{hasSnapshot:snapshot!=null,isLoading,elapsedMs:Date.now()-openedAt.current},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+  }
 
   useEffect(() => {
+    setDriverPosition(null);
+    lastSentRef.current = null;
     if (rideRole !== 'driver' || rideStatus !== 'in_progress') {
       setPermissionState('granted');
       return undefined;
@@ -129,7 +139,7 @@ export default function ActiveRideScreen({ route }: Props) {
         return;
       }
       setPermissionState('granted');
-      LocationManager.setMinDisplacement(20);
+      LocationManager.setMinDisplacement(8);
       LocationManager.addListener(listener);
       listenerAdded = true;
     });
@@ -140,7 +150,7 @@ export default function ActiveRideScreen({ route }: Props) {
     };
   }, [rideId, rideRole, rideStatus]);
 
-  const currentLocation = snapshot?.liveLocation
+  const sharedLocation = snapshot?.liveLocation
     ? {
         latitude: snapshot.liveLocation.latitude,
         longitude: snapshot.liveLocation.longitude,
@@ -149,16 +159,21 @@ export default function ActiveRideScreen({ route }: Props) {
         heading: snapshot.liveLocation.heading_deg,
         recordedAt: snapshot.liveLocation.recorded_at,
       }
-    : driverPosition
-      ? {
-          latitude: driverPosition.latitude,
-          longitude: driverPosition.longitude,
-          accuracy: driverPosition.accuracy,
-          speed: driverPosition.speed,
-          heading: driverPosition.heading,
-          recordedAt: new Date(driverPosition.timestamp).toISOString(),
-        }
-      : null;
+    : null;
+  const localDriverLocation = driverPosition
+    ? {
+        latitude: driverPosition.latitude,
+        longitude: driverPosition.longitude,
+        accuracy: driverPosition.accuracy,
+        speed: driverPosition.speed,
+        heading: driverPosition.heading,
+        recordedAt: new Date(driverPosition.timestamp).toISOString(),
+      }
+    : null;
+  const currentLocation =
+    rideRole === 'driver'
+      ? (localDriverLocation ?? sharedLocation)
+      : (sharedLocation ?? localDriverLocation);
 
   const pickup = snapshot ? nextPickup(snapshot.pickupPoints) : undefined;
   const target = pickup
@@ -170,7 +185,10 @@ export default function ActiveRideScreen({ route }: Props) {
           label: snapshot.ride.end_label,
         }
       : null;
-  const mapCenter = currentLocation ?? target;
+  const plannedOrigin = snapshot
+    ? { latitude: snapshot.ride.start_lat, longitude: snapshot.ride.start_lng }
+    : null;
+  const mapCenter = currentLocation ?? plannedOrigin ?? target;
   const stale = currentLocation
     ? Date.now() - new Date(currentLocation.recordedAt).getTime() > 60_000
     : true;
@@ -219,8 +237,8 @@ export default function ActiveRideScreen({ route }: Props) {
     ]);
   };
 
-  if (isLoading) return <LoadingState fullScreen message="Opening live ride…" />;
-  if (isError || !snapshot) {
+  if (!snapshot) {
+    if (isLoading) return <LoadingState fullScreen message="Opening live ride…" />;
     return (
       <Screen>
         <ErrorState
@@ -231,11 +249,13 @@ export default function ActiveRideScreen({ route }: Props) {
     );
   }
 
+  const routeSpanLat = plannedOrigin && target ? Math.abs(plannedOrigin.latitude - target.latitude) : 0.02;
+  const routeSpanLng = plannedOrigin && target ? Math.abs(plannedOrigin.longitude - target.longitude) : 0.02;
   const initialRegion = {
     latitude: mapCenter?.latitude ?? snapshot.ride.start_lat,
     longitude: mapCenter?.longitude ?? snapshot.ride.start_lng,
-    latitudeDelta: 0.04,
-    longitudeDelta: 0.04,
+    latitudeDelta: Math.max(routeSpanLat * 1.8, 0.02),
+    longitudeDelta: Math.max(routeSpanLng * 1.8, 0.02),
   };
 
   return (
@@ -284,6 +304,7 @@ export default function ActiveRideScreen({ route }: Props) {
         role={snapshot.role}
         rideStatus={snapshot.ride.status}
         currentLocation={currentLocation}
+        plannedOrigin={plannedOrigin}
         target={target}
         stopMarker={pickup ? 'P' : 'B'}
         initialRegion={initialRegion}
@@ -305,7 +326,7 @@ export default function ActiveRideScreen({ route }: Props) {
         ) : null}
         <Text style={styles.helper}>
           {snapshot.role === 'driver'
-            ? 'The map keeps the live position and the phone accelerometer watches for potholes during the ride.'
+            ? 'The map follows live GPS. Turn on Camera only when you want the road preview; Accelerometer stays on without it.'
             : 'The map shows the live position. Potholes saved by the driver appear on this map.'}
         </Text>
         {snapshot.role === 'driver' ? (

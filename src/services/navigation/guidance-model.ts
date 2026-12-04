@@ -35,7 +35,8 @@ export type TurnCue = {
 type AzurePoint = { latitude?: unknown; longitude?: unknown };
 
 function asPoint(value: AzurePoint | undefined): LatLng | null {
-  if (!value || typeof value.latitude !== 'number' || typeof value.longitude !== 'number') return null;
+  if (!value || typeof value.latitude !== 'number' || typeof value.longitude !== 'number')
+    return null;
   if (!Number.isFinite(value.latitude) || !Number.isFinite(value.longitude)) return null;
   return { latitude: value.latitude, longitude: value.longitude };
 }
@@ -91,6 +92,117 @@ function fallbackBearing(kind: TurnKind | undefined): number {
   }
 }
 
+const ROUTE_CELL = 4_000;
+
+export function routeCellKey(origin: LatLng, destination: LatLng): string {
+  const round = (value: number) => Math.round(value * ROUTE_CELL) / ROUTE_CELL;
+  return `${round(origin.latitude)},${round(origin.longitude)}:${round(destination.latitude)},${round(destination.longitude)}`;
+}
+
+export type StoredRoute = {
+  origin: LatLng;
+  destination: LatLng;
+  guidance: DrivingGuidance;
+};
+
+/** Reuse a route calculated for this street cell, or one the vehicle is still on. */
+export function cachedRouteForPosition(
+  routes: StoredRoute[],
+  origin: LatLng,
+  destination: LatLng,
+): DrivingGuidance | null {
+  const wanted = routeCellKey(origin, destination);
+  const exact = routes.find(
+    (route) =>
+      routeCellKey(route.origin, route.destination) === wanted && route.guidance.points.length >= 2,
+  );
+  if (exact) return exact.guidance;
+
+  let best: StoredRoute | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const route of routes) {
+    if (distanceMeters(route.destination, destination) > 40) continue;
+    if (route.guidance.points.length < 2) continue;
+    if (distanceToRouteMeters(route.guidance.points, origin) > 45) continue;
+    const originGap = distanceMeters(route.origin, origin);
+    if (originGap < bestDistance) {
+      best = route;
+      bestDistance = originGap;
+    }
+  }
+  return best?.guidance ?? null;
+}
+
+type RouteProjection = {
+  index: number;
+  fraction: number;
+  distanceMeters: number;
+  point: LatLng;
+};
+
+function projectOntoRoute(points: LatLng[], position: LatLng): RouteProjection | null {
+  if (points.length < 2) return null;
+
+  const radiansPerDegree = Math.PI / 180;
+  const metersPerLatitudeDegree = 6_371_000 * radiansPerDegree;
+  const metersPerLongitudeDegree =
+    metersPerLatitudeDegree * Math.cos(position.latitude * radiansPerDegree);
+  let bestIndex = 0;
+  let bestFraction = 0;
+  let bestDistanceSquared = Number.POSITIVE_INFINITY;
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    if (!start || !end) continue;
+
+    const startX = (start.longitude - position.longitude) * metersPerLongitudeDegree;
+    const startY = (start.latitude - position.latitude) * metersPerLatitudeDegree;
+    const segmentX = (end.longitude - start.longitude) * metersPerLongitudeDegree;
+    const segmentY = (end.latitude - start.latitude) * metersPerLatitudeDegree;
+    const segmentLengthSquared = segmentX ** 2 + segmentY ** 2;
+    const fraction =
+      segmentLengthSquared === 0
+        ? 0
+        : Math.max(
+            0,
+            Math.min(1, -(startX * segmentX + startY * segmentY) / segmentLengthSquared),
+          );
+    const projectedX = startX + fraction * segmentX;
+    const projectedY = startY + fraction * segmentY;
+    const distanceSquared = projectedX ** 2 + projectedY ** 2;
+
+    if (distanceSquared < bestDistanceSquared) {
+      bestIndex = index;
+      bestFraction = fraction;
+      bestDistanceSquared = distanceSquared;
+    }
+  }
+
+  const start = points[bestIndex];
+  const end = points[bestIndex + 1];
+  if (!start || !end) return null;
+
+  return {
+    index: bestIndex,
+    fraction: bestFraction,
+    distanceMeters: Math.sqrt(bestDistanceSquared),
+    point: {
+      latitude: start.latitude + bestFraction * (end.latitude - start.latitude),
+      longitude: start.longitude + bestFraction * (end.longitude - start.longitude),
+    },
+  };
+}
+
+export function distanceToRouteMeters(points: LatLng[], position: LatLng): number {
+  if (points.length === 0) return Number.POSITIVE_INFINITY;
+  if (points.length === 1) {
+    const only = points[0];
+    return only ? distanceMeters(position, only) : Number.POSITIVE_INFINITY;
+  }
+  return projectOntoRoute(points, position)?.distanceMeters ?? Number.POSITIVE_INFINITY;
+}
+
 function closestPointIndex(points: LatLng[], origin: LatLng): number {
   let best = 0;
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -104,6 +216,33 @@ function closestPointIndex(points: LatLng[], origin: LatLng): number {
     }
   }
   return best;
+}
+
+/** Keep the native map line short enough that a full road path does not stall or crash the view. */
+export function displayRoutePoints(points: LatLng[], maxPoints = 120): LatLng[] {
+  const finite = points.filter(
+    (point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude),
+  );
+  if (finite.length <= maxPoints) return finite;
+  const step = (finite.length - 1) / (maxPoints - 1);
+  const sampled: LatLng[] = [];
+  for (let index = 0; index < maxPoints; index += 1) {
+    const point = finite[Math.round(index * step)];
+    if (point) sampled.push(point);
+  }
+  const last = finite[finite.length - 1];
+  if (last) sampled[sampled.length - 1] = last;
+  return sampled;
+}
+
+export function remainingRoutePoints(points: LatLng[], position: LatLng): LatLng[] {
+  const projection = projectOntoRoute(points, position);
+  if (!projection) return points;
+
+  const remaining = points.slice(projection.index + 1);
+  const next = remaining[0];
+  if (next && distanceMeters(projection.point, next) < 0.5) return remaining;
+  return [projection.point, ...remaining];
 }
 
 function pointAhead(points: LatLng[], startIndex: number, meters: number): LatLng {
@@ -132,7 +271,8 @@ function readInstruction(entry: Record<string, unknown>): {
       ? (entry.instruction as Record<string, unknown>)
       : entry;
   const point =
-    asPoint(entry.point as AzurePoint | undefined) ?? asPoint(nested.point as AzurePoint | undefined);
+    asPoint(entry.point as AzurePoint | undefined) ??
+    asPoint(nested.point as AzurePoint | undefined);
   if (!point) return null;
   const maneuver = typeof nested.maneuver === 'string' ? nested.maneuver : '';
   const message =
@@ -217,9 +357,7 @@ export function pickTurnCue(input: {
 
   const points = guidance.points.length >= 2 ? guidance.points : [position, target];
   const index = closestPointIndex(points, position);
-  const ahead = guidance.maneuvers.filter(
-    (maneuver) => distanceMeters(position, maneuver) > 12,
-  );
+  const ahead = guidance.maneuvers.filter((maneuver) => distanceMeters(position, maneuver) > 12);
   const upcomingTurn = ahead.find(
     (maneuver) =>
       maneuver.kind !== 'straight' &&
@@ -243,7 +381,9 @@ export function pickTurnCue(input: {
   const distance = distanceMeters(position, chosen);
   const aim = distance <= 220 ? chosen : pointAhead(points, index, 45);
   const relative =
-    heading == null ? fallbackBearing(chosen.kind) : angleDelta(heading, bearingDegrees(position, aim));
+    heading == null
+      ? fallbackBearing(chosen.kind)
+      : angleDelta(heading, bearingDegrees(position, aim));
 
   return {
     kind: chosen.kind,

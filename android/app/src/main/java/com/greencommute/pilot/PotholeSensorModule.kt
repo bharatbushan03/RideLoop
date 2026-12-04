@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -55,9 +56,11 @@ class PotholeSensorModule(private val context: ReactApplicationContext) :
     if (impact < 1.2f || now - lastDetectionAt < 3_000) return
 
     lastDetectionAt = now
+    val payload = Arguments.createMap()
+    payload.putDouble("impact", impact.toDouble())
     context
       .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-      .emit("potholeDetected", mapOf("impact" to impact.toDouble()))
+      .emit("potholeDetected", payload)
   }
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

@@ -53,6 +53,10 @@ const CONTACT_POLICY_NOTE =
 
 export function MyRidesPanel() {
   const navigation = useNavigation<MyRidesPanelNavigationProp>();
+
+  useEffect(() => {
+    void import('@/app/rides/active');
+  }, []);
   const driving = useDrivingRideItems();
   const requested = useRequestedRides();
   const incoming = useDriverRequests();
@@ -72,10 +76,7 @@ export function MyRidesPanel() {
   const incomingRequests = incoming.data ?? [];
   const sentRatings = myRatings.data ?? [];
 
-  const isLoading =
-    driving.isLoading || requested.isLoading || incoming.isLoading || myRatings.isLoading;
-  const isError = driving.isError || requested.isError || incoming.isError || myRatings.isError;
-  const error = driving.error ?? requested.error ?? incoming.error ?? myRatings.error;
+  const error = driving.error ?? requested.error;
 
   const refetchAll = () => {
     void driving.refetch();
@@ -239,17 +240,14 @@ export function MyRidesPanel() {
   const upcomingRides = [...drivingActive, ...riderUpcoming];
   const completedRides = [...drivingCompleted, ...riderCompleted];
   const cancelledRides = [...drivingCancelled, ...riderCancelled];
-  const activeRiderId = riderUpcoming.find((item) => item.ride.status === 'in_progress')?.ride.id;
+  const waitingForRides =
+    (driving.isLoading || requested.isLoading) && !driving.data && !requested.data;
 
-  useEffect(() => {
-    if (activeRiderId) navigation.navigate('ActiveRide', { rideId: activeRiderId });
-  }, [activeRiderId, navigation]);
-
-  if (isLoading) {
+  if (waitingForRides) {
     return <LoadingState message="Loading your rides…" />;
   }
 
-  if (isError) {
+  if (!driving.data && !requested.data && (driving.isError || requested.isError)) {
     return (
       <ErrorState
         message={error instanceof Error ? error.message : 'Could not load your rides.'}

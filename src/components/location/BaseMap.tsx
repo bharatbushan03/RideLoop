@@ -28,6 +28,7 @@ type BaseMapProps = Pick<
 > & {
   initialRegion: MapRegion;
   children?: ReactNode;
+  onMapReady?: () => void;
 };
 
 export function azureMapConfigured(): boolean {
@@ -42,7 +43,7 @@ function azureMapStyle() {
 }
 
 export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapComponent(
-  { children, initialRegion, style, ...props },
+  { children, initialRegion, onMapReady, style, ...props },
   ref,
 ) {
   const [mapError, setMapError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export const BaseMap = forwardRef<CameraRef, BaseMapProps>(function BaseMapCompo
       durationMs: Number((performanceNow() - mapStartedAt.current).toFixed(1)),
     });
     setMapError(null);
+    onMapReady?.();
   };
 
   if (!azureMapConfigured()) {

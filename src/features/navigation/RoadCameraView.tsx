@@ -18,7 +18,6 @@ import { PotholeOverlay } from '@/features/navigation/PotholeOverlay';
 import { TurnGuideOverlay } from '@/features/navigation/TurnGuideOverlay';
 import { useAuth } from '@/lib/auth-provider';
 import { bearingDegrees, normalizeDegrees, type LatLng } from '@/services/navigation/geo';
-import { fetchDrivingGuidance } from '@/services/navigation/guidance';
 import { pickTurnCue, type DrivingGuidance } from '@/services/navigation/guidance-model';
 import { detectPotholesFromRgba, type PotholeHit } from '@/services/navigation/pothole-detector';
 import { nearbyPothole, saveRoadPothole } from '@/services/navigation/potholes';
@@ -36,13 +35,15 @@ export type RoadCameraProps = {
   rideStatus: string;
   location: RoadFix | null;
   target: (LatLng & { label: string }) | null;
+  guidance: DrivingGuidance | null;
   potholes: RoadPothole[];
   onSaved: (row: RoadPothole) => void;
 };
 
-type ScanStatus = 'scanning' | 'found' | 'saved' | 'duplicate' | 'weak-gps' | 'not-started' | 'paused';
+type ScanStatus =
+  'scanning' | 'found' | 'saved' | 'duplicate' | 'weak-gps' | 'not-started' | 'paused';
 
-const SCAN_INTERVAL_MS = 2800;
+const SCAN_INTERVAL_MS = 1500;
 const SAVE_ACCURACY_M = 40;
 
 function previewFps(format: CameraDeviceFormat | undefined): [number, number] | undefined {
@@ -72,6 +73,7 @@ export function RoadCameraView({
   rideStatus,
   location,
   target,
+  guidance,
   potholes,
   onSaved,
 }: RoadCameraProps) {
@@ -94,19 +96,22 @@ export function RoadCameraView({
   const [devicesReady, setDevicesReady] = useState(false);
   const [hits, setHits] = useState<PotholeHit[]>([]);
   const [status, setStatus] = useState<ScanStatus>('scanning');
-  const [guidance, setGuidance] = useState<DrivingGuidance | null>(null);
   const locationRef = useRef(location);
-  const targetRef = useRef(target);
   const potholesRef = useRef(potholes);
   const previousFix = useRef<RoadFix | null>(null);
   const course = useRef<number | null>(null);
   const streak = useRef<{ count: number; hit: PotholeHit | null }>({ count: 0, hit: null });
   const saving = useRef(false);
-  const lastSaveAt = useRef(0);
   const headingRef = useRef<number | null>(null);
   locationRef.current = location;
-  targetRef.current = target;
   potholesRef.current = potholes;
+  const loggedMount = useRef(false);
+  if (!loggedMount.current) {
+    loggedMount.current = true;
+    // #region agent log
+    fetch('http://127.0.0.1:7481/ingest/26053023-63b9-4b60-b9de-cb0303756969',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a957be'},body:JSON.stringify({sessionId:'a957be',hypothesisId:'H1',location:'RoadCameraView.tsx:mount',message:'camera view module mounted',data:{hasPermission,hasDevice:device!=null,hasFormat:format!=null},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+  }
 
   if (location && previousFix.current) {
     const moved = haversineDistanceMeters(previousFix.current, location);
@@ -132,11 +137,6 @@ export function RoadCameraView({
     });
   }, [guidance, heading, location, target]);
 
-  const originKey = location
-    ? `${location.latitude.toFixed(3)},${location.longitude.toFixed(3)}`
-    : '';
-  const targetKey = target ? `${target.latitude.toFixed(5)},${target.longitude.toFixed(5)}` : '';
-
   useEffect(() => {
     if (hasPermission || asked) return undefined;
     setAsked(true);
@@ -148,19 +148,6 @@ export function RoadCameraView({
     const timer = setTimeout(() => setDevicesReady(true), 2000);
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    const origin = locationRef.current;
-    const destination = targetRef.current;
-    if (!origin || !destination) return undefined;
-    let cancelled = false;
-    void fetchDrivingGuidance(origin, destination).then((next) => {
-      if (!cancelled) setGuidance(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [originKey, targetKey]);
 
   useEffect(() => {
     if (!hasPermission || !device || !previewReady) return undefined;
@@ -195,14 +182,12 @@ export function RoadCameraView({
         setStatus('weak-gps');
         return;
       }
-      if (Date.now() - lastSaveAt.current < 8000) return;
       if (nearbyPothole(potholesRef.current, fix)) {
         setStatus('duplicate');
         return;
       }
       setStatus('found');
       saving.current = true;
-      lastSaveAt.current = Date.now();
       try {
         const saved = await saveRoadPothole({
           rideId,
@@ -245,7 +230,8 @@ export function RoadCameraView({
           maxResolutionInMP: 8,
           tolerantDecoding: true,
         });
-        if (!cancelled) remember(detectPotholesFromRgba(decoded.data, decoded.width, decoded.height));
+        if (!cancelled)
+          remember(detectPotholesFromRgba(decoded.data, decoded.width, decoded.height));
       } catch {
         if (!cancelled) setStatus((current) => (current === 'saved' ? current : 'scanning'));
       } finally {
@@ -309,12 +295,22 @@ export function RoadCameraView({
         video={false}
         audio={false}
         outputOrientation="preview"
-        onPreviewStarted={() => setPreviewReady(true)}
+        onPreviewStarted={() => {
+          // #region agent log
+          fetch('http://127.0.0.1:7481/ingest/26053023-63b9-4b60-b9de-cb0303756969',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a957be'},body:JSON.stringify({sessionId:'a957be',hypothesisId:'H2',location:'RoadCameraView.tsx:preview',message:'camera preview started',data:{},timestamp:Date.now()})}).catch(()=>{});
+          // #endregion
+          setPreviewReady(true);
+        }}
         onPreviewStopped={() => setPreviewReady(false)}
+        onError={(error) => {
+          // #region agent log
+          fetch('http://127.0.0.1:7481/ingest/26053023-63b9-4b60-b9de-cb0303756969',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a957be'},body:JSON.stringify({sessionId:'a957be',hypothesisId:'H2',location:'RoadCameraView.tsx:onError',message:'camera error',data:{code:error?.code??'unknown',message:String(error?.message??error).slice(0,180)},timestamp:Date.now()})}).catch(()=>{});
+          // #endregion
+        }}
       />
       <PotholeOverlay hits={hits} />
       <TurnGuideOverlay cue={cue} loading={guidance == null && Boolean(target)} />
-      {status === 'scanning' ? null : <Text style={styles.status}>{statusLabel(status)}</Text>}
+      <Text style={styles.status}>{statusLabel(status)}</Text>
     </View>
   );
 }

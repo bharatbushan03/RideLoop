@@ -25,19 +25,28 @@ export function azureTileTemplate(options: { apiUrl: string; style?: string }): 
   return `${apiOrigin(options.apiUrl)}/api/maps/tile?style=${style}&zoom={z}&x={x}&y={y}`;
 }
 
+const rasterStyleCache = new Map<string, AzureRasterStyle>();
+
 export function azureRasterStyle(options: { apiUrl: string; style?: string }): AzureRasterStyle {
-  return {
+  const styleName = (options.style || 'road').trim() || 'road';
+  const key = `${apiOrigin(options.apiUrl)}|${styleName}`;
+  const cached = rasterStyleCache.get(key);
+  if (cached) return cached;
+
+  const style: AzureRasterStyle = {
     version: 8,
     sources: {
       'azure-maps': {
         type: 'raster',
-        tiles: [azureTileTemplate(options)],
+        tiles: [azureTileTemplate({ apiUrl: options.apiUrl, style: styleName })],
         tileSize: 256,
         attribution: '© OpenStreetMap contributors',
       },
     },
     layers: [{ id: 'azure-maps', type: 'raster', source: 'azure-maps' }],
   };
+  rasterStyleCache.set(key, style);
+  return style;
 }
 
 export function mapGatewayUrl(

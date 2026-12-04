@@ -15,6 +15,7 @@ performanceEvent('app.module_loaded');
 export default function App() {
   useEffect(() => {
     SplashScreen.hide();
+    void import('@/navigation/TabNavigator');
     const task = setTimeout(() => {
       performanceEvent('app.ready', {
         startupMs: Number((performanceNow() - appModuleLoadedAt).toFixed(1)),

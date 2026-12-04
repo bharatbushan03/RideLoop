@@ -352,26 +352,15 @@ export async function completeOAuthSignIn(callbackUrl: string): Promise<OAuthCom
 
 export async function signOut(): Promise<{ ok: true } | { ok: false; error: AuthError }> {
   try {
-    const { error } = await supabase.auth.signOut({ scope: 'global' });
+    // Clear this device first. A global revoke waits on the API and can hang
+    // the sign-out button when that request never returns.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    void supabase.auth.signOut({ scope: 'global' }).catch(() => undefined);
     if (error) {
-      // Drop the device session even if the server revoke fails, so the app
-      // can leave the signed-in screens and open sign-in.
-      const local = await supabase.auth.signOut({ scope: 'local' });
-      if (local.error) {
-        return { ok: false, error: mapSupabaseAuthError(local.error) };
-      }
+      return { ok: false, error: mapSupabaseAuthError(error) };
     }
-
     return { ok: true };
   } catch (error) {
-    try {
-      const local = await supabase.auth.signOut({ scope: 'local' });
-      if (!local.error) {
-        return { ok: true };
-      }
-    } catch {
-      // Fall through to the original error.
-    }
     return { ok: false, error: mapSupabaseAuthError(error) };
   }
 }

@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { apiJson, ApiError } from '@/lib/api';
+import { clearSessionShell, readSessionShell, writeSessionShell } from '@/lib/session-shell';
 import { signOut as authSignOut } from '@/services/auth';
 import { setAnalyticsUserId } from '@/services/analytics';
 import { supabase } from '@/lib/supabase';
@@ -95,6 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetAuthFlow = useAuthStore((state) => state.reset);
   const queryClient = useQueryClient();
   const meRequests = useRef(new Map<string, Promise<MobileMeResponse | null>>());
+  const profileRef = useRef<Profile | null>(null);
+  const authEpoch = useRef(0);
+  const ignoreSessionUntil = useRef(0);
+  profileRef.current = profile;
 
   const loadMe = useCallback(
     (expectedUserId?: string): Promise<MobileMeResponse | null> => {
@@ -105,12 +110,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const request = (async (): Promise<MobileMeResponse | null> => {
+        const epoch = authEpoch.current;
         try {
           const response = await fetchMobileMe();
+          if (epoch !== authEpoch.current) return null;
           const nextProfile = response.profile;
           setProfile(nextProfile);
           setOrganization(response.organization);
           setPilotAccess(response.pilotAllowed ?? null);
+          if (nextProfile?.id) {
+            void writeSessionShell({
+              userId: nextProfile.id,
+              profile: nextProfile,
+              organization: response.organization,
+              pilotAccess: response.pilotAllowed ?? null,
+            });
+          }
 
           if (nextProfile && isAccountDisabled(nextProfile.account_status)) {
             setAuthError({
@@ -121,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   : 'Your account is suspended. Contact the pilot team for help.',
             });
             await authSignOut();
+            void clearSessionShell();
             setSession(null);
             setProfile(null);
             setOrganization(null);
@@ -135,6 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const message = error instanceof Error ? error.message.toLowerCase() : '';
           if (mapped.code === 'mobile_access_denied') {
             await authSignOut();
+            void clearSessionShell();
             setSession(null);
             setProfile(null);
             setOrganization(null);
@@ -205,31 +222,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) {
+    const epochAtStart = authEpoch.current;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted || epochAtStart !== authEpoch.current) {
         return;
       }
       setSession(data.session);
       setAnalyticsUserId(data.session?.user.id ?? null);
-      if (data.session?.user.id) {
-        void loadMe(data.session.user.id).finally(() => {
-          if (mounted) {
-            setIsLoading(false);
-          }
-        });
-      } else {
+      const userId = data.session?.user.id;
+      if (!userId) {
+        setIsLoading(false);
+        return;
+      }
+
+      const shell = await readSessionShell(userId);
+      if (!mounted || epochAtStart !== authEpoch.current) return;
+      if (shell) {
+        setProfile(shell.profile);
+        setOrganization(shell.organization);
+        setPilotAccess(shell.pilotAccess);
         setIsLoading(false);
       }
+
+      void loadMe(userId).finally(() => {
+        if (mounted) setIsLoading(false);
+      });
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return;
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted || event === 'INITIAL_SESSION') return;
+      if (nextSession && Date.now() < ignoreSessionUntil.current) return;
 
       setSession(nextSession);
       setAnalyticsUserId(nextSession?.user.id ?? null);
 
       if (!nextSession?.user.id) {
         queryClient.clear();
+        void clearSessionShell();
         setProfile(null);
         setOrganization(null);
         setPilotAccess(null);
@@ -237,7 +266,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      setIsLoading(true);
+      const cachedProfile = profileRef.current;
+      if (!cachedProfile || cachedProfile.id !== nextSession.user.id) {
+        setIsLoading(true);
+      }
       // Defer profile loading so it does not call getSession while the auth
       // client still holds its lock. That deadlock kept sign-out from finishing.
       setTimeout(() => {
@@ -257,17 +289,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadMe, queryClient]);
 
   const logout = useCallback(async () => {
-    const result = await authSignOut();
-    if (result.ok) {
-      resetAuthFlow();
-      queryClient.clear();
-      setSession(null);
-      setAnalyticsUserId(null);
-      setProfile(null);
-      setOrganization(null);
-      setPilotAccess(null);
-      setAuthError(null);
-    }
+    authEpoch.current += 1;
+    ignoreSessionUntil.current = Date.now() + 2000;
+    resetAuthFlow();
+    queryClient.clear();
+    void clearSessionShell();
+    setSession(null);
+    setAnalyticsUserId(null);
+    setProfile(null);
+    setOrganization(null);
+    setPilotAccess(null);
+    setAuthError(null);
+    setIsLoading(false);
+
+    const result = await Promise.race([
+      authSignOut(),
+      new Promise<{ ok: true }>((resolve) => {
+        setTimeout(() => resolve({ ok: true }), 2500);
+      }),
+    ]);
     return result;
   }, [queryClient, resetAuthFlow]);
 

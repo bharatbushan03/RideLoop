@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { angleDelta, bearingDegrees } from './geo.ts';
-import { parseAzureRoute, pickTurnCue, turnKindFromManeuver } from './guidance-model.ts';
+import {
+  cachedRouteForPosition,
+  distanceToRouteMeters,
+  parseAzureRoute,
+  pickTurnCue,
+  remainingRoutePoints,
+  routeCellKey,
+  turnKindFromManeuver,
+} from './guidance-model.ts';
 import { detectPotholesInLuma } from './pothole-detector.ts';
 
 function paint(width: number, height: number, value: number): Uint8Array {
@@ -40,6 +48,50 @@ describe('pothole detector', () => {
 });
 
 describe('turn guidance', () => {
+  it('keeps only the route ahead of the live GPS position', () => {
+    const points = [
+      { latitude: 0, longitude: 0 },
+      { latitude: 0, longitude: 0.01 },
+      { latitude: 0.01, longitude: 0.01 },
+    ];
+    const remaining = remainingRoutePoints(points, { latitude: 0.00005, longitude: 0.005 });
+
+    assert.equal(remaining.length, 3);
+    assert.ok(remaining[0]);
+    assert.ok(Math.abs(remaining[0].latitude) < 0.000001);
+    assert.ok(Math.abs(remaining[0].longitude - 0.005) < 0.000001);
+    assert.deepEqual(remaining.slice(1), points.slice(1));
+    assert.ok(distanceToRouteMeters(points, { latitude: 0.00005, longitude: 0.005 }) < 8);
+    assert.ok(distanceToRouteMeters(points, { latitude: 0.01, longitude: 0.005 }) > 500);
+  });
+
+  it('reuses a cached road path for the same street cell and drops one the vehicle has left', () => {
+    const guidance = {
+      points: [
+        { latitude: 32.7266, longitude: 74.857 },
+        { latitude: 32.7276, longitude: 74.857 },
+      ],
+      maneuvers: [],
+    };
+    const stored = [
+      {
+        origin: { latitude: 32.7266, longitude: 74.857 },
+        destination: { latitude: 32.7276, longitude: 74.857 },
+        guidance,
+      },
+    ];
+    const nearby = { latitude: 32.72661, longitude: 74.85701 };
+    assert.equal(routeCellKey(guidance.points[0], guidance.points[1]), routeCellKey(nearby, guidance.points[1]));
+    assert.equal(
+      cachedRouteForPosition(stored, nearby, guidance.points[1]),
+      guidance,
+    );
+    assert.equal(
+      cachedRouteForPosition(stored, { latitude: 32.74, longitude: 74.87 }, guidance.points[1]),
+      null,
+    );
+  });
+
   it('reads a right turn from an Azure route and aims the cue at it', () => {
     assert.equal(turnKindFromManeuver('TURN_RIGHT'), 'right');
     assert.equal(turnKindFromManeuver('BEAR_LEFT'), 'slight-left');
@@ -107,9 +159,16 @@ describe('turn guidance', () => {
     });
     assert.equal(cue.source, 'direct');
     assert.equal(cue.kind, 'straight');
-    assert.ok(Math.abs(angleDelta(90, bearingDegrees(
-      { latitude: 32.7266, longitude: 74.857 },
-      { latitude: 32.7266, longitude: 74.867 },
-    )) - 0) < 8);
+    assert.ok(
+      Math.abs(
+        angleDelta(
+          90,
+          bearingDegrees(
+            { latitude: 32.7266, longitude: 74.857 },
+            { latitude: 32.7266, longitude: 74.867 },
+          ),
+        ) - 0,
+      ) < 8,
+    );
   });
 });
