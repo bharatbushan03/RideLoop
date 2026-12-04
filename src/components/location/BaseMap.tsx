@@ -17,7 +17,14 @@ type MapRegion = {
 
 type BaseMapProps = Pick<
   MapProps,
-  'accessibilityLabel' | 'dragPan' | 'onPress' | 'style' | 'touchPitch' | 'touchRotate' | 'touchZoom'
+  | 'accessibilityLabel'
+  | 'androidView'
+  | 'dragPan'
+  | 'onPress'
+  | 'style'
+  | 'touchPitch'
+  | 'touchRotate'
+  | 'touchZoom'
 > & {
   initialRegion: MapRegion;
   children?: ReactNode;
