@@ -35,7 +35,7 @@ function blankOrganization(id, name) {
     name: name || 'Organization',
     ridesOffered: 0,
     ridesCompleted: 0,
-    ratingAvg: null,
+    ratingAvg: 0,
     ratingCount: 0,
     netFuelSavedLitres: 0,
     netAvoidedCo2eKg: 0,
@@ -74,7 +74,7 @@ function rankRows(rows, sort, limit) {
       netFuelSavedLitres: round(row.netFuelSavedLitres, 3),
       netAvoidedCo2eKg: round(row.netAvoidedCo2eKg, 3),
       costSavedInr: round(row.costSavedInr, 2),
-      ratingAvg: row.ratingCount > 0 ? round(row.ratingAvg, 2) : null,
+      ratingAvg: row.ratingCount > 0 ? round(row.ratingAvg, 2) : 0,
     }));
 }
 
@@ -138,7 +138,7 @@ export function buildLeaderboard({
     organization.ratingCount = weight;
     organization.ratingAvg = weight
       ? members.reduce((sum, person) => sum + person.ratingAvg * person.ratingCount, 0) / weight
-      : null;
+      : 0;
   }
 
   const commuters = [...people.values()];

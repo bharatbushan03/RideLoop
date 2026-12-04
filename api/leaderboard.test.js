@@ -55,3 +55,19 @@ test('an organization scope hides other organizations and their drivers', () => 
   assert.equal(board.commuters[0].rank, 1);
   assert.equal(board.summary.ridesOffered, 2);
 });
+
+test('drivers and organizations without ratings report zero', () => {
+  const board = buildLeaderboard({
+    rides: [
+      { id: 'ride-z', driver_id: 'driver-z', organization_id: 'org-z', status: 'active' },
+    ],
+    impacts: [],
+    profiles: [{ id: 'driver-z', full_name: 'Zero Rating', rating_avg: 0, rating_count: 0 }],
+    organizations: [{ id: 'org-z', name: 'No Ratings Org' }],
+  });
+
+  assert.equal(board.commuters[0].ratingAvg, 0);
+  assert.equal(board.commuters[0].ratingCount, 0);
+  assert.equal(board.organizations[0].ratingAvg, 0);
+  assert.equal(board.organizations[0].ratingCount, 0);
+});
