@@ -15,17 +15,22 @@ export default defineConfig(({ mode }) => {
   const local = loadEnv(mode, here, '');
   const shared = loadEnv(mode, path.resolve(here, '..'), '');
 
+  const proxy = {
+    '/api': apiProxy,
+    '/rest': apiProxy,
+    '/auth': apiProxy,
+    '/storage': apiProxy,
+    '/realtime': apiProxy,
+    '/functions': apiProxy,
+  };
+
   return {
     plugins: [react()],
     server: {
-      proxy: {
-        '/api': apiProxy,
-        '/rest': apiProxy,
-        '/auth': apiProxy,
-        '/storage': apiProxy,
-        '/realtime': apiProxy,
-        '/functions': apiProxy,
-      },
+      proxy,
+    },
+    preview: {
+      proxy,
     },
     define: {
       'import.meta.env.VITE_API_URL': JSON.stringify(local.VITE_API_URL || ''),
