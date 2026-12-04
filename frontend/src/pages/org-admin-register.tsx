@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { AuthLayout } from '../components/AuthLayout';
 import { apiJson } from '../lib/api';
-import { supabase } from '../lib/supabase';
 
 type AdminLoginResponse = {
   session: {
@@ -50,8 +49,6 @@ export function OrgAdminRegisterPage() {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
-      const { error: sessionError } = await supabase.auth.setSession(response.session);
-      if (sessionError) throw sessionError;
       const admin = await apiJson<AdminSession>('/api/me');
       const destination =
         admin.role === 'moderator' && admin.organizationId
