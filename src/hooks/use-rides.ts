@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/constants/app';
 import { useAuth } from '@/lib/auth-provider';
+import { createRealtimeChannel, supabase } from '@/lib/supabase';
 import {
   cancelRide,
   cancelRideRequest,
@@ -94,6 +96,31 @@ export function useRequestedRides() {
 export function useDriverRequests() {
   const { session } = useAuth();
   const userId = session?.user.id;
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    const channel = createRealtimeChannel(`driver-requests:${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'ride_requests' },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rides.driverRequests(userId) });
+          void queryClient.invalidateQueries({ queryKey: ['rides'] });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rides' },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['rides'] });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, userId]);
 
   return useQuery({
     queryKey: QUERY_KEYS.rides.driverRequests(userId ?? 'anon'),
@@ -106,13 +133,34 @@ export function useDriverRequests() {
 export function useNotifications() {
   const { session } = useAuth();
   const userId = session?.user.id;
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    const channel = createRealtimeChannel(`notifications:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'app_notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications.inbox(userId) });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient, userId]);
 
   return useQuery({
     queryKey: QUERY_KEYS.notifications.inbox(userId ?? 'anon'),
     queryFn: () => fetchNotifications(userId!),
     enabled: Boolean(userId),
     staleTime: 30_000,
-    refetchInterval: 30_000,
   });
 }
 
