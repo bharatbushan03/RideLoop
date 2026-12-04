@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 
 import { useAdmin } from '../auth';
 import { apiJson } from '../lib/api';
+import { getOrgEmailError, isValidOrgEmail } from '../lib/demo-data';
 
 type Org = { id: string; name: string };
 
@@ -26,11 +27,13 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
   const platformAdmin = admin?.role === 'admin';
   const scopedOrgId = routeOrgId || admin?.organizationId || '';
   const [staffRole, setStaffRole] = useState<'user' | 'moderator' | 'admin'>('user');
+  const [selectedOrgId, setSelectedOrgId] = useState(scopedOrgId);
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [busy, setBusy] = useState(false);
 
   const needsOrganization = staffRole !== 'admin';
   const showOrganizationPicker = needsOrganization && platformAdmin && !routeOrgId;
+  const activeOrgId = routeOrgId || (showOrganizationPicker ? selectedOrgId : scopedOrgId);
 
   useEffect(() => {
     if (!showOrganizationPicker) return;
@@ -60,11 +63,15 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
       if (needsOrganization && !organizationId) {
         throw new Error('Choose an organization for this member.');
       }
+      const email = String(form.get('email') || '').trim().toLowerCase();
+      if (!isValidOrgEmail(email, organizationId || undefined)) {
+        throw new Error(getOrgEmailError(organizationId || undefined));
+      }
       const result = await apiJson<InviteResult>('/api/profiles', {
         method: 'POST',
         body: JSON.stringify({
           full_name: form.get('full_name'),
-          email: form.get('email'),
+          email,
           phone: form.get('phone'),
           staff_role: staffRole,
           organization_id: organizationId || undefined,
@@ -73,6 +80,7 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
       onSuccess?.(result);
       formEl.reset();
       setStaffRole('user');
+      setSelectedOrgId(scopedOrgId);
     } catch (err) {
       onError?.(err instanceof Error ? err.message : 'Could not add the member.');
     } finally {
@@ -91,13 +99,19 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
         >
           <option value="user">Member</option>
           <option value="moderator">Organization admin</option>
-          {platformAdmin ? <option value="admin">Super admin (platform)</option> : null}
+          {platformAdmin && !routeOrgId ? <option value="admin">Super admin (platform)</option> : null}
         </select>
       </label>
       {showOrganizationPicker ? (
         <label className={`text-sm font-medium text-slate-700 ${compact ? '' : 'md:col-span-2'}`}>
           Organization
-          <select className="inp mt-1" name="organization_id" required defaultValue="">
+          <select
+            className="inp mt-1"
+            name="organization_id"
+            required
+            value={selectedOrgId}
+            onChange={(event) => setSelectedOrgId(event.target.value)}
+          >
             <option value="" disabled>
               Choose organization
             </option>
@@ -121,7 +135,13 @@ export function InviteMemberForm({ onSuccess, onError, compact }: InviteMemberFo
         </p>
       ) : null}
       <input className="inp" name="full_name" required placeholder="Full name" />
-      <input className="inp" name="email" type="email" required placeholder="Email" />
+      <input
+        className="inp"
+        name="email"
+        type="email"
+        required
+        placeholder={activeOrgId === 'org-miet' ? 'firstname.lastname@mietjammu.in' : 'firstname.lastname@orgname.in'}
+      />
       <input className="inp" name="phone" required placeholder="Mobile number" />
       <button
         className={`btn btn-p ${compact ? '' : 'md:col-span-2'}`}

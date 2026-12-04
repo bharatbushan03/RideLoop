@@ -3,6 +3,7 @@ import { FileUp, Users, X } from 'lucide-react';
 import * as XLSX from '@e965/xlsx';
 
 import { apiJson } from '../lib/api';
+import { getOrgEmailError, isValidOrgEmail } from '../lib/demo-data';
 
 const MAX_BULK_MEMBERS = 100;
 
@@ -41,8 +42,8 @@ type BulkInviteMemberModalProps = {
   onCompleted?: () => void;
 };
 
-function validEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function validEmail(email: string, organizationId?: string) {
+  return isValidOrgEmail(email, organizationId);
 }
 
 function validPhone(phone: string) {
@@ -101,7 +102,7 @@ function csvRecords(text: string) {
   return records;
 }
 
-function parseBulkInviteRecords(records: string[][]): ParsedBulkInvite {
+function parseBulkInviteRecords(records: string[][], organizationId?: string): ParsedBulkInvite {
   if (records.length === 0) return { rows: [], errors: ['Upload or paste a file first.'] };
 
   const headers = records[0].map((header) => normalizeHeader(header.replace(/^\uFEFF/, '')));
@@ -132,7 +133,7 @@ function parseBulkInviteRecords(records: string[][]): ParsedBulkInvite {
     const phone = (record[columns.phone] || '').trim();
     const errors: string[] = [];
     if (!fullName) errors.push('Name is required.');
-    if (!validEmail(email)) errors.push('A valid email is required.');
+    if (!validEmail(email, organizationId)) errors.push(getOrgEmailError(organizationId));
     if (!validPhone(phone)) errors.push('A valid mobile number is required.');
     if (email && emailCounts.get(email) && emailCounts.get(email)! > 1) {
       errors.push('Email appears more than once in this batch.');
@@ -156,11 +157,11 @@ function parseBulkInviteRecords(records: string[][]): ParsedBulkInvite {
   return { rows, errors: [] };
 }
 
-export function parseBulkInviteCsv(text: string): ParsedBulkInvite {
-  return parseBulkInviteRecords(csvRecords(text));
+export function parseBulkInviteCsv(text: string, organizationId?: string): ParsedBulkInvite {
+  return parseBulkInviteRecords(csvRecords(text), organizationId);
 }
 
-export function parseBulkInviteExcel(data: ArrayBuffer): ParsedBulkInvite {
+export function parseBulkInviteExcel(data: ArrayBuffer, organizationId?: string): ParsedBulkInvite {
   try {
     const workbook = XLSX.read(data, { type: 'array', raw: false });
     const sheetName = workbook.SheetNames[0];
@@ -171,18 +172,18 @@ export function parseBulkInviteExcel(data: ArrayBuffer): ParsedBulkInvite {
       defval: '',
       raw: false,
     });
-    return parseBulkInviteRecords(records);
+    return parseBulkInviteRecords(records, organizationId);
   } catch {
     return { rows: [], errors: ['Could not read that Excel file.'] };
   }
 }
 
-async function parseBulkInviteFile(file: File): Promise<ParsedBulkInvite> {
+async function parseBulkInviteFile(file: File, organizationId?: string): Promise<ParsedBulkInvite> {
   if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
-    return parseBulkInviteCsv(await file.text());
+    return parseBulkInviteCsv(await file.text(), organizationId);
   }
   if (/\.(xlsx|xls)$/i.test(file.name)) {
-    return parseBulkInviteExcel(await file.arrayBuffer());
+    return parseBulkInviteExcel(await file.arrayBuffer(), organizationId);
   }
   return { rows: [], errors: ['Choose an Excel (.xlsx or .xls) or CSV (.csv) file.'] };
 }
@@ -207,7 +208,7 @@ export function BulkInviteMemberModal({ organizationId, onCompleted }: BulkInvit
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BulkInviteResponse | null>(null);
-  const pasted = useMemo(() => parseBulkInviteCsv(pastedText), [pastedText]);
+  const pasted = useMemo(() => parseBulkInviteCsv(pastedText, organizationId), [pastedText, organizationId]);
   const parsed = fileParsed ?? pasted;
   const invalidRows = parsed.rows.filter((row) => row.errors.length > 0);
   const canSubmit =
@@ -237,7 +238,7 @@ export function BulkInviteMemberModal({ organizationId, onCompleted }: BulkInvit
     setError(null);
     setResult(null);
     try {
-      setFileParsed(await parseBulkInviteFile(file));
+      setFileParsed(await parseBulkInviteFile(file, organizationId));
       setFileName(file.name);
       setPastedText('');
     } catch {
@@ -308,8 +309,11 @@ export function BulkInviteMemberModal({ organizationId, onCompleted }: BulkInvit
                 <code className="font-mono text-slate-800">name,email,phone</code>
               </p>
               <p className="mt-1">
-                Every row is invited as a regular member of this organization. Organization admins
-                and super admins cannot be created through this upload.
+                Every row is invited as a regular member of this organization.{' '}
+                {organizationId === 'org-miet'
+                  ? 'Emails must follow firstname.lastname@mietjammu.in.'
+                  : 'Emails must follow firstname.lastname@orgname.in.'}{' '}
+                Organization admins and super admins cannot be created through this upload.
               </p>
             </div>
 
@@ -334,7 +338,7 @@ export function BulkInviteMemberModal({ organizationId, onCompleted }: BulkInvit
                 setError(null);
                 setResult(null);
               }}
-              placeholder={'name,email,phone\nAsha Pilot,asha@example.com,+15551234567'}
+              placeholder={'name,email,phone\nAarav Sharma,aarav.sharma@mietjammu.in,+919876511101'}
               aria-label="Bulk invite CSV rows"
             />
 
