@@ -132,6 +132,7 @@ begin
   set
     full_name = 'Dana Driver',
     email = 'driver@greencommute.local',
+    avatar_url = 'https://plus.unsplash.com/premium_photo-1691030256264-59cdf9414ed1?auto=format&fit=crop&w=256&q=80',
     role_hint = 'driver',
     verification_status = 'verified',
     account_status = 'active',
@@ -146,6 +147,7 @@ begin
   set
     full_name = 'Riley Rider',
     email = 'rider@greencommute.local',
+    avatar_url = 'https://plus.unsplash.com/premium_photo-1661630621969-6d9faac03f9f?auto=format&fit=crop&w=256&q=80',
     role_hint = 'rider',
     verification_status = 'verified',
     account_status = 'active',
@@ -156,6 +158,7 @@ begin
   set
     full_name = 'Alex Both',
     email = 'both@greencommute.local',
+    avatar_url = 'https://plus.unsplash.com/premium_photo-1682092603230-1ce7cf8ca451?auto=format&fit=crop&w=256&q=80',
     role_hint = 'both',
     verification_status = 'verified',
     account_status = 'active',
