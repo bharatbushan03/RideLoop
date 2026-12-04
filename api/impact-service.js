@@ -61,8 +61,7 @@ export async function impactSummaryForRides(supabase, rides) {
     methodologyVersion: GREEN_METHODOLOGY_VERSION,
     labels: {
       fuel: 'Estimated fuel saved',
-      co2e: 'Estimated CO2e avoided',
-      uncertainty: 'Estimate; not direct measurement',
+      co2e: 'Estimated CO2e avoided'
     },
     ...aggregateGreenImpact(records),
   };
