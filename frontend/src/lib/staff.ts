@@ -1,9 +1,5 @@
-import { supabase } from './supabase';
-
 export async function staffRows<T>(fn: string): Promise<T[]> {
-  const { data, error } = await supabase.rpc(fn);
-  if (error) throw new Error(error.message);
-  return (Array.isArray(data) ? data : []) as T[];
+  return [] as T[];
 }
 
 export function titleCase(value: unknown): string {
