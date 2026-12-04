@@ -1,39 +1,57 @@
 import { AiError, aiRoute, createAiLimiter } from './ai-common.js';
 import { createRideAgent } from './assistant-agent.js';
-import { createAzureAssistant, createAzureChat, validateChatInput } from './azure-openai.js';
+import { createGroqAssistant, createGroqChat, validateChatInput } from './groq.js';
 
 /** Uses the existing JWT-scoped Supabase client and explicit user/tenant filters. */
 export async function authorizedRideContext(user) {
   const fields = 'id, status, departure_time, started_at, completed_at';
   const [driving, riding] = await Promise.all([
-    user.client.from('rides').select(fields)
-      .eq('driver_id', user.id).eq('organization_id', user.profile.organization_id)
-      .order('departure_time', { ascending: false }).limit(3),
-    user.client.from('ride_requests').select(`status, ride:rides!inner(${fields})`)
-      .eq('rider_id', user.id).eq('ride.organization_id', user.profile.organization_id)
-      .order('created_at', { ascending: false }).limit(3),
+    user.client
+      .from('rides')
+      .select(fields)
+      .eq('driver_id', user.id)
+      .eq('organization_id', user.profile.organization_id)
+      .order('departure_time', { ascending: false })
+      .limit(3),
+    user.client
+      .from('ride_requests')
+      .select(`status, ride:rides!inner(${fields})`)
+      .eq('rider_id', user.id)
+      .eq('ride.organization_id', user.profile.organization_id)
+      .order('created_at', { ascending: false })
+      .limit(3),
   ]);
   if (driving.error || riding.error) {
-    throw new AiError('RIDE_CONTEXT_UNAVAILABLE', 'Your ride status could not be verified. Open My Rides or turn off the ride-status option.');
+    throw new AiError(
+      'RIDE_CONTEXT_UNAVAILABLE',
+      'Your ride status could not be verified. Open My Rides or turn off the ride-status option.',
+    );
   }
   // Explicit projection also prevents a future select expansion exposing contacts or coordinates.
   const safeRide = (ride) => ({
-    reference: ride.id?.slice(0, 8), status: ride.status, departureTime: ride.departure_time,
-    startedAt: ride.started_at, completedAt: ride.completed_at,
+    reference: ride.id?.slice(0, 8),
+    status: ride.status,
+    departureTime: ride.departure_time,
+    startedAt: ride.started_at,
+    completedAt: ride.completed_at,
   });
   return {
     asOf: new Date().toISOString(),
-    coverage: 'Up to three most recent offered rides and three most recent requests; not a complete history.',
+    coverage:
+      'Up to three most recent offered rides and three most recent requests; not a complete history.',
     driving: (driving.data ?? []).map(safeRide),
-    riding: (riding.data ?? []).filter((row) => row.ride).map((row) => ({
-      ...safeRide(row.ride), requestStatus: row.status,
-    })),
+    riding: (riding.data ?? [])
+      .filter((row) => row.ride)
+      .map((row) => ({
+        ...safeRide(row.ride),
+        requestStatus: row.status,
+      })),
   };
 }
 
 export function createAssistantHandler({
-  assistant = createAzureAssistant(),
-  rideAgent = createRideAgent({ completeChat: createAzureChat() }),
+  assistant = createGroqAssistant(),
+  rideAgent = createRideAgent({ completeChat: createGroqChat() }),
   loadRideContext = authorizedRideContext,
   consume = createAiLimiter(),
 } = {}) {
@@ -48,11 +66,17 @@ export function createAssistantHandler({
     consume(`chat:org:${req.user.profile.organization_id}`, 80);
     consume(`chat:day:${req.user.id}`, 200, 86_400_000);
     if (busy.has(req.user.id) || busy.size >= 16) {
-      throw new AiError('AI_BUSY', 'Please wait for the current answer before sending another message.', 429);
+      throw new AiError(
+        'AI_BUSY',
+        'Please wait for the current answer before sending another message.',
+        429,
+      );
     }
     busy.add(req.user.id);
     const controller = new AbortController();
-    const disconnected = () => { if (!res.writableEnded) controller.abort(); };
+    const disconnected = () => {
+      if (!res.writableEnded) controller.abort();
+    };
     res.on('close', disconnected);
     try {
       if (rideAgent.shouldHandle(input.message, req.user.id)) {
