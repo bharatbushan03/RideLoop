@@ -8,7 +8,7 @@ import {
 } from '@/services/navigation/guidance-model';
 import type { LatLng } from '@/services/navigation/geo';
 
-const STORAGE_KEY = 'greencommute:route-cache:v1';
+const STORAGE_KEY = 'RideLoop:route-cache:v1';
 const MAX_ROUTES = 8;
 
 type PersistedRoute = StoredRoute & { savedAt: number };

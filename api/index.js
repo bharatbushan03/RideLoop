@@ -1554,7 +1554,7 @@ app.get(
     const organizations = unwrap(await organizationsQuery) ?? [];
     res.json({
       scope: { type: organizationId ? 'organization' : 'platform', organizationId },
-      methodologyVersion: 'greencommute-baseline-2026-01',
+      methodologyVersion: 'RideLoop-baseline-2026-01',
       labels: {
         fuel: 'Estimated fuel saved',
         co2e: 'Estimated CO2e avoided'
@@ -1884,7 +1884,7 @@ app.use((_req, res) => {
 
 const port = Number(process.env.PORT) || 4000;
 const server = app.listen(port, '0.0.0.0', () => {
-  console.warn(`GreenCommute API listening on ${port}`);
+  console.warn(`RideLoop API listening on ${port}`);
 });
 supabaseProxy.attach(server);
 const rideNotificationWorker = createRideNotificationWorker({ client: supabase });

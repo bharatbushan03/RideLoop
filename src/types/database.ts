@@ -1,5 +1,5 @@
 /**
- * GreenCommute Database typings — keep in sync with supabase/migrations.
+ * RideLoop Database typings — keep in sync with supabase/migrations.
  */
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];

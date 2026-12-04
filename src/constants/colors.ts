@@ -1,5 +1,5 @@
 /**
- * GreenCommute color system.
+ * RideLoop color system.
  *
  * Warm paper surfaces, forest green for actions, and teal for highlights.
  * Status colors stay distinct: green success, blue info, amber warning, red error.

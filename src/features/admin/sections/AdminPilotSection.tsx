@@ -21,9 +21,9 @@ type AdminPilotSectionProps = {
 };
 
 const PILOT_MODE_COPY: Record<PilotMode, string> = {
-  allowlist: 'Only approved pilot users (invited + approved) can use GREENCOMMUTE.',
-  open: 'Any authenticated user with an active account can use GREENCOMMUTE.',
-  closed: 'Access is closed — only admins can use GreenCommute.',
+  allowlist: 'Only approved pilot users (invited + approved) can use RideLoop.',
+  open: 'Any authenticated user with an active account can use RideLoop.',
+  closed: 'Access is closed — only admins can use RideLoop.',
 };
 
 function PilotConfigItem({ feature, value }: { feature: string; value: boolean }) {

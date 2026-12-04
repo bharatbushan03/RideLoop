@@ -1,4 +1,4 @@
--- Minute buckets for API traffic observed by the GreenCommute API process.
+-- Minute buckets for API traffic observed by the RideLoop API process.
 -- organization_id 00000000-0000-0000-0000-000000000000 means the request
 -- could not be tied to a verified user organization.
 

@@ -189,7 +189,7 @@ export default function CreateProfileScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Create your profile</Text>
           <Text style={styles.subtitle}>
-            Set up your profile to start finding and sharing rides on GREENCOMMUTE.
+            Set up your profile to start finding and sharing rides on RideLoop.
           </Text>
         </View>
 

@@ -49,7 +49,7 @@ begin
   from auth.users u
   where u.id = v_uid;
 
-  perform set_config('greencommute.allow_profile_setup', 'true', true);
+  perform set_config('RideLoop.allow_profile_setup', 'true', true);
 
   insert into public.profiles (
     id,
@@ -96,7 +96,7 @@ begin
     updated_at = timezone('utc', now())
   returning * into result;
 
-  perform set_config('greencommute.allow_profile_setup', 'false', true);
+  perform set_config('RideLoop.allow_profile_setup', 'false', true);
   return result;
 end;
 $$;

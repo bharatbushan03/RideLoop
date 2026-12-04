@@ -14,7 +14,7 @@ import { hydrateRouteCache } from '@/services/navigation/route-cache';
 
 const queryPersister = createAsyncStoragePersister({
   storage: AsyncStorage,
-  key: 'greencommute:home-cache:v1',
+  key: 'RideLoop:home-cache:v1',
   throttleTime: 1000,
 });
 

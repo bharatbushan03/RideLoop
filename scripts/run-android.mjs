@@ -141,7 +141,7 @@ function withActiveArchOnly(userArgs) {
   return [...userArgs, '--active-arch-only'];
 }
 
-const APPLICATION_ID = 'com.greencommute.pilot';
+const APPLICATION_ID = 'com.RideLoop.pilot';
 
 function normalizeFingerprint(value) {
   return value.replace(/[^0-9a-f]/gi, '').toLowerCase();

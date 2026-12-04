@@ -44,7 +44,7 @@ export function buildRequestSummary(
   organizationName?: string | null,
 ): RequestSummary {
   const driverName = driver?.full_name ?? 'Driver';
-  const riderName = rider?.full_name ?? 'GREENCOMMUTE member';
+  const riderName = rider?.full_name ?? 'RideLoop member';
   const directionLabel = ride.direction
     ? formatDirectionLabel(ride.direction, organizationName)
     : null;
@@ -60,7 +60,7 @@ export function buildRequestSummary(
     driverRatingLabel: formatRating(driver?.rating_avg ?? null, driver?.rating_count ?? null),
     driverVerified: Boolean(driver?.identity_verified),
     riderName,
-    riderFirstName: rider?.full_name ? firstName(rider.full_name) : 'GreenCommute member',
+    riderFirstName: rider?.full_name ? firstName(rider.full_name) : 'RideLoop member',
     riderRatingLabel: formatRating(rider?.rating_avg ?? null, rider?.rating_count ?? null),
     riderVerified: rider?.verification_status === 'verified',
   };

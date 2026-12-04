@@ -1046,7 +1046,7 @@ export function SecurityPage() {
         </p>
         <p className="flex justify-between py-1.5 border-b border-slate-100">
           <span className="text-slate-500">Other active sessions</span>
-          <span className="text-slate-600">Not tracked by GreenCommute.</span>
+          <span className="text-slate-600">Not tracked by RideLoop.</span>
         </p>
         <p className="flex justify-between py-1.5">
           <span className="text-slate-500">Password</span>

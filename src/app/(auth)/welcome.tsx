@@ -29,7 +29,7 @@ export default function WelcomeScreen() {
           </View>
           <View style={styles.brandRow}>
             <BrandMark size={44} />
-            <Text style={styles.brand}>GreenCommute</Text>
+            <Text style={styles.brand}>RideLoop</Text>
           </View>
           <Text style={styles.title}>{PILOT_COPY.welcomeTitle}</Text>
           <Text style={styles.subtitle}>{PILOT_COPY.welcomeBody}</Text>

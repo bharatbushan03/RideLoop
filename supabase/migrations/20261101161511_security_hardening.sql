@@ -18,7 +18,7 @@
 --    Owners and platform admins can still read their objects through storage RLS.
 --    The API issues short-lived signed URLs for reviewers.
 -- 7. Vehicle review status is locked for signed-in members even when the session
---    role is not current_user. Admin review still sets greencommute.vehicle_review.
+--    role is not current_user. Admin review still sets RideLoop.vehicle_review.
 
 drop policy if exists rides_select_eligible on public.rides;
 
@@ -244,8 +244,8 @@ set search_path = public
 as $$
 begin
   if auth.role() = 'authenticated'
-    and current_setting('greencommute.allow_profile_setup', true) is distinct from 'true'
-    and current_setting('greencommute.sync_verification_status', true) is distinct from 'true' then
+    and current_setting('RideLoop.allow_profile_setup', true) is distinct from 'true'
+    and current_setting('RideLoop.sync_verification_status', true) is distinct from 'true' then
     if tg_op = 'INSERT' then
       new.verification_status := 'unverified';
       new.rating_avg := 0;
@@ -258,7 +258,7 @@ begin
       new.account_status := old.account_status;
       if old.organization_id is not null
         and new.organization_id is distinct from old.organization_id
-        and current_setting('greencommute.allow_org_assignment', true) is distinct from 'true' then
+        and current_setting('RideLoop.allow_org_assignment', true) is distinct from 'true' then
         new.organization_id := old.organization_id;
       end if;
     end if;
@@ -268,7 +268,7 @@ begin
     and auth.role() = 'authenticated'
     and old.organization_id is null
     and new.organization_id is not null
-    and current_setting('greencommute.allow_org_assignment', true) is distinct from 'true'
+    and current_setting('RideLoop.allow_org_assignment', true) is distinct from 'true'
     and not exists (
       select 1
       from public.organizations o
@@ -375,7 +375,7 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  if current_setting('greencommute.vehicle_review', true) = 'on'
+  if current_setting('RideLoop.vehicle_review', true) = 'on'
     or auth.role() = 'service_role' then
     return new;
   end if;

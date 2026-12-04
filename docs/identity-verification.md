@@ -1,6 +1,6 @@
 # Account verification
 
-GreenCommute does not perform government-ID or KYC verification.
+RideLoop does not perform government-ID or KYC verification.
 
 After a member completes registration, the account is marked `verified` automatically. This status
 confirms that registration and the authenticated contact flow completed; it is not a government-ID

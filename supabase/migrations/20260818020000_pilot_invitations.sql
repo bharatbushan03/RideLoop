@@ -1,4 +1,4 @@
--- GreenCommute pilot invitation system, user approval, metrics, and enforcement.
+-- RideLoop pilot invitation system, user approval, metrics, and enforcement.
 --
 -- Gated closed pilot flow:
 --   1. An admin generates an invitation (admin_generate_invitation) and shares
@@ -423,12 +423,12 @@ begin
   end if;
 
   -- Opt out of the profile field protection so the definer function may write.
-  perform set_config('greencommute.allow_profile_setup', 'true', true);
+  perform set_config('RideLoop.allow_profile_setup', 'true', true);
   update public.profiles
   set account_status = 'active'::public.account_status, updated_at = timezone('utc', now())
   where id = p_user_id
   returning * into v_row;
-  perform set_config('greencommute.allow_profile_setup', 'false', true);
+  perform set_config('RideLoop.allow_profile_setup', 'false', true);
 
   perform public.log_admin_action(
     'user.approved',
@@ -603,7 +603,7 @@ begin
   -- immediately. Already-active accounts (approved) are never downgraded.
   v_public_signup := public.pilot_config_bool('ENABLE_PUBLIC_SIGNUP', false);
 
-  perform set_config('greencommute.allow_profile_setup', 'true', true);
+  perform set_config('RideLoop.allow_profile_setup', 'true', true);
 
   update public.profiles
   set
@@ -620,7 +620,7 @@ begin
   where id = auth.uid()
   returning * into result;
 
-  perform set_config('greencommute.allow_profile_setup', 'false', true);
+  perform set_config('RideLoop.allow_profile_setup', 'false', true);
 
   return result;
 end;

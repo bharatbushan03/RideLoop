@@ -1,4 +1,4 @@
-package com.greencommute.pilot
+package com.RideLoop.pilot
 
 import android.Manifest
 import android.content.Context

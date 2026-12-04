@@ -1,4 +1,4 @@
--- GreenCommute Master DB: Organizations table for multi-tenant platform
+-- RideLoop Master DB: Organizations table for multi-tenant platform
 -- Timestamp: 20250812120700
 
 create extension if not exists "pgcrypto";

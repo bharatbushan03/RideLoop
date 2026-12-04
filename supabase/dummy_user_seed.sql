@@ -125,8 +125,8 @@ begin
     ''
   from (
     values
-      ('55555555-5555-5555-5555-555555555555'::uuid, 'Dummy Rider A', 'dummy.rider.a@greencommute.local'),
-      ('66666666-6666-6666-6666-666666666666'::uuid, 'Dummy Rider B', 'dummy.rider.b@greencommute.local')
+      ('55555555-5555-5555-5555-555555555555'::uuid, 'Dummy Rider A', 'dummy.rider.a@RideLoop.local'),
+      ('66666666-6666-6666-6666-666666666666'::uuid, 'Dummy Rider B', 'dummy.rider.b@RideLoop.local')
   ) as rater(id, full_name, email)
   on conflict (id) do update
   set
@@ -178,15 +178,15 @@ begin
     timezone('utc', now())
   from (
     values
-      ('55555555-5555-5555-5555-555555555555'::uuid, 'dummy.rider.a@greencommute.local'),
-      ('66666666-6666-6666-6666-666666666666'::uuid, 'dummy.rider.b@greencommute.local')
+      ('55555555-5555-5555-5555-555555555555'::uuid, 'dummy.rider.a@RideLoop.local'),
+      ('66666666-6666-6666-6666-666666666666'::uuid, 'dummy.rider.b@RideLoop.local')
   ) as rater(id, email)
   on conflict do nothing;
 
   update public.profiles
   set
     full_name = 'Dummy Rider A',
-    email = 'dummy.rider.a@greencommute.local',
+    email = 'dummy.rider.a@RideLoop.local',
     avatar_url = 'https://plus.unsplash.com/premium_photo-1682430700877-d85b273bc253?auto=format&fit=crop&w=256&q=80',
     organization_id = dummy_org_id,
     role_hint = 'rider',
@@ -198,7 +198,7 @@ begin
   update public.profiles
   set
     full_name = 'Dummy Rider B',
-    email = 'dummy.rider.b@greencommute.local',
+    email = 'dummy.rider.b@RideLoop.local',
     avatar_url = 'https://plus.unsplash.com/premium_photo-1682092039530-584ae1d9da7f?auto=format&fit=crop&w=256&q=80',
     organization_id = dummy_org_id,
     role_hint = 'rider',

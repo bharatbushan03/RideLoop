@@ -55,14 +55,14 @@ export class RNPushNotificationProvider implements PushProvider {
       onNotification: (notification) => {
         // The OS decides whether a background notification can wake/open the
         // app. When the user explicitly taps one, hand the private ride id to
-        // React Navigation through the existing greencommute deep-link scheme.
+        // React Navigation through the existing RideLoop deep-link scheme.
         const event = notification as unknown as {
           data?: { rideId?: unknown };
           userInteraction?: boolean;
         };
         const data = event.data;
         if (event.userInteraction && typeof data?.rideId === 'string') {
-          void Linking.openURL(`greencommute://ride/${encodeURIComponent(data.rideId)}`);
+          void Linking.openURL(`RideLoop://ride/${encodeURIComponent(data.rideId)}`);
         }
       },
       onRegistrationError: (error) => {
@@ -81,7 +81,7 @@ export class RNPushNotificationProvider implements PushProvider {
       PushNotification.createChannel(
         {
           channelId: CHANNEL_ID,
-          channelName: 'GreenCommute updates',
+          channelName: 'RideLoop updates',
           channelDescription: 'Ride requests, trip updates, and reminders',
           playSound: true,
           soundName: 'default',

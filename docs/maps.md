@@ -1,6 +1,6 @@
 # Maps and location selection
 
-GreenCommute uses one Azure Maps account for map tiles, place search, geocoding, and driving routes.
+RideLoop uses one Azure Maps account for map tiles, place search, geocoding, and driving routes.
 MapLibre Native draws the phone map. MapLibre GL JS draws the admin map. Both load Azure Maps
 Render raster tiles. Search and Route are called directly from the phone, the admin browser, and
 the API. The mock provider is available for local mobile development.
@@ -75,7 +75,7 @@ Route distance falls back to a straight-line estimate when routing is unavailabl
 The active ride screen uses MapLibre for the authorized live map and an approximate route line
 between the current location and the next stop. Azure Maps Route returns a summary, not
 turn-by-turn maneuver instructions, so drivers can hand off the next stop to the installed
-navigation app. The UI labels this handoff explicitly. A line on the GreenCommute map is not
+navigation app. The UI labels this handoff explicitly. A line on the RideLoop map is not
 turn-by-turn guidance.
 
 ## Components

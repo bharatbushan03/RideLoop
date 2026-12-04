@@ -61,7 +61,7 @@ begin
   where u.id = v_uid;
 
   -- Temporarily disable private field trigger check if trigger exists
-  perform set_config('greencommute.allow_profile_setup', 'true', true);
+  perform set_config('RideLoop.allow_profile_setup', 'true', true);
 
   -- Upsert into public.profiles: create if missing, update if existing
   insert into public.profiles (
@@ -105,7 +105,7 @@ begin
     updated_at = timezone('utc', now())
   returning * into result;
 
-  perform set_config('greencommute.allow_profile_setup', 'false', true);
+  perform set_config('RideLoop.allow_profile_setup', 'false', true);
 
   return result;
 end;

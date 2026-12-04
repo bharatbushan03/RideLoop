@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { LiveRideSnapshot } from '@/types/live-ride';
 
-const storageKey = (rideId: string) => `greencommute:live-ride:v1:${rideId}`;
+const storageKey = (rideId: string) => `RideLoop:live-ride:v1:${rideId}`;
 
 const memory = new Map<string, LiveRideSnapshot>();
 

@@ -104,7 +104,7 @@ export function RootNavigator() {
   useRevokePushOnSignOut();
 
   if (isLoading) {
-    return <LoadingState fullScreen message="Starting GreenCommute…" />;
+    return <LoadingState fullScreen message="Starting RideLoop…" />;
   }
 
   if (isAuthenticated && pilotAccessPending && !pilotWaitExpired) {
@@ -117,7 +117,7 @@ export function RootNavigator() {
       <NavigationContainer
         onReady={() => performanceEvent('navigation.ready')}
         linking={{
-          prefixes: ['greencommute://'],
+          prefixes: ['RideLoop://'],
           config: { screens: { ActiveRide: 'ride/:rideId' } },
         }}
       >

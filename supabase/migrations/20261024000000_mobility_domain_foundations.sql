@@ -1,4 +1,4 @@
--- GreenCommute mobility domain foundations.
+-- RideLoop mobility domain foundations.
 --
 -- This is intentionally additive. The current pilot remains on one Supabase
 -- project with organization_id + RLS isolation. These tables provide the

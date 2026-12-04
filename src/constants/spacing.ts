@@ -1,5 +1,5 @@
 /**
- * GreenCommute Spacing & Layout System
+ * RideLoop Spacing & Layout System
  *
  * A consistent spacing scale for margins, padding, and gaps
  */

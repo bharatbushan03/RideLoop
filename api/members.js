@@ -474,7 +474,7 @@ export async function createMember(supabase, admin, body) {
       phone,
       roleHint,
       organizationId,
-      organizationName: organization?.name ?? 'GreenCommute',
+      organizationName: organization?.name ?? 'RideLoop',
     });
   }
 
@@ -565,7 +565,7 @@ export async function createMember(supabase, admin, body) {
       to: email,
       name,
       code: invite.code,
-      organizationName: organization?.name ?? 'GreenCommute',
+      organizationName: organization?.name ?? 'RideLoop',
       phone,
     });
     if (!mailed) {

@@ -1,4 +1,4 @@
-# GreenCommute Admin
+# RideLoop Admin
 
 Reads the same Supabase project as the mobile app, through the API in `../api`.
 

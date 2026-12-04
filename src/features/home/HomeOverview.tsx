@@ -231,7 +231,7 @@ export function HomeOverview() {
       ) : null}
 
       {achievements ? (
-        <Card title="Your GreenCommute achievements" variant="elevated">
+        <Card title="Your RideLoop achievements" variant="elevated">
           <Text style={styles.impactHeadline}>
             <Figure size="hero">{achievements.points}</Figure> points
           </Text>

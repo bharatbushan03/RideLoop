@@ -6,7 +6,7 @@ language plpgsql
 as $$
 begin
   if auth.role() = 'authenticated'
-    and current_setting('greencommute.allow_profile_setup', true) is distinct from 'true' then
+    and current_setting('RideLoop.allow_profile_setup', true) is distinct from 'true' then
     new.verification_status := old.verification_status;
     new.rating_avg := old.rating_avg;
     new.rating_count := old.rating_count;
@@ -52,7 +52,7 @@ begin
     raise exception 'Account is disabled' using errcode = '42501';
   end if;
 
-  perform set_config('greencommute.allow_profile_setup', 'true', true);
+  perform set_config('RideLoop.allow_profile_setup', 'true', true);
 
   update public.profiles
   set
@@ -69,7 +69,7 @@ begin
   where id = auth.uid()
   returning * into result;
 
-  perform set_config('greencommute.allow_profile_setup', 'false', true);
+  perform set_config('RideLoop.allow_profile_setup', 'false', true);
 
   return result;
 end;

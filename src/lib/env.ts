@@ -1,5 +1,5 @@
 /**
- * Typed environment access for GreenCommute.
+ * Typed environment access for RideLoop.
  * Client environment variables are loaded from .env and inlined by Babel.
  */
 
@@ -33,7 +33,7 @@ export const env = {
   mapsUseMock: optionalEnv(process.env.MAPS_USE_MOCK, 'false') === 'true',
   azureMapsStyle: optionalEnv(process.env.AZURE_MAPS_STYLE, 'road'),
   appEnv: rawAppEnv as AppEnv,
-  pilotName: optionalEnv(process.env.PILOT_NAME, 'GreenCommute Closed Pilot'),
+  pilotName: optionalEnv(process.env.PILOT_NAME, 'RideLoop Closed Pilot'),
   isDev: rawAppEnv === 'development',
   isConfigured: (() => {
     const url = (process.env.API_URL ?? '').trim();

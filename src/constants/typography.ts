@@ -1,5 +1,5 @@
 /**
- * GreenCommute type system.
+ * RideLoop type system.
  *
  * Plus Jakarta Sans for titles. Inter for labels, buttons, and body copy.
  * Sizes step up clearly: captions, body, section titles, then page titles.

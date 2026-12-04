@@ -144,7 +144,7 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
         phone,
         role: staffRole === 'moderator' || staffRole === 'admin' ? 'Admin' : 'Rider',
         status: 'Active',
-        org: org?.name || 'GreenCommute Platform',
+        org: org?.name || 'RideLoop Platform',
         organization_id: orgId,
         avatar_url: DEMO_MEMBERS[0].avatar_url,
       };

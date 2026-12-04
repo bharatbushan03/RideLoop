@@ -1,4 +1,4 @@
--- GreenCommute pilot configuration flags
+-- RideLoop pilot configuration flags
 --
 -- Seeds the pilot-tunable feature switches into public.pilot_config (idempotent).
 -- Every flag is read via public.pilot_config_bool() (defined in the driver

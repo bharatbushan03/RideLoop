@@ -38,10 +38,10 @@ export async function sendInvitationEmail({ to, name, code, organizationName, ph
   const lines = [
     `Hello ${name},`,
     '',
-    `${organizationName} invited you to GreenCommute.`,
+    `${organizationName} invited you to RideLoop.`,
     `Your invitation code is ${code}. This code is only for ${to}.`,
     '',
-    'Open the GreenCommute app and sign in with:',
+    'Open the RideLoop app and sign in with:',
     `Email: ${to}`,
     `Invitation code: ${code}`,
     '',
@@ -71,7 +71,7 @@ export async function sendOrgAdminSetupEmail({ to, name, organizationName, setup
   const lines = [
     `Hello ${name},`,
     '',
-    `${organizationName} added you as an organization administrator on GreenCommute.`,
+    `${organizationName} added you as an organization administrator on RideLoop.`,
     'Open this link once to choose your password. Your email is already filled in.',
     setupUrl,
     '',

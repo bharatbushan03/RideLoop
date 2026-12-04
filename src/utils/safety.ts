@@ -44,7 +44,7 @@ export function canAddContact(contacts: EmergencyContact[]): boolean {
 
 /** Honest, pilot-accurate description of what the SOS flow actually does. */
 export const SOS_WORKFLOW_STEPS: string[] = [
-  'GREENCOMMUTE records a safety event with the current time, and your ride details when you start SOS from an active trip.',
+  'RideLoop records a safety event with the current time, and your ride details when you start SOS from an active trip.',
   'The event is added to your private safety log and can be reviewed later.',
   'This pilot build has no emergency-service integration: it does not call any emergency number, send any message, or notify your emergency contacts automatically.',
   'Your emergency contacts are only notified when a regional integration is actually available and has been enabled for your region.',
@@ -53,12 +53,12 @@ export const SOS_WORKFLOW_STEPS: string[] = [
 
 /** Shown at the top of the Safety Center and in the SOS flow. */
 export const SAFETY_DISCLAIMER =
-  'GREENCOMMUTE is a carpool-matching app in a closed pilot — not an emergency, dispatch, or transportation service. The Safety Center helps you prepare and document, but you remain responsible for your own safety. In an emergency, contact your local emergency services directly.';
+  'RideLoop is a carpool-matching app in a closed pilot — not an emergency, dispatch, or transportation service. The Safety Center helps you prepare and document, but you remain responsible for your own safety. In an emergency, contact your local emergency services directly.';
 
 export const SAFETY_INFORMATION_ITEMS: string[] = [
   'Account verification: registered drivers and riders carry a "Verified" badge on ride cards. Complete the two offer-ride document reviews before publishing a ride.',
   'Contact privacy: phone and email are shared only between accepted participants on a ride — never on cards or search results.',
-  'Payments: GREENCOMMUTE does not process payments. Paying outside the app (in cash or transfers) is at your own risk.',
+  'Payments: RideLoop does not process payments. Paying outside the app (in cash or transfers) is at your own risk.',
   'Reporting: file a report for anything unsafe or uncomfortable. Pilot admins review every report.',
   'Blocking: blocking is mutual — blocked users disappear from your search and cannot contact you.',
   'Plan ahead: let an emergency contact know when you travel. Keep your emergency contact details up to date here.',
@@ -84,7 +84,7 @@ export function sosResultMessage(result: SosResult): string {
 /** Share text for a trip — public info only (no phones, no plates). */
 export function buildTripShareText(context: TripSafetyContext): string {
   const lines = [
-    'Trip on GREENCOMMUTE (closed pilot)',
+    'Trip on RideLoop (closed pilot)',
     `Route: ${context.route}`,
     `Departure: ${formatDepartureTime(context.departureTime)}`,
     `Status: ${rideStatusLabel(context.rideStatus)}`,

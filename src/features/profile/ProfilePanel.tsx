@@ -239,7 +239,7 @@ export function ProfilePanel() {
     <View style={styles.container}>
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.brand}>GreenCommute</Text>
+          <Text style={styles.brand}>RideLoop</Text>
           <Text style={styles.topBarMeta}>Profile</Text>
         </View>
         <View style={styles.topBarActions}>
@@ -271,7 +271,7 @@ export function ProfilePanel() {
           <View style={styles.headerText}>
             <View style={styles.nameLine}>
               <Text style={styles.name} numberOfLines={1}>
-                {profile?.full_name ?? 'GreenCommute member'}
+                {profile?.full_name ?? 'RideLoop member'}
               </Text>
               <Text style={styles.verifiedDot}>✓</Text>
             </View>
@@ -291,7 +291,7 @@ export function ProfilePanel() {
               )}
             </View>
             <Text style={styles.meta} numberOfLines={1}>
-              {organization?.name ?? 'GreenCommute member'}
+              {organization?.name ?? 'RideLoop member'}
             </Text>
           </View>
         </View>
@@ -453,7 +453,7 @@ export function ProfilePanel() {
         loading={loggingOut}
         onPress={() => handleLogout()}
       />
-      <Text style={styles.version}>GreenCommute v{APP_VERSION} · Closed pilot</Text>
+      <Text style={styles.version}>RideLoop v{APP_VERSION} · Closed pilot</Text>
     </View>
   );
 }

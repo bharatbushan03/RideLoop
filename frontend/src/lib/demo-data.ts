@@ -6,12 +6,12 @@ export const ORG_REQUIRED_DOMAINS: Record<string, string> = {
 };
 
 export const ORG_EMAIL_ERROR =
-  'Email must follow firstname.lastname@orgname.in (e.g. aarav.sharma@mietjammu.in). Domains like @greencommute.demo are rejected.';
+  'Email must follow firstname.lastname@orgname.in (e.g. aarav.sharma@mietjammu.in). Domains like @RideLoop.demo are rejected.';
 
 export function getOrgEmailError(organizationId?: string | null): string {
   const requiredDomain = organizationId ? ORG_REQUIRED_DOMAINS[organizationId] : undefined;
   if (requiredDomain) {
-    return `MIET email must follow firstname.lastname@${requiredDomain} (e.g. aarav.sharma@${requiredDomain}). Domains like @greencommute.demo are rejected.`;
+    return `MIET email must follow firstname.lastname@${requiredDomain} (e.g. aarav.sharma@${requiredDomain}). Domains like @RideLoop.demo are rejected.`;
   }
   return ORG_EMAIL_ERROR;
 }
@@ -21,7 +21,7 @@ export function isValidOrgEmail(email: string, organizationId?: string | null): 
   if (
     !normalized ||
     normalized.endsWith('.demo') ||
-    normalized.includes('greencommute.demo') ||
+    normalized.includes('RideLoop.demo') ||
     normalized.includes('@example.') ||
     normalized.includes('@email.')
   ) {

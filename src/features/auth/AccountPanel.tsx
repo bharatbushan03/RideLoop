@@ -52,7 +52,7 @@ export function AccountPanel() {
           </View>
         )}
         <View style={styles.headerText}>
-          <Text style={styles.name}>{profile?.full_name ?? 'GREENCOMMUTE member'}</Text>
+          <Text style={styles.name}>{profile?.full_name ?? 'RideLoop member'}</Text>
           <Text style={styles.meta}>
             {profile?.role_hint ? roleHintLabel(profile.role_hint) : 'Pilot member'}
           </Text>

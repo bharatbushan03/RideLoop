@@ -21,7 +21,7 @@ begin
   end if;
 
   -- Lets the review-status guard below accept this write.
-  perform set_config('greencommute.vehicle_review', 'on', true);
+  perform set_config('RideLoop.vehicle_review', 'on', true);
 
   update public.user_vehicles
   set
@@ -79,7 +79,7 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  if current_setting('greencommute.vehicle_review', true) = 'on' then
+  if current_setting('RideLoop.vehicle_review', true) = 'on' then
     return new;
   end if;
 
@@ -206,7 +206,7 @@ comment on function public.validate_ride_publish() is
   'Rejects invalid active rides, including rides that use a vehicle whose RC is rejected or not approved.';
 
 -- Catch vehicles whose RC was already reviewed but whose registry row did not match the plate.
-select set_config('greencommute.vehicle_review', 'on', true);
+select set_config('RideLoop.vehicle_review', 'on', true);
 
 update public.user_vehicles uv
 set

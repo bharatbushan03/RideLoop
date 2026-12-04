@@ -37,7 +37,7 @@ begin
       driver_id,
       'authenticated',
       'authenticated',
-      'driver@greencommute.local',
+      'driver@RideLoop.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -54,7 +54,7 @@ begin
       rider_id,
       'authenticated',
       'authenticated',
-      'rider@greencommute.local',
+      'rider@RideLoop.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -71,7 +71,7 @@ begin
       both_id,
       'authenticated',
       'authenticated',
-      'both@greencommute.local',
+      'both@RideLoop.local',
       crypt('password123', gen_salt('bf')),
       timezone('utc', now()),
       '{"provider":"email","providers":["email"]}'::jsonb,
@@ -99,7 +99,7 @@ begin
     (
       driver_id,
       driver_id,
-      format('{"sub":"%s","email":"driver@greencommute.local"}', driver_id)::jsonb,
+      format('{"sub":"%s","email":"driver@RideLoop.local"}', driver_id)::jsonb,
       'email',
       driver_id::text,
       timezone('utc', now()),
@@ -109,7 +109,7 @@ begin
     (
       rider_id,
       rider_id,
-      format('{"sub":"%s","email":"rider@greencommute.local"}', rider_id)::jsonb,
+      format('{"sub":"%s","email":"rider@RideLoop.local"}', rider_id)::jsonb,
       'email',
       rider_id::text,
       timezone('utc', now()),
@@ -119,7 +119,7 @@ begin
     (
       both_id,
       both_id,
-      format('{"sub":"%s","email":"both@greencommute.local"}', both_id)::jsonb,
+      format('{"sub":"%s","email":"both@RideLoop.local"}', both_id)::jsonb,
       'email',
       both_id::text,
       timezone('utc', now()),
@@ -131,7 +131,7 @@ begin
   update public.profiles
   set
     full_name = 'Dana Driver',
-    email = 'driver@greencommute.local',
+    email = 'driver@RideLoop.local',
     avatar_url = 'https://plus.unsplash.com/premium_photo-1691030256264-59cdf9414ed1?auto=format&fit=crop&w=256&q=80',
     role_hint = 'driver',
     verification_status = 'verified',
@@ -146,7 +146,7 @@ begin
   update public.profiles
   set
     full_name = 'Riley Rider',
-    email = 'rider@greencommute.local',
+    email = 'rider@RideLoop.local',
     avatar_url = 'https://plus.unsplash.com/premium_photo-1661630621969-6d9faac03f9f?auto=format&fit=crop&w=256&q=80',
     role_hint = 'rider',
     verification_status = 'verified',
@@ -157,7 +157,7 @@ begin
   update public.profiles
   set
     full_name = 'Alex Both',
-    email = 'both@greencommute.local',
+    email = 'both@RideLoop.local',
     avatar_url = 'https://plus.unsplash.com/premium_photo-1682092603230-1ce7cf8ca451?auto=format&fit=crop&w=256&q=80',
     role_hint = 'both',
     verification_status = 'verified',

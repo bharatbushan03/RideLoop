@@ -41,10 +41,10 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.greencommute.pilot'
+    namespace 'com.RideLoop.pilot'
 
     defaultConfig {
-        applicationId 'com.greencommute.pilot'
+        applicationId 'com.RideLoop.pilot'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

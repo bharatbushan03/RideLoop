@@ -112,7 +112,7 @@ function LoadingState() {
 const ORG_LOGOS: Record<string, string> = {
   'greentech club': '/organizations/miet.png',
   'eco warriors': '/organizations/niet.svg',
-  'greencommute community': '/organizations/jammu-university.png',
+  'RideLoop community': '/organizations/jammu-university.png',
   'clean earth society': '/organizations/gcet.jpg',
   'sustainable future club': '/organizations/gmc-jammu.gif',
   'miet campus': '/organizations/miet.png',

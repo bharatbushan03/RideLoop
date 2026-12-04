@@ -31,7 +31,7 @@ type Org = {
   logoUrl?: string | null;
 };
 
-const SIDEBAR_KEY = 'greencommute.sidebar';
+const SIDEBAR_KEY = 'RideLoop.sidebar';
 
 function readSidebarOpen() {
   try {
@@ -173,7 +173,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
                 <Leaf size={22} fill="currentColor" strokeWidth={1.4} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[18px] font-bold leading-none tracking-tight text-white">GreenCommute</p>
+                <p className="truncate text-[18px] font-bold leading-none tracking-tight text-white">RideLoop</p>
                 <p className="mt-1 text-[11px] font-medium tracking-wide text-emerald-300/80">CarPooling Platform Admin</p>
               </div>
             </div>
@@ -340,7 +340,7 @@ export default function Layout({ mode }: { mode: 'platform' | 'organization' }) 
                 <Leaf size={17} fill="currentColor" strokeWidth={1.5} />
               </span>
               <span className="text-sm font-bold leading-tight text-slate-900">
-                <span className="block">GreenCommute</span>
+                <span className="block">RideLoop</span>
                 <span className="block text-[10px] font-medium text-emerald-700">CarPooling</span>
               </span>
             </>

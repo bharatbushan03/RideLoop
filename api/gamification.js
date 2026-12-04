@@ -45,7 +45,7 @@ export function leaderboardRows(rows = [], { limit = 20, organizationId = null }
       user_id: row.user_id,
       organization_id: row.organization_id,
       points: 0,
-      display_name: row.display_name || 'GreenCommute member',
+      display_name: row.display_name || 'RideLoop member',
     };
     current.points += Number.isFinite(row.points) ? row.points : 0;
     totals.set(key, current);

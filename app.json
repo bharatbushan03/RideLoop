@@ -1,23 +1,23 @@
 {
-  "name": "GreenCommute",
-  "displayName": "GREENCOMMUTE",
+  "name": "RideLoop",
+  "displayName": "RideLoop",
   "expo": {
-    "name": "GREENCOMMUTE",
-    "slug": "greencommute",
+    "name": "RideLoop",
+    "slug": "RideLoop",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "greencommute",
+    "scheme": "RideLoop",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.greencommute.pilot",
+      "bundleIdentifier": "com.RideLoop.pilot",
       "infoPlist": {
         "UIBackgroundModes": ["remote-notification"],
-        "NSCameraUsageDescription": "GreenCommute uses the camera during an active ride to detect and mark road potholes.",
-        "NSLocationWhenInUseUsageDescription": "GreenCommute uses your location during an active ride to share live progress and detect pickup arrival.",
-        "NSUserNotificationUsageDescription": "GreenCommute sends pickup, arrival, and ride status notifications."
+        "NSCameraUsageDescription": "RideLoop uses the camera during an active ride to detect and mark road potholes.",
+        "NSLocationWhenInUseUsageDescription": "RideLoop uses your location during an active ride to share live progress and detect pickup arrival.",
+        "NSUserNotificationUsageDescription": "RideLoop sends pickup, arrival, and ride status notifications."
       },
       "buildConfiguration": [
         {
@@ -25,7 +25,7 @@
           "developmenToolchain": "Xcode",
           "options": {
             "codeSignStyle": "Manual",
-            "bundleIdentifier": "com.greencommute.pilot",
+            "bundleIdentifier": "com.RideLoop.pilot",
             "developmentTeam": ""
           },
           "iosTeamProfile": "",
@@ -36,13 +36,13 @@
           "developmenToolchain": "Xcode",
           "options": {
             "codeSignStyle": "Automatic",
-            "bundleIdentifier": "com.greencommute.pilot",
+            "bundleIdentifier": "com.RideLoop.pilot",
             "developmentTeam": "[YOUR_TEAM_ID]",
             "provisioningProfiles": {
-              "com.greencommute.pilot": "greencommute-release-provisioning"
+              "com.RideLoop.pilot": "RideLoop-release-provisioning"
             }
           },
-          "iosTeamProfile": "greencommute-release-profile",
+          "iosTeamProfile": "RideLoop-release-profile",
           "xcconfig": "ios/Release.xcconfig"
         }
       ]
@@ -54,7 +54,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "com.greencommute.pilot",
+      "package": "com.RideLoop.pilot",
       "predictiveBackGestureEnabled": false,
       "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE", "POST_NOTIFICATIONS"],
       "versionCode": 2,
@@ -91,7 +91,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "GREENCOMMUTE uses your photo library for optional profile pictures."
+          "photosPermission": "RideLoop uses your photo library for optional profile pictures."
         }
       ]
     ],
@@ -100,7 +100,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "greencommute-closed-pilot"
+        "projectId": "RideLoop-closed-pilot"
       }
     },
     "eas": {

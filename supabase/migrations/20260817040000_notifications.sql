@@ -1,4 +1,4 @@
--- GreenCommute notifications: preferences, device push tokens, and a server-side
+-- RideLoop notifications: preferences, device push tokens, and a server-side
 -- push queue drained by the `send-pushes` edge function (Expo Push today,
 -- FCM later — the edge function is the only piece that speaks to a push
 -- vendor).
@@ -17,7 +17,7 @@
 --     notification preferences FIRST — a disabled preference suppresses both
 --     the in-app row and the push queue entry.
 --   * Push payloads (push_queue.title/body/data) never contain route labels,
---     contact details, or personal names — "Your GreenCommute ride request was
+--     contact details, or personal names — "Your RideLoop ride request was
 --     accepted.", not "Riley accepted a seat on your Mission District →
 --     Palo Alto ride.".
 --   * Push tokens live in push_tokens with no client grants — registration and
@@ -428,7 +428,7 @@ begin
       v_request.rider_id,
       'request_accepted',
       'Seat request accepted',
-      'Your GreenCommute ride request was accepted.',
+      'Your RideLoop ride request was accepted.',
       v_ride.id
     );
   else
@@ -436,7 +436,7 @@ begin
       v_request.rider_id,
       'request_rejected',
       'Seat request declined',
-      'Your GreenCommute ride request was declined.',
+      'Your RideLoop ride request was declined.',
       v_ride.id
     );
   end if;
@@ -473,7 +473,7 @@ begin
         v_request.rider_id,
         'ride_cancelled',
         'Ride cancelled',
-        'Your GreenCommute ride was cancelled.',
+        'Your RideLoop ride was cancelled.',
         new.id
       );
     end loop;
@@ -496,14 +496,14 @@ begin
         v_request.rider_id,
         'ride_completed',
         'Ride completed',
-        'Your GreenCommute ride is complete.',
+        'Your RideLoop ride is complete.',
         new.id
       );
       perform public.notify_user(
         v_request.rider_id,
         'rating_reminder',
         'Rate your ride',
-        'Rate your GreenCommute ride from the My Rides tab.',
+        'Rate your RideLoop ride from the My Rides tab.',
         new.id
       );
     end loop;
@@ -512,7 +512,7 @@ begin
       new.driver_id,
       'rating_reminder',
       'Rate your ride',
-      'Rate your GreenCommute riders from the My Rides tab.',
+      'Rate your RideLoop riders from the My Rides tab.',
       new.id
     );
   end if;
@@ -635,7 +635,7 @@ declare
   v_sent integer := 0;
 begin
   -- Serialize overlapping runs (cron + app foreground check).
-  perform pg_advisory_xact_lock(hashtext('greencommute_ride_reminders'));
+  perform pg_advisory_xact_lock(hashtext('RideLoop_ride_reminders'));
 
   for v_participant in
     with participants as (
@@ -668,7 +668,7 @@ begin
         v_participant.user_id,
         'ride_reminder',
         'Ride reminder',
-        'Your GreenCommute ride departs soon.',
+        'Your RideLoop ride departs soon.',
         v_participant.ride_id
       );
       v_sent := v_sent + 1;

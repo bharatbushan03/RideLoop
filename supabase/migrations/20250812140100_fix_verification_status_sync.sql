@@ -7,8 +7,8 @@ language plpgsql
 as $$
 begin
   if auth.role() = 'authenticated'
-    and current_setting('greencommute.allow_profile_setup', true) is distinct from 'true'
-    and current_setting('greencommute.sync_verification_status', true) is distinct from 'true' then
+    and current_setting('RideLoop.allow_profile_setup', true) is distinct from 'true'
+    and current_setting('RideLoop.sync_verification_status', true) is distinct from 'true' then
     new.verification_status := old.verification_status;
     new.rating_avg := old.rating_avg;
     new.rating_count := old.rating_count;
@@ -37,13 +37,13 @@ begin
   limit 1;
 
   if latest_status is not null then
-    perform set_config('greencommute.sync_verification_status', 'true', true);
+    perform set_config('RideLoop.sync_verification_status', 'true', true);
 
     update public.profiles
     set verification_status = latest_status, updated_at = timezone('utc', now())
     where id = target_user_id;
 
-    perform set_config('greencommute.sync_verification_status', 'false', true);
+    perform set_config('RideLoop.sync_verification_status', 'false', true);
   end if;
 
   return coalesce(new, old);

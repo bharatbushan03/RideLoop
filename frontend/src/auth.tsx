@@ -312,7 +312,7 @@ export function JoinPage() {
       <div style={card}>
         <h1 style={{ marginTop: 0 }}>You&apos;re all set</h1>
         <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
-          Your profile is ready. Open the GreenCommute mobile app and sign in with{' '}
+          Your profile is ready. Open the RideLoop mobile app and sign in with{' '}
           <strong>{email}</strong> to start {roleHint === 'driver' ? 'offering' : 'finding'} rides.
         </p>
       </div>
@@ -322,7 +322,7 @@ export function JoinPage() {
   if (step === 'profile') {
     return (
       <form onSubmit={(event) => void submitProfile(event)} style={card}>
-        <p style={eyebrow}>GREENCOMMUTE</p>
+        <p style={eyebrow}>RideLoop</p>
         <h1 style={{ marginTop: 0 }}>Complete registration</h1>
         <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
           Confirm your name to finish. You selected{' '}
@@ -353,7 +353,7 @@ export function JoinPage() {
   if (step === 'code') {
     return (
       <form onSubmit={(event) => void submitCode(event)} style={card}>
-        <p style={eyebrow}>GREENCOMMUTE</p>
+        <p style={eyebrow}>RideLoop</p>
         <h1 style={{ marginTop: 0 }}>Accept your invitation</h1>
         <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
           Enter the invitation code from your email, then confirm your name.
@@ -395,8 +395,8 @@ export function JoinPage() {
 
   return (
     <div style={card}>
-      <p style={eyebrow}>GREENCOMMUTE</p>
-      <h1 style={{ marginTop: 0 }}>How will you use GreenCommute?</h1>
+      <p style={eyebrow}>RideLoop</p>
+      <h1 style={{ marginTop: 0 }}>How will you use RideLoop?</h1>
       <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>
         Choose this first. You&apos;ll enter your invitation code on the next step.
       </p>

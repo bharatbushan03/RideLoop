@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Organization, Profile } from '@/types/database';
 
-const STORAGE_KEY = 'greencommute:session-shell:v1';
+const STORAGE_KEY = 'RideLoop:session-shell:v1';
 
 export type SessionShell = {
   userId: string;

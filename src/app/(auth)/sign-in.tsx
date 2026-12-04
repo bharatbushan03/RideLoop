@@ -27,7 +27,7 @@ const COPY: Record<
   },
   password: {
     eyebrow: 'Welcome back',
-    title: 'Sign in to GreenCommute',
+    title: 'Sign in to RideLoop',
     subtitle: 'Use the email and password you created when you joined.',
     action: 'Sign in',
   },

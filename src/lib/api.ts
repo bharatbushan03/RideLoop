@@ -41,7 +41,7 @@ function apiBaseUrl(): string {
   const baseUrl = env.apiUrl.trim().replace(/\/+$/, '');
   if (!baseUrl) {
     throw new ApiError(
-      'GreenCommute API is not configured. Set API_URL in .env and restart Metro.',
+      'RideLoop API is not configured. Set API_URL in .env and restart Metro.',
       0,
     );
   }
@@ -79,7 +79,7 @@ function errorMessage(payload: ApiErrorPayload): string {
 }
 
 /**
- * Calls the GreenCommute API with the current Supabase access token, when one is
+ * Calls the RideLoop API with the current Supabase access token, when one is
  * available. Supabase remains the source of session truth; the API receives
  * the session only as a bearer credential.
  */

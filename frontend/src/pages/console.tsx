@@ -620,7 +620,7 @@ function DashboardBreakdown({ organizations }: { organizations: Org[] }) {
   return (
     <div className="card min-w-0 p-5">
       <h2 className="font-semibold text-slate-900">Traffic by hub</h2>
-      <p className="mt-1 text-xs text-slate-500">Active rides across GreenCommute locations</p>
+      <p className="mt-1 text-xs text-slate-500">Active rides across RideLoop locations</p>
       <div className="mt-5 h-56">
         {data.length ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -1276,7 +1276,7 @@ export function ProfilePage() {
   }
 
   return (
-    <Page title="Profile" subtitle="Manage your GreenCommute administrator account.">
+    <Page title="Profile" subtitle="Manage your RideLoop administrator account.">
       <div className="card max-w-2xl p-6">
         <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-lg font-bold text-brand-700">
@@ -1302,7 +1302,7 @@ export function ProfilePage() {
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Workspace access</dt>
             <dd className="mt-1 text-sm font-medium text-slate-800">
-              {currentOrg?.name || orgId || 'GreenCommute platform'}
+              {currentOrg?.name || orgId || 'RideLoop platform'}
             </dd>
           </div>
         </dl>
@@ -1364,7 +1364,7 @@ export function OrganizationsPage() {
   return (
     <Page
       title="Organizations"
-      subtitle="Manage and monitor all registered organizations on GreenCommute."
+      subtitle="Manage and monitor all registered organizations on RideLoop."
       actions={<CreateOrganizationModal triggerLabel="Add Organization" onCreated={() => reload()} />}
     >
       <ErrorText text={error} />
@@ -2390,7 +2390,7 @@ export function ReportsPage() {
       title="Reports"
       subtitle={
         platform
-          ? 'Insights and analytics across all GreenCommute organizations.'
+          ? 'Insights and analytics across all RideLoop organizations.'
           : `Insights and analytics for ${currentOrg?.name || 'your organization'}.`
       }
       actions={

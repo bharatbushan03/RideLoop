@@ -562,7 +562,7 @@ const SidebarNav: React.FC<{
   <div style={{ width: '250px', padding: '20px' }}>
     <Link to="/admin" style={{ textDecoration: 'none', display: 'block', marginBottom: '25px' }}>
       <h1 style={{ margin: 0, color: '#fff', fontSize: '24px', fontFamily: 'inherit' }}>
-        GreenCommute
+        RideLoop
       </h1>
       <h2 style={{ margin: 0, color: '#fff' }}>Platform Admin</h2>
     </Link>

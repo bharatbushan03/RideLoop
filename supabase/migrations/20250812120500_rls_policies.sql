@@ -1,4 +1,4 @@
--- Row Level Security for GreenCommute closed-pilot tables
+-- Row Level Security for RideLoop closed-pilot tables
 
 alter table public.profiles enable row level security;
 alter table public.rides enable row level security;

@@ -1,7 +1,7 @@
 /**
  * Modular emergency dispatch.
  *
- * GreenCommute never dials emergency numbers itself, and it never claims to. The
+ * RideLoop never dials emergency numbers itself, and it never claims to. The
  * SOS flow in the Safety Center records an audited safety event and — when a
  * REGIONAL emergency-service integration is actually available — notifies the
  * user's configured emergency contacts.

@@ -1,6 +1,6 @@
 # RideLoop
 
-RideLoop is the GREENCOMMUTE closed-pilot carpool app. Members of one organization find a seat, offer a ride, and manage requests from an Android app. A web console covers the same organization for platform admins and organization admins. One Express API and one Supabase project sit behind both clients.
+RideLoop is the RideLoop closed-pilot carpool app. Members of one organization find a seat, offer a ride, and manage requests from an Android app. A web console covers the same organization for platform admins and organization admins. One Express API and one Supabase project sit behind both clients.
 
 The phone never talks to Postgres with a service-role key. Ride search, booking, cancellation, and notifications go through existing Supabase RPCs and row-level security. The assistant can search and request seats in conversation, and it uses those same RPCs. It does not invent rides, run SQL, or confirm a seat on its own.
 
@@ -14,7 +14,7 @@ The phone never talks to Postgres with a service-role key. Ride search, booking,
 | `frontend/`   | Vite admin console. It calls the API and draws Azure Maps tiles with MapLibre. It uses the anon key, not the service-role key. |
 | `supabase/`   | SQL migrations, local config, and seed data.                                                                                   |
 | `docs/`       | Longer notes on the database, maps, matching, verification, realtime, and the assistant.                                       |
-| `render.yaml` | Render blueprint for the API only. The service name is `greencommute-api`, root directory `api`, health check `/api/health`.   |
+| `render.yaml` | Render blueprint for the API only. The service name is `RideLoop-api`, root directory `api`, health check `/api/health`.   |
 
 ## How a ride works
 
@@ -179,9 +179,9 @@ supabase db reset
 
 | Email                       | Person      |
 | --------------------------- | ----------- |
-| `driver@greencommute.local` | Dana Driver |
-| `rider@greencommute.local`  | Riley Rider |
-| `both@greencommute.local`   | Alex Both   |
+| `driver@RideLoop.local` | Dana Driver |
+| `rider@RideLoop.local`  | Riley Rider |
+| `both@RideLoop.local`   | Alex Both   |
 
 Those accounts are not created on a hosted project by `db push`. Do not reuse that password outside local development.
 

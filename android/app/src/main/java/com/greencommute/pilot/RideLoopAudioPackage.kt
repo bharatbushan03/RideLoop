@@ -1,4 +1,4 @@
-package com.greencommute.pilot
+package com.RideLoop.pilot
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

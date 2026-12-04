@@ -21,7 +21,7 @@ import {
  * leaves the app fully functional (in-app notifications still work).
  */
 
-const TOKEN_STORAGE_KEY = 'greencommute.push.device-token';
+const TOKEN_STORAGE_KEY = 'RideLoop.push.device-token';
 
 export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
   return getPushProvider().getPermissionStatus();
