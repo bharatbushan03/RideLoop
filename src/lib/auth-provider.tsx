@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -92,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<AuthError | null>(null);
   const resetAuthFlow = useAuthStore((state) => state.reset);
+  const queryClient = useQueryClient();
   const meRequests = useRef(new Map<string, Promise<MobileMeResponse | null>>());
 
   const loadMe = useCallback(
@@ -227,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAnalyticsUserId(nextSession?.user.id ?? null);
 
       if (!nextSession?.user.id) {
+        queryClient.clear();
         setProfile(null);
         setOrganization(null);
         setPilotAccess(null);
@@ -251,12 +254,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadMe]);
+  }, [loadMe, queryClient]);
 
   const logout = useCallback(async () => {
     const result = await authSignOut();
     if (result.ok) {
       resetAuthFlow();
+      queryClient.clear();
       setSession(null);
       setAnalyticsUserId(null);
       setProfile(null);
@@ -265,7 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthError(null);
     }
     return result;
-  }, [resetAuthFlow]);
+  }, [queryClient, resetAuthFlow]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
