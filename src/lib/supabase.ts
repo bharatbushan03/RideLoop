@@ -9,6 +9,7 @@ import type { Database } from '@/types/database';
 
 let client: SupabaseClient<Database> | null = null;
 let activeUrl: string | null = null;
+let realtimeChannelSequence = 0;
 
 /**
  * Returns a singleton Supabase client.
@@ -45,3 +46,8 @@ export const supabase: SupabaseClient<Database> = new Proxy({} as SupabaseClient
       : value;
   },
 });
+
+/** Create a fresh topic for every subscription attempt, including effect reconnects. */
+export function createRealtimeChannel(topic: string) {
+  return supabase.channel(`${topic}:${++realtimeChannelSequence}`);
+}

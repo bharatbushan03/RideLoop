@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { createRealtimeChannel, supabase } from '@/lib/supabase';
 import { listRidePotholes } from '@/services/navigation/potholes';
 import type { RoadPothole } from '@/types/database';
 
@@ -17,8 +17,7 @@ export function useRidePotholes(rideId: string) {
         if (mounted) setPotholes([]);
       });
 
-    const channel = supabase
-      .channel(`road-potholes:${rideId}`)
+    const channel = createRealtimeChannel(`road-potholes:${rideId}`)
       .on(
         'postgres_changes',
         {
