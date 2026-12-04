@@ -32,9 +32,11 @@ export function AdminRoleBadge() {
 
 type InviteMemberModalProps = {
   onInvited?: () => void;
+  triggerLabel?: string;
+  triggerClassName?: string;
 };
 
-export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
+export function InviteMemberModal({ onInvited, triggerLabel, triggerClassName }: InviteMemberModalProps) {
   const { orgId } = useParams();
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,9 +55,13 @@ export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
 
   return (
     <>
-      <button type="button" className="btn btn-p" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={triggerClassName || "btn btn-p flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-xl transition-colors"}
+        onClick={() => setOpen(true)}
+      >
         <UserPlus size={16} />
-        Invite member
+        {triggerLabel || 'Invite member'}
       </button>
       {open ? (
         <div
@@ -71,9 +77,9 @@ export function InviteMemberModal({ onInvited }: InviteMemberModalProps) {
                   Invite member
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  {orgId
-                    ? 'Enter their name and mobile number. A unique invitation code is emailed to them.'
-                    : 'Enter their name and mobile number. A unique invitation code is emailed to them.'}
+                  {orgId === 'org-miet'
+                    ? 'Enter their name, MIET email (firstname.lastname@mietjammu.in), and mobile number. An invitation code is emailed to them.'
+                    : 'Enter their name, organization email (firstname.lastname@orgname.in), and mobile number. An invitation code is emailed to them.'}
                 </p>
               </div>
               <button type="button" className="btn" aria-label="Close" onClick={closeModal}>

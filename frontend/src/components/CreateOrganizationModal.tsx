@@ -1,10 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { Building2, X } from 'lucide-react';
+import { Building2, Plus, X } from 'lucide-react';
 
 import type { InviteResult } from './InviteMemberForm';
 import { HubLocationField, type MapPoint } from './HubLocationField';
 import { SetupLinkNotice } from './SetupLinkNotice';
 import { apiJson } from '../lib/api';
+import { ORG_EMAIL_ERROR, isValidOrgEmail } from '../lib/demo-data';
 
 type Org = {
   id: string;
@@ -13,9 +14,11 @@ type Org = {
 
 type CreateOrganizationModalProps = {
   onCreated?: () => void;
+  triggerLabel?: string;
+  triggerClassName?: string;
 };
 
-export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalProps) {
+export function CreateOrganizationModal({ onCreated, triggerLabel, triggerClassName }: CreateOrganizationModalProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [existsNotice, setExistsNotice] = useState<string | null>(null);
@@ -43,6 +46,11 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
       setError('Click the map to choose the organization location.');
       return;
     }
+    const adminEmail = String(form.get('admin_email') || '').trim().toLowerCase();
+    if (!isValidOrgEmail(adminEmail)) {
+      setError(ORG_EMAIL_ERROR);
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -53,13 +61,13 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
         method: 'POST',
         body: JSON.stringify({
           name: form.get('name'),
+          logo_url: form.get('logo_url'),
           transport_hub: hub.trim(),
           transport_hub_lat: point.latitude,
           transport_hub_lng: point.longitude,
           status: 'active',
         }),
       });
-      const adminEmail = String(form.get('admin_email') || '').trim();
       const adminName = String(form.get('admin_name') || '').trim();
       const adminPhone = String(form.get('admin_phone') || '').trim();
       const member = await apiJson<InviteResult>('/api/profiles', {
@@ -100,9 +108,13 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
 
   return (
     <>
-      <button type="button" className="btn btn-p" onClick={() => setOpen(true)}>
-        <Building2 size={16} />
-        Create organization
+      <button
+        type="button"
+        className={triggerClassName || "btn btn-p flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-xl transition-colors"}
+        onClick={() => setOpen(true)}
+      >
+        <Plus size={16} />
+        {triggerLabel || 'Create organization'}
       </button>
       {open ? (
         <div
@@ -146,6 +158,12 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
             ) : null}
             <form onSubmit={(event) => void submit(event)} className="grid gap-3">
               <input className="inp" name="name" required placeholder="Organization name" />
+              <input
+                className="inp"
+                name="logo_url"
+                type="url"
+                placeholder="Organization logo URL (optional)"
+              />
               <HubLocationField
                 key={locationKey}
                 hub={hub}
@@ -170,7 +188,7 @@ export function CreateOrganizationModal({ onCreated }: CreateOrganizationModalPr
                 name="admin_email"
                 type="email"
                 required
-                placeholder="Organization admin email"
+                placeholder="firstname.lastname@orgname.in"
               />
               <button className="btn btn-p" type="submit" disabled={busy}>
                 {busy ? 'Creating…' : 'Create organization'}
